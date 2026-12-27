@@ -366,6 +366,15 @@ static void close_up(uint8_t *px, const Sync *s, int32_t b) {   // the clarinet 
   blit(px, &frame_face, 0, left - 2, 2, 256, 0, W);
   fly_notes(px, s, 1, left - 4, 24, -4);
 }
+// "Is somebody following me?" Three times he looks the wrong way while somebody looks out on the other side. The fourth time he does not.
+static uint32_t looks_around(int32_t b) {
+  static const uint32_t steps[][2] FLASH = {   // until this beat, this picture: 1 and 6 look right, 3 and 4 left, 5: h-huh?
+    {(uint32_t)B(119.8), 0}, {(uint32_t)B(120), 3}, {(uint32_t)B(121.3), 4}, {(uint32_t)B(121.5), 2}, {(uint32_t)B(126.2), 6}, {(uint32_t)B(126.5), 7}, {(uint32_t)B(126.8), 3}, {(uint32_t)B(128.3), 4}, {(uint32_t)B(128.5), 2}, {(uint32_t)B(130), 1},
+    {(uint32_t)B(137.1), 0}, {(uint32_t)B(137.3), 3}, {(uint32_t)B(138.5), 4}, {(uint32_t)B(142.3), 2}, {(uint32_t)B(142.6), 7}, {(uint32_t)B(143.3), 1}, {(uint32_t)B(1000), 5}};
+  uint32_t i = 0;
+  while (b >= (int32_t)steps[i][0]) ++i;
+  return steps[i][1];
+}
 static void petals(uint8_t *px, const Sync *s, int32_t scroll, int32_t many) {
   for (int32_t i = 0; i < many; ++i) {
     const uint32_t h = hash((uint32_t)i, 5u); const int32_t fall = (int32_t)(s->ms / (24u + (h & 15u)) + (h >> 8)) & 63;
@@ -423,7 +432,8 @@ static void world(uint8_t *px, const Sync *s, int32_t b) {
   }
   else if (moving && how == TROT && rise) on_a_slope(px, KOUZY, rise < 0, (uint32_t)(wx / 5), fx, fy);
   else if (moving && how) fox(px, how == TROT ? &trots : how == RUN ? &runs : &flees, (uint32_t)(wx / (how == TROT ? 4 : 9)) & 7u, fx, fy + 3, 256);
-  else if (moving) place(px, &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
+  else if (moving) place(px, b >= B(108) && b < B(160) ? &kouzy_creep : &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
+  else if (wood) place(px, &kouzy_look, looks_around(b), fx, fy + 2, 256);
   else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
   if (b >= B(174)) {                                    // and there she is
     const int32_t come = between(b, B(174), B(177.3)), x = W + 26 - (come * 70 >> 8) + aside(b);
