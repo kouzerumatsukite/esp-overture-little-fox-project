@@ -17,7 +17,7 @@
  "say 11.5-16     kouzy    shocked    [drop] Huh?! Who is there?",
  "sfx 11.6 yip C-4 35%",
  "say 17-23       voice    -          Come and find me! | Just follow the music.",
- "shout 17.5-23.5 marquee 200 0 2 ♪ FOLLOW THE MUSIC ♪",
+ "shout 17.5-23.5 marquee 150 0 4 ♪ FOLLOW THE MUSIC ♪",
  "effect 19 shooting 110 0",
  "say 24-31       none     -          [slide] music: Claude | pictures: Kouzy",
  "effect 25.6 burst 64 20",
@@ -101,7 +101,7 @@
  "effect 172 star 74 8",
  "effect 173.5 glint 96 18",
  "say 176-179.5   cutiedot waving     [bounce] There you are!!",
- "shout 173-176 float 200 100 20 ♪ ♪",
+ "shout 173-176 float 168 102 12 ♪ ♪",
  "effect 176.2 burst 62 8",
  "sfx 176.2 twinkle C-4 40%",
  "effect 177 sparkles 62 20",
@@ -134,9 +134,9 @@
  "effect 241 heart 48 4",
  "say 243.5-249   mouse    calm       Um... can we | play it LOUDER?",
  "say 250-255     none     -          [big shake] LOUDER!!!",
- "shout 250.4-252.4 pop 256 30 4 LA",
- "shout 251.6-253.6 pop 300 98 6 LA!",
- "shout 253-255.4 pop 380 64 8 LAAA!",
+ "shout 250.4-252.4 pop 204 15 3 LA",
+ "shout 251.6-253.6 pop 214 110 3 LA!",
+ "shout 253-255.4 pop 228 64 1 LAAA!",
  "effect 250 burst 20 10",
  "effect 250.6 burst 106 14",
  "effect 251.4 burst 64 6",
@@ -161,9 +161,9 @@
  "sfx 275.9 heart E-3 20%",
  "effect 276.6 heart 58 2",
  "effect 277 sparkles 74 2",
- "say 280-282     kouzy    asleep     Same game tomorrow?",
+ "say 280-282     kouzy    sleepy     Same game tomorrow?",
  "say 282.2-284.6 cutiedot sleepy     It does not exist yet.",
- "say 284.8-287.6 kouzy    asleep     ...then we make it.",
+ "say 284.8-287.6 kouzy    sleepy     ...then we make it.",
  "shout 287.7-300 drop 256 64 20 THE END?",
  "sfx 287.9 bell E-3 30%",
  "effect 285.6 heart 64 16",
@@ -195,17 +195,17 @@
     {"t":10.174,"x":64,"y":46,"s":1,"r":0,"o":1,"mir":false,"ease":"jump"},
     {"t":16.779,"x":64,"y":46,"s":1,"r":0,"o":0,"mir":false,"ease":"even"}]},
   {"id":"near-o1","name":"Close grass","k":"art","ref":"near","depth":1.8,"keys":[
-    {"t":0,"x":0,"y":72,"s":1,"r":0,"o":0.8,"mir":false,"ease":"even","f":3}]},
+    {"t":0,"x":0,"y":72,"s":1,"r":0,"o":0.65,"mir":false,"ease":"even","f":3}]},
   {"id":"near-o2","name":"Close branch","k":"art","ref":"near","depth":1.8,"keys":[
-    {"t":0,"x":148,"y":30,"s":1,"r":0,"o":0.7,"mir":false,"ease":"even","f":4},
-    {"t":8.005,"x":141.97,"y":16.23,"s":1,"r":0,"o":0.7,"mir":false,"ease":"even","f":4},
-    {"t":9.954,"x":119.44,"y":18.67,"s":1,"r":0,"o":0.7,"mir":false,"ease":"even","f":4}]},
+    {"t":0,"x":148,"y":30,"s":1,"r":0,"o":0.65,"mir":false,"ease":"even","f":4},
+    {"t":8.005,"x":141.97,"y":16.23,"s":1,"r":0,"o":0.65,"mir":false,"ease":"even","f":4},
+    {"t":9.954,"x":119.44,"y":18.67,"s":1,"r":0,"o":0.65,"mir":false,"ease":"even","f":4}]},
   {"id":"near-o3","name":"Close bush","k":"art","ref":"near","depth":1.8,"keys":[
-    {"t":0,"x":300,"y":80,"s":1,"r":0,"o":0.75,"mir":false,"ease":"even","f":5}]},
+    {"t":0,"x":300,"y":80,"s":1,"r":0,"o":0.65,"mir":false,"ease":"even","f":5}]},
   {"id":"near-o4","name":"Close reeds","k":"art","ref":"near","depth":1.8,"keys":[
-    {"t":0,"x":455,"y":86,"s":1,"r":0,"o":0.75,"mir":false,"ease":"even","f":7}]},
+    {"t":0,"x":455,"y":86,"s":1,"r":0,"o":0.65,"mir":false,"ease":"even","f":7}]},
   {"id":"near-o5","name":"Close grass 2","k":"art","ref":"near","depth":1.8,"keys":[
-    {"t":0,"x":610,"y":74,"s":1,"r":0,"o":0.75,"mir":false,"ease":"even","f":3}]},
+    {"t":0,"x":610,"y":74,"s":1,"r":0,"o":0.65,"mir":false,"ease":"even","f":3}]},
   {"id":"opening-l6","name":"Mist","k":"code","ref":"mist","depth":0,"keys":[
     {"t":0,"x":78.125,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
     {"t":7.151,"x":78.125,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"soft"},
@@ -221,7 +221,7 @@
   {"id":"opening-l9","name":"Darken all below","k":"code","ref":"dim","depth":0,"keys":[
     {"t":0,"x":100,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
     {"t":20.239,"x":100,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"soft"},
-    {"t":21.369,"x":37.5,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
+    {"t":21.369,"x":18,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"opening-l10","name":"Title","k":"art","ref":"logo","depth":0,"keys":[
     {"t":0,"x":64,"y":4,"s":1,"r":0,"o":0,"mir":false,"ease":"even"},
     {"t":20.239,"x":64,"y":4,"s":1,"r":0,"o":0,"mir":false,"ease":"soft"},
@@ -243,7 +243,7 @@
     {"t":5.72,"x":100,"y":89.16,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
     {"t":6.476,"x":100,"y":100,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]}
 ]},
-{"id":"gates","name":"gates","w":128,"h":48,"z":1,"len":9.68,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-34,"y":0,"s":1,"ease":"out"},{"t":3.6,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.9,"x":0,"y":0,"s":1,"ease":"soft"},{"t":6.9,"x":-20,"y":0,"s":1,"ease":"in","z":0.07},{"t":8.75,"x":-20,"y":0,"s":1,"ease":"even","z":0.82}]},"once":true,"items":[
+{"id":"gates","name":"gates","w":128,"h":48,"z":1,"len":9.68,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-34,"y":0,"s":1,"ease":"out"},{"t":3.6,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.9,"x":0,"y":0,"s":1,"ease":"soft"},{"t":6.9,"x":-5,"y":0,"s":1,"ease":"in","z":0.06},{"t":8.75,"x":-7,"y":0,"s":1,"ease":"even","z":0.43}]},"once":true,"items":[
   {"id":"gates-l0","name":"Sky night","k":"art","ref":"sky-night","depth":0.05,"rep":true,"keys":[
     {"t":0,"x":-78,"y":39,"s":1,"r":0,"o":0.469,"mir":false,"ease":"even"}]},
   {"id":"gates-l1","name":"Sun, moon and stars","k":"code","ref":"heavens","depth":0,"keys":[
@@ -276,16 +276,16 @@
     {"t":3.807,"x":44,"y":25,"s":1,"r":0,"o":1,"mir":false,"ease":"jump"},
     {"t":4.864,"x":44,"y":25,"s":1,"r":0,"o":0,"mir":false,"ease":"even"}]},
   {"id":"gates-l8","name":"Kouzy, from behind","k":"art","ref":"kouzy-back","depth":1,"beat":true,"speed":4,"keys":[
-    {"t":0,"x":44,"y":50,"s":0.703,"r":0,"o":1,"mir":false,"ease":"even","z":-0.36},
-    {"t":2.19,"x":44,"y":50,"s":0.703,"r":0,"o":1,"mir":false,"ease":"jump"},
-    {"t":2.192,"x":44,"y":50,"s":0.703,"r":0,"o":0,"mir":false,"ease":"jump"},
-    {"t":5.9,"x":44,"y":50,"s":0.703,"r":0,"o":1,"mir":false,"ease":"in"},
-    {"t":8.1,"x":44,"y":50,"s":0.703,"r":0,"o":0.55,"mir":false,"ease":"even","z":1},
-    {"t":8.75,"x":44,"y":50,"s":0.703,"r":0,"o":0.4,"mir":false,"ease":"even","z":1.45}]},
+    {"t":0,"x":44,"y":46,"s":0.703,"r":0,"o":1,"mir":false,"ease":"even","z":-0.36},
+    {"t":2.19,"x":44,"y":46,"s":0.703,"r":0,"o":1,"mir":false,"ease":"jump"},
+    {"t":2.192,"x":44,"y":46,"s":0.703,"r":0,"o":0,"mir":false,"ease":"jump"},
+    {"t":5.9,"x":44,"y":46,"s":0.703,"r":0,"o":1,"mir":false,"ease":"in"},
+    {"t":8.1,"x":44,"y":46,"s":0.703,"r":0,"o":0.55,"mir":false,"ease":"even","z":1},
+    {"t":8.75,"x":44,"y":46,"s":0.703,"r":0,"o":0.4,"mir":false,"ease":"even","z":1.45}]},
   {"id":"gates-l8s","name":"Kouzy looks","k":"art","ref":"kouzy-back","depth":1,"beat":false,"speed":0,"keys":[
-    {"t":0,"x":44,"y":50,"s":0.703,"r":0,"o":0,"mir":false,"ease":"jump"},
-    {"t":2.192,"x":44,"y":50,"s":0.703,"r":0,"o":1,"mir":false,"ease":"jump"},
-    {"t":5.902,"x":44,"y":50,"s":0.703,"r":0,"o":0,"mir":false,"ease":"even"}]},
+    {"t":0,"x":44,"y":46,"s":0.703,"r":0,"o":0,"mir":false,"ease":"jump"},
+    {"t":2.192,"x":44,"y":46,"s":0.703,"r":0,"o":1,"mir":false,"ease":"jump"},
+    {"t":5.902,"x":44,"y":46,"s":0.703,"r":0,"o":0,"mir":false,"ease":"even"}]},
   {"id":"near-g1","name":"Close grass","k":"art","ref":"near","depth":1.7,"keys":[
     {"t":0,"x":-6,"y":70,"s":1,"r":0,"o":0.8,"mir":false,"ease":"even","f":3}]},
   {"id":"near-g2","name":"Close bush","k":"art","ref":"near","depth":1.9,"keys":[
@@ -295,7 +295,7 @@
     {"t":7.526,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"soft"},
     {"t":8.692,"x":78,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]}
 ]},
-{"id":"world","name":"world","w":128,"h":48,"z":1,"len":76.26,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-12,"y":0,"s":1,"ease":"soft","z":0.42},{"t":1.768,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.23,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.962,"x":-9,"y":0,"s":1,"ease":"soft","z":0.2},{"t":7.991,"x":-9,"y":0,"s":1,"ease":"soft","z":0.2},{"t":8.761,"x":0,"y":0,"s":1,"ease":"soft"},{"t":17.554,"x":0,"y":0,"s":1,"ease":"out"},{"t":18.459,"x":-6,"y":-5,"s":1,"ease":"soft","z":0.3},{"t":19.644,"x":0,"y":0,"s":1,"ease":"soft"},{"t":26.907,"x":0,"y":0,"s":1,"ease":"soft"},{"t":30.443,"x":-7,"y":0,"s":1,"ease":"soft","z":0.14},{"t":32.592,"x":-8,"y":0,"s":1,"ease":"soft","z":0.17},{"t":33.483,"x":0,"y":0,"s":1,"ease":"soft"},{"t":34.409,"x":0,"y":0,"s":1,"ease":"soft"},{"t":35.328,"x":0,"y":0,"s":1,"ease":"out"},{"t":35.545,"x":-12,"y":-3,"s":1,"ease":"soft","z":0.3},{"t":37.397,"x":-12,"y":-3,"s":1,"ease":"soft","z":0.3},{"t":38.288,"x":0,"y":0,"s":1,"ease":"soft"},{"t":42.508,"x":0,"y":0,"s":1,"ease":"soft"},{"t":43.155,"x":-12,"y":0,"s":1,"ease":"soft","z":0.26},{"t":43.955,"x":-12,"y":0,"s":1,"ease":"out","z":0.26},{"t":44.514,"x":0,"y":0,"s":1,"ease":"soft"},{"t":44.594,"x":0,"y":0,"s":1,"ease":"soft"},{"t":45.766,"x":9,"y":0,"s":1,"ease":"soft"},{"t":48.967,"x":-12,"y":0,"s":1,"ease":"soft"},{"t":50.521,"x":0,"y":0,"s":1,"ease":"soft"},{"t":51.766,"x":0,"y":0,"s":1,"ease":"soft"},{"t":53.786,"x":-15,"y":0,"s":1,"ease":"soft","z":0.4},{"t":55.272,"x":-15,"y":0,"s":1,"ease":"soft","z":0.4},{"t":56.669,"x":-11,"y":-4,"s":1,"ease":"soft","z":0.26},{"t":59.938,"x":-10,"y":-3,"s":1,"ease":"soft","z":0.22},{"t":61.742,"x":0,"y":0,"s":1,"ease":"soft"},{"t":69.626,"x":0,"y":0,"s":1,"ease":"soft"},{"t":70.831,"x":0,"y":1,"s":1,"ease":"soft","z":0.2},{"t":73.05,"x":0,"y":1,"s":1,"ease":"in","z":0.2},{"t":74.766,"x":0,"y":-2,"s":1,"ease":"even","z":0.3},{"t":76.261,"x":0,"y":-2,"s":1,"ease":"even","z":0.3}]},"once":true,"items":[
+{"id":"world","name":"world","w":128,"h":48,"z":1,"len":76.26,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-5,"y":0,"s":1,"ease":"soft","z":0.19},{"t":1.768,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.23,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.962,"x":-3,"y":0,"s":1,"ease":"soft","z":0.06},{"t":7.991,"x":-3,"y":0,"s":1,"ease":"soft","z":0.06},{"t":8.761,"x":0,"y":0,"s":1,"ease":"soft"},{"t":17.554,"x":0,"y":0,"s":1,"ease":"out"},{"t":18.459,"x":-2,"y":0,"s":1,"ease":"soft","z":0.1},{"t":19.644,"x":0,"y":0,"s":1,"ease":"soft"},{"t":26.907,"x":0,"y":0,"s":1,"ease":"soft"},{"t":30.443,"x":-2,"y":0,"s":1,"ease":"soft","z":0.04},{"t":32.592,"x":-3,"y":0,"s":1,"ease":"soft","z":0.05},{"t":33.483,"x":0,"y":0,"s":1,"ease":"soft"},{"t":34.409,"x":0,"y":0,"s":1,"ease":"soft"},{"t":35.328,"x":0,"y":0,"s":1,"ease":"out"},{"t":35.545,"x":-4,"y":0,"s":1,"ease":"soft","z":0.1},{"t":37.397,"x":-4,"y":0,"s":1,"ease":"soft","z":0.1},{"t":38.288,"x":0,"y":0,"s":1,"ease":"soft"},{"t":42.508,"x":0,"y":0,"s":1,"ease":"soft"},{"t":43.155,"x":-4,"y":0,"s":1,"ease":"soft","z":0.08},{"t":43.955,"x":-4,"y":0,"s":1,"ease":"out","z":0.08},{"t":44.514,"x":0,"y":0,"s":1,"ease":"soft"},{"t":44.594,"x":0,"y":0,"s":1,"ease":"soft"},{"t":45.766,"x":9,"y":0,"s":1,"ease":"soft"},{"t":48.967,"x":-12,"y":0,"s":1,"ease":"soft"},{"t":50.521,"x":0,"y":0,"s":1,"ease":"soft"},{"t":51.766,"x":0,"y":0,"s":1,"ease":"soft"},{"t":53.786,"x":-3,"y":0,"s":1,"ease":"soft","z":0.09},{"t":55.272,"x":-3,"y":0,"s":1,"ease":"soft","z":0.09},{"t":56.669,"x":-2,"y":0,"s":1,"ease":"soft","z":0.06},{"t":59.938,"x":-2,"y":0,"s":1,"ease":"soft","z":0.05},{"t":61.742,"x":0,"y":0,"s":1,"ease":"soft"},{"t":69.626,"x":0,"y":0,"s":1,"ease":"soft"},{"t":70.831,"x":0,"y":0,"s":1,"ease":"soft","z":0},{"t":73.05,"x":0,"y":0,"s":1,"ease":"in","z":0},{"t":74.766,"x":0,"y":0,"s":1,"ease":"even","z":0},{"t":76.261,"x":0,"y":0,"s":1,"ease":"even","z":0}]},"once":true,"items":[
   {"id":"world-l0","name":"World: day and night","k":"code","ref":"world-light","depth":0,"keys":[
     {"t":0,"x":58.594,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"soft"},
     {"t":2.943,"x":100,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
@@ -322,12 +322,6 @@
     {"t":46.532,"x":-30,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
     {"t":49.703,"x":6,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"jump"},
     {"t":50.745,"x":6,"y":0,"s":1,"r":0,"o":0,"mir":false,"ease":"even"}]},
-  {"id":"world-l7","name":"World: Kouzy on his way","k":"code","ref":"world-kouzy","depth":0,"keys":[
-    {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
-  {"id":"world-l8","name":"World: CutieDot comes","k":"code","ref":"world-cutiedot","depth":0,"keys":[
-    {"t":0,"x":154,"y":0,"s":1,"r":0,"o":0,"mir":false,"ease":"jump"},
-    {"t":61.375,"x":154,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
-    {"t":63.855,"x":84,"y":0,"s":1,"r":0,"o":1,"mir":true,"ease":"even"}]},
   {"id":"world-l9","name":"Petals","k":"code","ref":"petals","depth":0,"start":6,"keys":[
     {"t":0,"x":100,"y":0,"s":1,"r":0,"o":1,"mir":true,"ease":"jump"},
     {"t":27.75,"x":100,"y":0,"s":1,"r":0,"o":0,"mir":true,"ease":"jump"}]},
@@ -359,6 +353,12 @@
     {"t":0,"x":0,"y":0,"s":1,"r":0,"o":0,"mir":false,"ease":"jump"},
     {"t":28.823,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"jump"},
     {"t":50.745,"x":0,"y":0,"s":1,"r":0,"o":0,"mir":false,"ease":"even"}]},
+  {"id":"world-l7","name":"World: Kouzy on his way","k":"code","ref":"world-kouzy","depth":0,"keys":[
+    {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
+  {"id":"world-l8","name":"World: CutieDot comes","k":"code","ref":"world-cutiedot","depth":0,"keys":[
+    {"t":0,"x":154,"y":0,"s":1,"r":0,"o":0,"mir":false,"ease":"jump"},
+    {"t":61.375,"x":154,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
+    {"t":63.855,"x":84,"y":0,"s":1,"r":0,"o":1,"mir":true,"ease":"even"}]},
   {"id":"world-l17","name":"World: light of his halo","k":"code","ref":"world-lamp","depth":0,"keys":[
     {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"world-l18","name":"Paw prints with the plucked strings","k":"code","ref":"paws","depth":0,"keys":[
@@ -451,7 +451,7 @@
     {"t":45.159,"x":172,"y":0,"s":1,"r":0,"o":0.4,"mir":false,"ease":"jump"},
     {"t":46.517,"x":180,"y":0,"s":1,"r":0,"o":0.35,"mir":false,"ease":"jump"}]}
 ]},
-{"id":"everyone","name":"everyone","w":128,"h":48,"z":1,"len":36.18,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":0,"y":0,"s":1,"ease":"out","z":-0.12},{"t":1.99,"x":0,"y":0,"s":1,"ease":"soft"},{"t":24.568,"x":0,"y":0,"s":1,"ease":"soft"},{"t":27.904,"x":0,"y":1,"s":1,"ease":"out","z":0.14},{"t":28.438,"x":0,"y":1,"s":1,"ease":"soft","z":0.34},{"t":29.547,"x":0,"y":0,"s":1,"ease":"soft","z":0.1},{"t":30.286,"x":0,"y":1,"s":1,"ease":"soft","z":0.3},{"t":32.53,"x":0,"y":0,"s":1,"ease":"soft"}]},"once":true,"items":[
+{"id":"everyone","name":"everyone","w":128,"h":48,"z":1,"len":36.18,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":0,"y":0,"s":1,"ease":"out","z":-0.12},{"t":1.99,"x":0,"y":0,"s":1,"ease":"soft"},{"t":24.568,"x":0,"y":0,"s":1,"ease":"soft"},{"t":27.904,"x":0,"y":0,"s":1,"ease":"out","z":0.03},{"t":28.438,"x":0,"y":0,"s":1,"ease":"soft","z":0.07},{"t":29.547,"x":0,"y":0,"s":1,"ease":"soft","z":0.02},{"t":30.286,"x":0,"y":0,"s":1,"ease":"soft","z":0.07},{"t":32.53,"x":0,"y":0,"s":1,"ease":"soft"}]},"once":true,"items":[
   {"id":"everyone-l0","name":"Sky gradient","k":"code","ref":"gradient","depth":0,"keys":[
     {"t":0,"x":10,"y":40,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"everyone-l1","name":"Rays","k":"code","ref":"rays","depth":0,"start":10,"keys":[
@@ -465,14 +465,14 @@
     {"t":29.547,"x":100,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"everyone-l4","name":"Ground of the orchestra","k":"code","ref":"stage-floor","depth":0,"keys":[
     {"t":0,"x":0,"y":0,"s":1,"r":0,"o":0.586,"mir":false,"ease":"even"}]},
-  {"id":"everyone-l5","name":"The two in front","k":"code","ref":"duo","depth":0,"keys":[
-    {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"everyone-l6","name":"Confetti","k":"code","ref":"confetti","depth":0,"start":26,"keys":[
     {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"everyone-l7","name":"A burst for each cymbal","k":"code","ref":"bursts","depth":0,"keys":[
+    {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
+  {"id":"everyone-l5","name":"The two in front","k":"code","ref":"duo","depth":0,"keys":[
     {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]}
 ]},
-{"id":"seaside","name":"seaside","w":128,"h":48,"z":1,"len":24.19,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-30,"y":0,"s":1,"ease":"out"},{"t":7.5,"x":0,"y":0,"s":1,"ease":"soft"},{"t":9,"x":0,"y":0,"s":1,"ease":"soft"},{"t":24.187,"x":5,"y":2,"s":1,"ease":"even","z":0.12}]},"once":true,"items":[
+{"id":"seaside","name":"seaside","w":128,"h":48,"z":1,"len":24.19,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-30,"y":0,"s":1,"ease":"out"},{"t":7.5,"x":0,"y":0,"s":1,"ease":"soft"},{"t":9,"x":0,"y":0,"s":1,"ease":"soft"},{"t":24.187,"x":2,"y":0,"s":1,"ease":"even","z":0.03}]},"once":true,"items":[
   {"id":"seaside-l0","name":"Dusk sky","k":"art","ref":"dusk-sky","depth":0.04,"rep":true,"keys":[
     {"t":0,"x":138,"y":36,"s":1,"r":0,"o":0.781,"mir":false,"ease":"even"}]},
   {"id":"seaside-l1","name":"Plain light","k":"code","ref":"box","depth":0,"keys":[
@@ -489,24 +489,24 @@
   {"id":"seaside-l6","name":"Moonlight on water","k":"code","ref":"moonlight","depth":0,"keys":[
     {"t":0,"x":106,"y":27,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"seaside-l7","name":"Hill","k":"art","ref":"hill","depth":1,"rep":true,"keys":[
-    {"t":0,"x":124,"y":58,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
+    {"t":0,"x":124,"y":51,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"seaside-l8","name":"Twinkles","k":"code","ref":"twinkles","depth":0,"start":5,"keys":[
     {"t":0,"x":0,"y":20,"s":1,"r":0,"o":0.859,"mir":false,"ease":"even"}]},
   {"id":"seaside-l9","name":"Both walk down the hill","k":"code","ref":"hill","depth":1,"keys":[
-    {"t":0,"x":-30.625,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
-    {"t":6.32,"x":50,"y":0,"s":1,"r":0,"o":0,"mir":false,"ease":"even"}]},
+    {"t":0,"x":-8,"y":-3,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
+    {"t":6.32,"x":50,"y":-5,"s":1,"r":0,"o":0,"mir":false,"ease":"even"}]},
   {"id":"seaside-l10","name":"The two of them","k":"art","ref":"together","depth":1,"aside":true,"keys":[
-    {"t":0,"x":64,"y":48,"s":1,"r":0,"o":0,"mir":false,"ease":"jump"},
-    {"t":6.32,"x":64,"y":48,"s":1,"r":0,"o":1,"mir":false,"ease":"jump","f":0},
-    {"t":11.671,"x":64,"y":48,"s":1,"r":0,"o":1,"mir":false,"ease":"jump","f":1},
-    {"t":15.609,"x":64,"y":48,"s":1,"r":0,"o":1,"mir":false,"ease":"jump","f":2},
-    {"t":18.126,"x":64,"y":48,"s":1,"r":0,"o":1,"mir":false,"ease":"even","f":3}]},
+    {"t":0,"x":64,"y":46,"s":0.87,"r":0,"o":0,"mir":false,"ease":"jump"},
+    {"t":6.32,"x":64,"y":46,"s":0.87,"r":0,"o":1,"mir":false,"ease":"jump","f":0},
+    {"t":11.671,"x":64,"y":46,"s":0.87,"r":0,"o":1,"mir":false,"ease":"jump","f":1},
+    {"t":15.609,"x":64,"y":46,"s":0.87,"r":0,"o":1,"mir":false,"ease":"jump","f":2},
+    {"t":18.126,"x":64,"y":46,"s":0.87,"r":0,"o":1,"mir":false,"ease":"even","f":3}]},
   {"id":"near-s1","name":"Close reeds","k":"art","ref":"near","depth":1.7,"keys":[
     {"t":0,"x":2,"y":84,"s":1,"r":0,"o":0.6,"mir":false,"ease":"even","f":7}]},
   {"id":"near-s2","name":"Close grass","k":"art","ref":"near","depth":1.9,"keys":[
     {"t":0,"x":130,"y":74,"s":1,"r":0,"o":0.6,"mir":false,"ease":"even","f":3}]}
 ]},
-{"id":"asleep","name":"asleep","w":128,"h":48,"z":1,"len":23.15,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":0,"y":2,"s":1,"ease":"soft","z":0.2},{"t":9.5,"x":0,"y":0,"s":1,"ease":"even"}]},"once":true,"items":[
+{"id":"asleep","name":"asleep","w":128,"h":48,"z":1,"len":23.15,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":0,"y":0,"s":1,"ease":"soft","z":0.04},{"t":9.5,"x":0,"y":0,"s":1,"ease":"even"}]},"once":true,"items":[
   {"id":"asleep-l0","name":"Sky night","k":"art","ref":"sky-night","depth":0.04,"rep":true,"keys":[
     {"t":0,"x":82,"y":39,"s":1,"r":0,"o":0.664,"mir":false,"ease":"even"}]},
   {"id":"asleep-l1","name":"Sun, moon and stars","k":"code","ref":"heavens","depth":0,"keys":[
@@ -515,26 +515,26 @@
     {"t":0,"x":112,"y":46,"s":1,"r":0,"o":0.273,"mir":false,"ease":"even"}]},
   {"id":"asleep-l3","name":"Ground","k":"art","ref":"ground","depth":1,"rep":true,"keys":[
     {"t":0,"x":-66,"y":52,"s":1,"r":0,"o":0.508,"mir":false,"ease":"even"}]},
-  {"id":"asleep-l4","name":"Kouzy asleep","k":"art","ref":"kouzy-asleep","depth":1,"aside":true,"breath":true,"keys":[
-    {"t":0,"x":42,"y":45,"s":1,"r":0,"o":0.859,"mir":false,"ease":"even"}]},
-  {"id":"asleep-l5","name":"Cutiedot asleep","k":"art","ref":"cutiedot-asleep","depth":1,"aside":true,"breath":true,"keys":[
-    {"t":0,"x":85,"y":45,"s":1,"r":0,"o":0.859,"mir":false,"ease":"even"}]},
-  {"id":"asleep-l6","name":"Z z z","k":"code","ref":"asleep","depth":1,"keys":[
-    {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"near-a1","name":"Close grass","k":"art","ref":"near","depth":1.6,"keys":[
     {"t":0,"x":-4,"y":72,"s":1,"r":0,"o":0.6,"mir":false,"ease":"even","f":3}]},
   {"id":"near-a2","name":"Close bush","k":"art","ref":"near","depth":1.7,"keys":[
     {"t":0,"x":132,"y":80,"s":1,"r":0,"o":0.55,"mir":false,"ease":"even","f":5}]},
+  {"id":"asleep-l4","name":"Kouzy asleep","k":"art","ref":"kouzy-asleep","depth":1,"aside":true,"breath":true,"keys":[
+    {"t":0,"x":42,"y":45,"s":1,"r":0,"o":0.98,"mir":false,"ease":"even"}]},
+  {"id":"asleep-l5","name":"CutieDot asleep","k":"art","ref":"cutiedot-asleep","depth":1,"aside":true,"breath":true,"keys":[
+    {"t":0,"x":86,"y":45,"s":1,"r":0,"o":0.98,"mir":false,"ease":"even"}]},
+  {"id":"asleep-l6","name":"Z z z","k":"code","ref":"asleep","depth":1,"keys":[
+    {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"asleep-l7","name":"Twinkles","k":"code","ref":"twinkles","depth":0,"start":4,"keys":[
     {"t":0,"x":0,"y":20,"s":1,"r":0,"o":0.781,"mir":false,"ease":"even"}]},
   {"id":"asleep-l8","name":"Curtain","k":"code","ref":"theatre","depth":0,"keys":[
     {"t":0,"x":100,"y":100,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
-    {"t":6.256,"x":100,"y":100,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
-    {"t":6.97,"x":100,"y":84.375,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
-    {"t":7.602,"x":100,"y":55.758,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
-    {"t":8.426,"x":68.182,"y":17.843,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
-    {"t":9.293,"x":36.364,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
-    {"t":10.332,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]}
+    {"t":8.88,"x":100,"y":100,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
+    {"t":9.45,"x":100,"y":84.375,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
+    {"t":9.94,"x":100,"y":55.758,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
+    {"t":10.38,"x":68.182,"y":17.843,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
+    {"t":10.83,"x":36.364,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
+    {"t":11.24,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]}
 ]}
 ]
 }

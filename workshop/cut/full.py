@@ -84,10 +84,10 @@ np.savez_compressed('trace/letters',**{str(i):o for i,o in enumerate(big)})
         if 'halo' in n:
             for q in f: g=q[...,:3].max(2,keepdims=True)/255.; q[...,:3]=(np.array([250,240,90])*g).astype(np.uint8)
         np.savez_compressed(f'{cut}trace/her-{n}',**{str(i):q for i,q in enumerate(f)})
-    f=load('cutiedot-asleep'); g=f[0][...,:3].astype(np.float32).max(2,keepdims=True)/255; f[0][...,:3]=np.where(g>.45,np.array([190,170,238])*(1-(g-.45)/.55)+np.array([220,240,255])*((g-.45)/.55),f[0][...,:3]); np.savez_compressed(cut+'trace/cutiedot-asleep',**{'0':f[0]})
     for n in names+sorted(f[:-4] for f in os.listdir(cut+'trace') if f.startswith('her-')):
-        if n in('frame-text','curtains'): continue
+        if n in('frame-text','curtains','kouzy-asleep','cutiedot-asleep'): continue
         if not os.path.exists(f'{cut}trace/{n}.npz'): missing.append(n); continue
         f=load(n); im=np.concatenate(f,1); im[...,:3][im[...,3]<3]=0
         ok,b=cv2.imencode('.webp',im,[cv2.IMWRITE_WEBP_QUALITY,86]); open(f'{out}/{n}.webp','wb').write(b.tobytes()); total+=len(b); sizes[n]=(im.shape[1]//K//len(f),im.shape[0]//K,len(f),len(b))
     print(len(sizes),'pictures,',total//1024,'KB; without a drawing:',missing); json.dump(sizes,open(tmp+'/sizes.json','w'))
+    subprocess.run(['bash',here+'/sleepers.sh'],check=True)

@@ -11,17 +11,32 @@ How the demo is wired, built and changed is in the [main README](../README.md). 
 
 These need gcc and ffmpeg as well.
 
+## Scene check · 28 December 2026 WITA
+
+The sleeping pair in `sheets/sleeping-foxes.png` supplies both displays. Run `bash workshop/cut/sleepers.sh` with ImageMagick installed to remake just those poses. Each fox occupies 42 × 38 dots on the OLED and 336 × 304 pixels in Studio. Keep the canvas and paw baseline fixed when replacing the artwork. After editing the art or renderer, run `./build.sh && bash studio/make-live.sh` to refresh the compiled scene data.
+
+Scrub these beats in the Studio show after a change. Check the full-colour and OLED views, including the dialogue portraits.
+
+| Beats | What to look for |
+|---|---|
+| 20, 27, 46 | The invitation clears the face. The title stands out. Kouzy enters the gate to the left of his portrait. |
+| 77–81, 108, 148 | Follow the landing and recovery. Branches pass behind Kouzy’s glasses. |
+| 177–192 | CutieDot waves and raises the flute. Both players keep their instruments through the exchange. |
+| 204, 233, 252 | The light follows the soloist. Both foxes stay in front of the confetti. |
+| 260–264 | Both foxes walk downhill before sitting by the water. |
+| 281, 284, 287, 289 | Check the two scarves and halos. The curtain leaves the last line visible before closing. |
+
 ## Reproduce a rendering check
 
 Run `./workshop/test/compare-art.sh` from the project root with the dependencies for a PC build. It uses a temporary directory, changes the packing mode in that directory, then removes the files. Allow about 600 MiB of temporary space for the stock show. GCC needs AddressSanitizer and UndefinedBehaviorSanitizer.
 
 The test compares every dot of each art strip in both formats, checks clipping and mirrored drawing against a point sampler, and scrolls through a wrap. It also compares the entire rendered video and sound byte for byte for all three shade settings. The two layouts share the same renderer, so check the reference picture digest too when changing drawing code.
 
-| Stock show from `03088c3` | Frames | MD5 of host video |
+| Revised scenes | Frames | MD5 of host video |
 |---|---:|---|
-| 4 shades | 8,890 | `32a2076d1b39a9446e2569953eca90e3` |
-| 8 shades | 8,890 | `46d50c15883238cfa100468e01e9d7d3` |
-| 16 shades | 8,890 | `1e654437d17238712ecb6c0b853ad3e8` |
+| 4 shades | 8,890 | `ad156017d941cc0c93f60797177017dc` |
+| 8 shades | 8,890 | `452db6ff8f3ecc5471b3baccf184ecb7` |
+| 16 shades | 8,890 | `c8c65aa480fcef35455f4b1f6c065430` |
 
 To reproduce the last line, run `./workshop/test/look.sh 54 140 185 286` and `md5sum workshop/test/out/v.raw`. A changed story or new drawing can legitimately change the digest.
 

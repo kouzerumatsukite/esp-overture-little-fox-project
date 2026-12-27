@@ -453,15 +453,16 @@ static uint32_t breath(int32_t b) {                     // half a beat for every
 }
 static void play(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bottom) {   // he bows a little with every note
   place(px, &kouzy_play, breath(b), x + (s->voice_since[1] < 130), bottom, 256);
-  fly_notes(px, s, 1, x + 22, bottom - 26, 2);
+  fly_notes(px, s, 1, x + 22, bottom - 31, 2);
 }
 // His tune: it was in his tail all the time. After it he holds the clarinet until the two of them agree.
 static void clarinet(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bottom) {
   static const uint32_t steps[][2] FLASH = {   // until this beat, this picture: 0-7 pull, 8-15 ready
     {(uint32_t)B(165.6), 0}, {(uint32_t)B(166.1), 1}, {(uint32_t)B(166.7), 2}, {(uint32_t)B(167.1), 3}, {(uint32_t)B(167.7), 4}, {(uint32_t)B(168.5), 5}, {(uint32_t)B(169), 7}, {(uint32_t)B(169.4), 10},
-    {(uint32_t)B(169.7), 11}, {(uint32_t)B(170), 12}, {(uint32_t)B(175.2), 99}, {(uint32_t)B(176), 14}, {(uint32_t)B(183.2), 9}, {(uint32_t)B(187.5), 8}};
+    {(uint32_t)B(169.7), 11}, {(uint32_t)B(170), 12}, {(uint32_t)B(175.2), 99}, {(uint32_t)B(176), 14}, {(uint32_t)B(183.2), 9}, {(uint32_t)B(187.5), 8},
+    {(uint32_t)B(190.4), 9}, {(uint32_t)B(191), 10}, {(uint32_t)B(191.5), 11}, {(uint32_t)B(1000), 99}};
   uint32_t i = 0;
-  while (b >= (int32_t)steps[i][0]) ++i;
+  while (i + 1u < sizeof steps / sizeof steps[0] && b >= (int32_t)steps[i][0]) ++i;
   const uint32_t p = steps[i][1];
   if (p == 99u) { play(px, s, b, x, bottom); return; }
   const int32_t since = i ? b - (int32_t)steps[i - 1u][0] : 999, up = (p == 5u || p == 9u) && since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // tadaa, and: huh?!
@@ -470,18 +471,18 @@ static void clarinet(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t b
 // Hers. It was all around him the whole time. She is drawn mirrored, so that she looks at him.
 static void her_play(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bottom) {
   place(px, &cutiedot_play, breath(b + B(1.5)), x - (s->voice_since[0] < 130), bottom, 256);
-  fly_notes(px, s, 0, x - 22, bottom - 26, -2);
+  fly_notes(px, s, 0, x - 22, bottom - 31, -2);
 }
 static void flute(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bottom) {
   static const uint32_t steps[][2] FLASH = {   // until this beat, this picture: 0-7 pull, 8-15 ready
     {(uint32_t)B(178.2), 98}, {(uint32_t)B(178.4), 0}, {(uint32_t)B(178.7), 1}, {(uint32_t)B(178.9), 2}, {(uint32_t)B(179.1), 3}, {(uint32_t)B(179.4), 4}, {(uint32_t)B(180.1), 5}, {(uint32_t)B(180.4), 6}, {(uint32_t)B(180.7), 10}, {(uint32_t)B(181), 11},
-    {(uint32_t)B(183.3), 99}, {(uint32_t)B(183.6), 11}, {(uint32_t)B(184.4), 7}, {(uint32_t)B(185.5), 8}, {(uint32_t)B(186.4), 4}, {(uint32_t)B(187.5), 5}, {(uint32_t)B(187.9), 6}, {(uint32_t)B(188.2), 9}, {(uint32_t)B(188.4), 10}, {(uint32_t)B(188.7), 13},
+    {(uint32_t)B(183.3), 99}, {(uint32_t)B(183.6), 11}, {(uint32_t)B(184.4), 10}, {(uint32_t)B(185.5), 9}, {(uint32_t)B(186.4), 8}, {(uint32_t)B(187.5), 9}, {(uint32_t)B(187.9), 8}, {(uint32_t)B(188.2), 9}, {(uint32_t)B(188.4), 10}, {(uint32_t)B(188.7), 13},
     {(uint32_t)B(189), 12}, {(uint32_t)B(1000), 99}};
   uint32_t i = 0;
-  while (b >= (int32_t)steps[i][0]) ++i;
+  while (i + 1u < sizeof steps / sizeof steps[0] && b >= (int32_t)steps[i][0]) ++i;
   const uint32_t p = steps[i][1];
   if (p == 99u) { her_play(px, s, b, x, bottom); return; }
-  if (p == 98u) { (void)act(px, CUTIEDOT, x, bottom, b, 256); return; }   // first she waves
+  if (p == 98u) { if (!act(px, CUTIEDOT, x, bottom, b, 256)) place(px, &cutiedot_front, 0, x, bottom, 256); return; }   // first she waves
   const int32_t since = i ? b - (int32_t)steps[i - 1u][0] : 999, up = p == 5u && since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // tadaa
   place(px, p < 8u ? &cutiedot_pull : &cutiedot_ready, p & 7u, x, bottom - up, 256);
 }
@@ -501,7 +502,7 @@ static uint32_t looks_around(int32_t b) {
     {(uint32_t)B(119.8), 0}, {(uint32_t)B(120), 3}, {(uint32_t)B(121.3), 4}, {(uint32_t)B(121.5), 2}, {(uint32_t)B(126.2), 6}, {(uint32_t)B(126.5), 7}, {(uint32_t)B(126.8), 3}, {(uint32_t)B(128.3), 4}, {(uint32_t)B(128.5), 2}, {(uint32_t)B(130), 1},
     {(uint32_t)B(137.1), 0}, {(uint32_t)B(137.3), 3}, {(uint32_t)B(138.5), 4}, {(uint32_t)B(142.3), 2}, {(uint32_t)B(142.6), 7}, {(uint32_t)B(143.3), 1}, {(uint32_t)B(1000), 5}};
   uint32_t i = 0;
-  while (b >= (int32_t)steps[i][0]) ++i;
+  while (i + 1u < sizeof steps / sizeof steps[0] && b >= (int32_t)steps[i][0]) ++i;
   return steps[i][1];
 }
 // Two pictures in one: his legs walk, and his head looks around in its own time.
@@ -621,7 +622,10 @@ static void where(void) {
   const int32_t climb = (int32_t)(world_path[most(i - 3, 0)] & 255u) - (int32_t)(world_path[least(i + 3, WORLD_W * 8 - 1)] & 255u);
   at.rise = at.jump || (climb > -3 && climb < 3) ? 0 : climb;   // uphill, downhill
   const int32_t meet = fade(b, B(174), B(178));         // the camera makes room for two
-  at.camx = wx - 40 - (meet * 5 >> 8) - (b < B(174) ? aside(b) * 3 / 2 : aside(b)); at.camy = least((int32_t)(p >> 8 & 255u), at.foot - 41); at.fx = wx - at.camx; at.fy = at.foot - at.camy;
+  at.camx = wx - 40 - (meet * 5 >> 8) - (b < B(174) ? aside(b) * 3 / 2 : aside(b));
+  // Keep the scripted follow inside the 48-row stage, including the paw offset.
+  at.camy = most(at.foot - 44, least((int32_t)(p >> 8 & 255u), at.foot - 41));
+  at.fx = wx - at.camx; at.fy = at.foot - at.camy;
 }
 static void world_sky(uint8_t *px, const FoxSprite *q) {
   const Row sky = row_of(&hills_day, 0, 0);
@@ -660,10 +664,8 @@ static void world_shadow(uint8_t *px, int32_t x) {       // somebody else is run
 }
 static void world_kouzy(uint8_t *px) {
   const Sync *s = music; const int32_t b = beat, wx = at.wx, fx = at.fx, fy = at.fy, moving = at.moving, steps = wx * 8 / 26; const uint32_t how = at.how;   // eight frames are two steps
-  if (CLEARING && b >= B(165) && b < B(187.5)) clarinet(px, s, b, fx, fy + 2);
+  if (b >= B(165)) clarinet(px, s, b, fx, fy + 2);
   else if (!moving && act(px, KOUZY, fx, fy + 2, b, 256)) {}
-  else if (b >= B(191.5)) play(px, s, b, fx, fy + 2);  // together
-  else if (b >= B(187.5)) place(px, &kouzy_front, (uint32_t)(b >> 6) & 3u, fx, fy + 2, 256);
   else if (moving && at.pose) {
     place(px, b >= B(108) ? &kouzy_scare : wx < 23 * 16 || how == WALK ? &kouzy_hop : &kouzy_jump, (uint32_t)at.pose - 1u, fx, fy + 3, 256);   // small jumps with a small smile, and none in the dark wood
   }
@@ -747,17 +749,20 @@ static void orchestra(uint8_t *px, int32_t calm) {
   for (int32_t i = 0; i < 8; ++i) {
     const uint32_t v = voices[i]; int32_t loud = 0, since = 9999;
     for (uint32_t k = 0; k < 12u; k += 4u) { const uint32_t n = v >> k & 15u; if (k == 8u && !n) break; loud = most(loud, s->voice_loud[n]); since = least(since, s->voice_since[n]); }
-    const int32_t up = fades((uint32_t)since, 260) * 5 / 255, x = i * 41 + 20 - pan;
+    const int32_t up = fades((uint32_t)since, 260) * 3 / 255, x = i * 41 + 20 - pan;
+    // The speaking musician stands at x=44. Crossfade the light during a pan.
+    const int32_t focus = most(0, 128 - size_of(x - 44) * 3);
+    const int32_t light = 126 + (solo * (focus - 28) >> 8) + loud / 8;
     const Art *a = friends[i];
-    if (x > eye.left - 21 && x < eye.right + 21) place(px, a, a->frames > 1u && since < 240 ? 1u : 0u, x, 39 + (solo * 6 >> 8) - up, 160 + (solo * 90 >> 8) + loud / 8);
+    if (x > eye.left - 21 && x < eye.right + 21) place(px, a, a->frames > 1u && since < 240 ? 1u : 0u, x, 41 + (solo * 4 >> 8) - up, least(light, 256));
   }
 }
 static void duo(uint8_t *px) {                           // the two in front: they dance, act, and play
   const Sync *s = music; const int32_t b = beat, over = aside(b), step = (b >> 6) & 3;   // hop, on every beat
-  const int32_t hop = size_of(sn((uint32_t)b * 2u)) * 3 >> 14, wild = b >= B(250) && b < B(255), low = 49 + (hall.solo * 52 >> 8);       // LOUDER!!!
+  const int32_t hop = size_of(sn((uint32_t)b * 2u)) * 3 >> 14, wild = b >= B(250) && b < B(255), low = 47 + (hall.solo * 52 >> 8);       // LOUDER!!!
   if (wild) {
-    const int32_t high = size_of(sn((uint32_t)b * 2u)) * 7 >> 14;
-    place(px, &kouzy_poses, 11, 42, 48 - high, 256); mirror = 1; place(px, &cutiedot_poses, 11, 86, 48 - (7 - high), 256); mirror = 0;
+    const int32_t high = size_of(sn((uint32_t)b * 2u)) * 4 >> 14;
+    place(px, &kouzy_poses, 11, 42, 48 - high, 256); mirror = 1; place(px, &cutiedot_poses, 11, 86, 48 - (4 - high), 256); mirror = 0;
     return;
   }
   const int32_t both = b >= B(255);                     // at the very end
@@ -789,12 +794,15 @@ static void moonlight(uint8_t *px, int32_t mid, int32_t top) {   // on the water
 }
 static int32_t slope(int32_t x) { return 33 + x * 11 / 64; }
 static void down_the_hill(uint8_t *px, int32_t x, int32_t mid, int32_t y) {   // the two of them. x: how far down, mid and y: on the screen
-  const uint32_t step = (uint32_t)(beat >> 6); const int32_t over = aside(beat);
-  on_a_slope(px, KOUZY, 1, step >> 1, mid + over, y + slope(x) + 1); on_a_slope(px, CUTIEDOT, 1, (step + 3u) >> 1, mid + 38 + over, y + slope(x + 38) + 1);
+  const uint32_t step = (uint32_t)(beat >> 6);
+  // Leave room for the dialogue portrait without walking back off the left edge.
+  const int32_t over = most(aside(beat), least(0, 22 - mid));
+  on_a_slope(px, KOUZY, 1, step >> 1, mid + over, y + slope(x + over) + 1);
+  on_a_slope(px, CUTIEDOT, 1, (step + 3u) >> 1, mid + 38 + over, y + slope(x + 38 + over) + 1);
 }
 static void asleep(uint8_t *px, int32_t left, int32_t top, int32_t size) {   // z
   for (int32_t i = 0; i < 4; ++i) {
-    const int32_t age = (int32_t)((music->ms + (uint32_t)i * 700u) % 2800u), x = left + aside(beat) + ((i & 1 ? 104 : 58) + (sn((uint32_t)age / 2u) >> 12)) * size / 256, y = top + (14 - age / 220) * size / 256;
+    const int32_t age = (int32_t)((music->ms + (uint32_t)i * 700u) % 2800u), x = left + aside(beat) + ((i & 1 ? 94 : 30) + (sn((uint32_t)age / 2u) >> 12)) * size / 256, y = top + (14 - age / 220) * size / 256;
     if (y > -8) text(px, "z", x, y, 1, 220 - age / 16);
   }
 }
