@@ -1,7 +1,10 @@
 [
  "projects/little-walk.fox.json",
+ "rigs/cutiedot-jumps.rig.json",
  "rigs/cutiedot-runs-away.rig.json",
  "rigs/cutiedot-trots.rig.json",
+ "rigs/cutiedot-walks-downhill.rig.json",
+ "rigs/cutiedot-walks-uphill.rig.json",
  "rigs/kouzy-runs-away.rig.json",
  "rigs/kouzy-runs.rig.json",
  "rigs/kouzy-trots.rig.json",

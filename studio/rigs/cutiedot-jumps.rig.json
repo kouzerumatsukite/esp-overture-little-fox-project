@@ -1,0 +1,794 @@
+{
+ "id": "cutiedot-jumps",
+ "name": "CutieDot jumps",
+ "fps": 15,
+ "loop": false,
+ "ease": "soft",
+ "layers": [
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "tail",
+   "name": "Tail"
+  },
+  {
+   "smooth": true,
+   "parent": null,
+   "id": "body",
+   "name": "Body"
+  },
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "scarf",
+   "name": "Scarf"
+  },
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "head",
+   "name": "Head"
+  },
+  {
+   "smooth": true,
+   "parent": "head",
+   "id": "halo",
+   "name": "Halo"
+  }
+ ],
+ "frames": [
+  {
+   "p": {
+    "body": {
+     "x": 209,
+     "y": 332,
+     "r": 0,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-2"
+    },
+    "tail": {
+     "x": -77,
+     "y": -34,
+     "r": 7,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 40,
+     "y": -30,
+     "r": 4,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 46,
+     "y": -34,
+     "r": -3,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -191,
+     "r": 4,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 208,
+     "y": 328,
+     "r": 3,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-3"
+    },
+    "tail": {
+     "x": -74,
+     "y": -33,
+     "r": 15,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 42,
+     "y": -13,
+     "r": 8,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 44,
+     "y": -14,
+     "r": 1,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -196,
+     "r": -8,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 207,
+     "y": 333,
+     "r": -5,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-4"
+    },
+    "tail": {
+     "x": -67,
+     "y": -38,
+     "r": 26,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 45,
+     "y": -18,
+     "r": 17,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -28,
+     "r": -3,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -189,
+     "r": 11,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 209,
+     "y": 316,
+     "r": -24,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-6"
+    },
+    "tail": {
+     "x": -69,
+     "y": -40,
+     "r": 5,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 47,
+     "y": -37,
+     "r": 14,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 46,
+     "y": -58,
+     "r": 8,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -198,
+     "r": 10,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 210,
+     "y": 299,
+     "r": -20,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-7"
+    },
+    "tail": {
+     "x": -74,
+     "y": -50,
+     "r": -12,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 48,
+     "y": -49,
+     "r": 4,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 49,
+     "y": -66,
+     "r": 8,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -199,
+     "r": 5,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 212,
+     "y": 262,
+     "r": -10,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-1"
+    },
+    "tail": {
+     "x": -85,
+     "y": -34,
+     "r": -17,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 39,
+     "y": -28,
+     "r": -3,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -40,
+     "r": 2,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -196,
+     "r": 4,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 215,
+     "y": 248,
+     "r": -3,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-8"
+    },
+    "tail": {
+     "x": -77,
+     "y": -45,
+     "r": -5,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 42,
+     "y": -36,
+     "r": 4,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 47,
+     "y": -51,
+     "r": 1,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -191,
+     "r": 3,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 218,
+     "y": 235,
+     "r": 3,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-4"
+    },
+    "tail": {
+     "x": -67,
+     "y": -38,
+     "r": 11,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 45,
+     "y": -18,
+     "r": 11,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -34,
+     "r": 2,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -188,
+     "r": -1,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 220,
+     "y": 251,
+     "r": 14,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-5"
+    },
+    "tail": {
+     "x": -73,
+     "y": -34,
+     "r": 15,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 47,
+     "y": -25,
+     "r": 10,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 47,
+     "y": -38,
+     "r": -4,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -185,
+     "r": -3,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 219,
+     "y": 275,
+     "r": 21,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-1"
+    },
+    "tail": {
+     "x": -85,
+     "y": -34,
+     "r": 16,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 39,
+     "y": -28,
+     "r": 3,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -36,
+     "r": -7,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -184,
+     "r": -6,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 218,
+     "y": 312,
+     "r": 12,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-2"
+    },
+    "tail": {
+     "x": -77,
+     "y": -34,
+     "r": 22,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 40,
+     "y": -30,
+     "r": 12,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 46,
+     "y": -32,
+     "r": -2,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -190,
+     "r": -8,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 329,
+     "r": 2,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-3"
+    },
+    "tail": {
+     "x": -74,
+     "y": -33,
+     "r": 26,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 42,
+     "y": -13,
+     "r": 15,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 44,
+     "y": -15,
+     "r": 6,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -196,
+     "r": -12,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 215,
+     "y": 332,
+     "r": -1,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-4"
+    },
+    "tail": {
+     "x": -67,
+     "y": -38,
+     "r": 14,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 45,
+     "y": -18,
+     "r": 6,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -27,
+     "r": 1,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -198,
+     "r": -6,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 213,
+     "y": 333,
+     "r": -3,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-2"
+    },
+    "tail": {
+     "x": -77,
+     "y": -34,
+     "r": 3,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 40,
+     "y": -30,
+     "r": -2,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 46,
+     "y": -35,
+     "r": -2,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -190,
+     "r": 7,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 209,
+     "y": 332,
+     "r": 0,
+     "sx": 0.8,
+     "sy": 0.8,
+     "o": 1,
+     "img": "cutiedot-run-2"
+    },
+    "tail": {
+     "x": -77,
+     "y": -34,
+     "r": 7,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 40,
+     "y": -30,
+     "r": 4,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 46,
+     "y": -34,
+     "r": -3,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-head"
+    },
+    "halo": {
+     "x": 21,
+     "y": -191,
+     "r": 4,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-halo"
+    }
+   },
+   "tween": 0
+  }
+ ],
+ "pivots": {},
+ "maps": [],
+ "own": []
+}
