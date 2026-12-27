@@ -171,9 +171,11 @@
 ],
 "rigs":[],"maps":[],
 "scenes":[
-{"id":"opening","name":"opening","w":128,"h":48,"z":1,"len":28.55,"fps":33,"bg":"#000000","once":true,"triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-26,"y":0,"s":1,"ease":"out"},{"t":11,"x":0,"y":0,"s":1,"ease":"even"},{"t":16.741,"x":0,"y":0,"s":1,"ease":"even"},{"t":17.581,"x":34,"y":0,"s":1,"ease":"even"},{"t":18.442,"x":69,"y":0,"s":1,"ease":"even"},{"t":28.552,"x":377,"y":0,"s":1,"ease":"even"}]},"items":[
+{"id":"opening","name":"opening","w":128,"h":48,"z":1,"len":28.55,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-26,"y":0,"s":1,"ease":"out"},{"t":0.984,"x":249.85,"y":-20.43,"s":1,"ease":"out"},{"t":4.19,"x":202.68,"y":-19.59,"s":1,"ease":"out"},{"t":11,"x":18.85,"y":-1.79,"s":1,"ease":"even"},{"t":12.849,"x":19.34,"y":-0.02,"s":1,"ease":"even"},{"t":16.741,"x":31.5,"y":-1.31,"s":1,"ease":"even"},{"t":17.581,"x":47.01,"y":0.72,"s":1,"ease":"even"},{"t":18.442,"x":78.43,"y":-9.19,"s":1,"ease":"even"},{"t":28.552,"x":377,"y":0,"s":1,"ease":"even"}]},"once":true,"items":[
   {"id":"opening-l0","name":"Sky night","k":"art","ref":"sky-night","depth":0.05,"rep":true,"keys":[
     {"t":0,"x":22,"y":39,"s":1,"r":0,"o":0.86,"mir":false,"ease":"even","f":0}]},
+  {"id":"opening-l0b","name":"Light behind the trees","k":"code","ref":"box","depth":0,"keys":[
+    {"t":0,"x":0,"y":39,"s":1,"r":0,"o":0.47,"mir":false,"ease":"even"}]},
   {"id":"opening-l1","name":"Sun, moon and stars","k":"code","ref":"heavens","depth":0,"keys":[
     {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"opening-l2","name":"Wood mid","k":"art","ref":"wood-mid","depth":0.5,"rep":true,"keys":[
@@ -195,7 +197,9 @@
   {"id":"near-o1","name":"Close grass","k":"art","ref":"near","depth":1.8,"keys":[
     {"t":0,"x":0,"y":72,"s":1,"r":0,"o":0.8,"mir":false,"ease":"even","f":3}]},
   {"id":"near-o2","name":"Close branch","k":"art","ref":"near","depth":1.8,"keys":[
-    {"t":0,"x":148,"y":30,"s":1,"r":0,"o":0.7,"mir":false,"ease":"even","f":4}]},
+    {"t":0,"x":148,"y":30,"s":1,"r":0,"o":0.7,"mir":false,"ease":"even","f":4},
+    {"t":8.005,"x":141.97,"y":16.23,"s":1,"r":0,"o":0.7,"mir":false,"ease":"even","f":4},
+    {"t":9.954,"x":119.44,"y":18.67,"s":1,"r":0,"o":0.7,"mir":false,"ease":"even","f":4}]},
   {"id":"near-o3","name":"Close bush","k":"art","ref":"near","depth":1.8,"keys":[
     {"t":0,"x":300,"y":80,"s":1,"r":0,"o":0.75,"mir":false,"ease":"even","f":5}]},
   {"id":"near-o4","name":"Close reeds","k":"art","ref":"near","depth":1.8,"keys":[
@@ -239,7 +243,7 @@
     {"t":5.72,"x":100,"y":89.16,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
     {"t":6.476,"x":100,"y":100,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]}
 ]},
-{"id":"gates","name":"gates","w":128,"h":48,"z":1,"len":9.68,"fps":33,"bg":"#000000","once":true,"triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-34,"y":0,"s":1,"ease":"out"},{"t":3.6,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.9,"x":0,"y":0,"s":1,"ease":"soft"},{"t":6.9,"x":-20,"y":0,"s":1,"ease":"in","z":0.07},{"t":8.75,"x":-20,"y":0,"s":1,"ease":"even","z":0.82}]},"items":[
+{"id":"gates","name":"gates","w":128,"h":48,"z":1,"len":9.68,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-34,"y":0,"s":1,"ease":"out"},{"t":3.6,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.9,"x":0,"y":0,"s":1,"ease":"soft"},{"t":6.9,"x":-20,"y":0,"s":1,"ease":"in","z":0.07},{"t":8.75,"x":-20,"y":0,"s":1,"ease":"even","z":0.82}]},"once":true,"items":[
   {"id":"gates-l0","name":"Sky night","k":"art","ref":"sky-night","depth":0.05,"rep":true,"keys":[
     {"t":0,"x":-78,"y":39,"s":1,"r":0,"o":0.469,"mir":false,"ease":"even"}]},
   {"id":"gates-l1","name":"Sun, moon and stars","k":"code","ref":"heavens","depth":0,"keys":[
@@ -291,7 +295,7 @@
     {"t":7.526,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"soft"},
     {"t":8.692,"x":78,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]}
 ]},
-{"id":"world","name":"world","w":128,"h":48,"z":1,"len":76.26,"fps":33,"bg":"#000000","once":true,"triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-12,"y":0,"s":1,"ease":"soft","z":0.42},{"t":1.768,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.23,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.962,"x":-9,"y":0,"s":1,"ease":"soft","z":0.2},{"t":7.991,"x":-9,"y":0,"s":1,"ease":"soft","z":0.2},{"t":8.761,"x":0,"y":0,"s":1,"ease":"soft"},{"t":17.554,"x":0,"y":0,"s":1,"ease":"out"},{"t":18.459,"x":-6,"y":-5,"s":1,"ease":"soft","z":0.3},{"t":19.644,"x":0,"y":0,"s":1,"ease":"soft"},{"t":26.907,"x":0,"y":0,"s":1,"ease":"soft"},{"t":30.443,"x":-7,"y":0,"s":1,"ease":"soft","z":0.14},{"t":32.592,"x":-8,"y":0,"s":1,"ease":"soft","z":0.17},{"t":33.483,"x":0,"y":0,"s":1,"ease":"soft"},{"t":34.409,"x":0,"y":0,"s":1,"ease":"soft"},{"t":35.328,"x":0,"y":0,"s":1,"ease":"out"},{"t":35.545,"x":-12,"y":-3,"s":1,"ease":"soft","z":0.3},{"t":37.397,"x":-12,"y":-3,"s":1,"ease":"soft","z":0.3},{"t":38.288,"x":0,"y":0,"s":1,"ease":"soft"},{"t":42.508,"x":0,"y":0,"s":1,"ease":"soft"},{"t":43.155,"x":-12,"y":0,"s":1,"ease":"soft","z":0.26},{"t":43.955,"x":-12,"y":0,"s":1,"ease":"out","z":0.26},{"t":44.514,"x":0,"y":0,"s":1,"ease":"soft"},{"t":44.594,"x":0,"y":0,"s":1,"ease":"soft"},{"t":45.766,"x":9,"y":0,"s":1,"ease":"soft"},{"t":48.967,"x":-12,"y":0,"s":1,"ease":"soft"},{"t":50.521,"x":0,"y":0,"s":1,"ease":"soft"},{"t":51.766,"x":0,"y":0,"s":1,"ease":"soft"},{"t":53.786,"x":-15,"y":0,"s":1,"ease":"soft","z":0.4},{"t":55.272,"x":-15,"y":0,"s":1,"ease":"soft","z":0.4},{"t":56.669,"x":-11,"y":-4,"s":1,"ease":"soft","z":0.26},{"t":59.938,"x":-10,"y":-3,"s":1,"ease":"soft","z":0.22},{"t":61.742,"x":0,"y":0,"s":1,"ease":"soft"},{"t":69.626,"x":0,"y":0,"s":1,"ease":"soft"},{"t":70.831,"x":0,"y":1,"s":1,"ease":"soft","z":0.2},{"t":73.05,"x":0,"y":1,"s":1,"ease":"in","z":0.2},{"t":74.766,"x":0,"y":-2,"s":1,"ease":"even","z":0.3},{"t":76.261,"x":0,"y":-2,"s":1,"ease":"even","z":0.3}]},"items":[
+{"id":"world","name":"world","w":128,"h":48,"z":1,"len":76.26,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-12,"y":0,"s":1,"ease":"soft","z":0.42},{"t":1.768,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.23,"x":0,"y":0,"s":1,"ease":"soft"},{"t":5.962,"x":-9,"y":0,"s":1,"ease":"soft","z":0.2},{"t":7.991,"x":-9,"y":0,"s":1,"ease":"soft","z":0.2},{"t":8.761,"x":0,"y":0,"s":1,"ease":"soft"},{"t":17.554,"x":0,"y":0,"s":1,"ease":"out"},{"t":18.459,"x":-6,"y":-5,"s":1,"ease":"soft","z":0.3},{"t":19.644,"x":0,"y":0,"s":1,"ease":"soft"},{"t":26.907,"x":0,"y":0,"s":1,"ease":"soft"},{"t":30.443,"x":-7,"y":0,"s":1,"ease":"soft","z":0.14},{"t":32.592,"x":-8,"y":0,"s":1,"ease":"soft","z":0.17},{"t":33.483,"x":0,"y":0,"s":1,"ease":"soft"},{"t":34.409,"x":0,"y":0,"s":1,"ease":"soft"},{"t":35.328,"x":0,"y":0,"s":1,"ease":"out"},{"t":35.545,"x":-12,"y":-3,"s":1,"ease":"soft","z":0.3},{"t":37.397,"x":-12,"y":-3,"s":1,"ease":"soft","z":0.3},{"t":38.288,"x":0,"y":0,"s":1,"ease":"soft"},{"t":42.508,"x":0,"y":0,"s":1,"ease":"soft"},{"t":43.155,"x":-12,"y":0,"s":1,"ease":"soft","z":0.26},{"t":43.955,"x":-12,"y":0,"s":1,"ease":"out","z":0.26},{"t":44.514,"x":0,"y":0,"s":1,"ease":"soft"},{"t":44.594,"x":0,"y":0,"s":1,"ease":"soft"},{"t":45.766,"x":9,"y":0,"s":1,"ease":"soft"},{"t":48.967,"x":-12,"y":0,"s":1,"ease":"soft"},{"t":50.521,"x":0,"y":0,"s":1,"ease":"soft"},{"t":51.766,"x":0,"y":0,"s":1,"ease":"soft"},{"t":53.786,"x":-15,"y":0,"s":1,"ease":"soft","z":0.4},{"t":55.272,"x":-15,"y":0,"s":1,"ease":"soft","z":0.4},{"t":56.669,"x":-11,"y":-4,"s":1,"ease":"soft","z":0.26},{"t":59.938,"x":-10,"y":-3,"s":1,"ease":"soft","z":0.22},{"t":61.742,"x":0,"y":0,"s":1,"ease":"soft"},{"t":69.626,"x":0,"y":0,"s":1,"ease":"soft"},{"t":70.831,"x":0,"y":1,"s":1,"ease":"soft","z":0.2},{"t":73.05,"x":0,"y":1,"s":1,"ease":"in","z":0.2},{"t":74.766,"x":0,"y":-2,"s":1,"ease":"even","z":0.3},{"t":76.261,"x":0,"y":-2,"s":1,"ease":"even","z":0.3}]},"once":true,"items":[
   {"id":"world-l0","name":"World: day and night","k":"code","ref":"world-light","depth":0,"keys":[
     {"t":0,"x":58.594,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"soft"},
     {"t":2.943,"x":100,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"},
@@ -447,7 +451,7 @@
     {"t":45.159,"x":172,"y":0,"s":1,"r":0,"o":0.4,"mir":false,"ease":"jump"},
     {"t":46.517,"x":180,"y":0,"s":1,"r":0,"o":0.35,"mir":false,"ease":"jump"}]}
 ]},
-{"id":"everyone","name":"everyone","w":128,"h":48,"z":1,"len":36.18,"fps":33,"bg":"#000000","once":true,"triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":0,"y":0,"s":1,"ease":"out","z":-0.12},{"t":1.99,"x":0,"y":0,"s":1,"ease":"soft"},{"t":24.568,"x":0,"y":0,"s":1,"ease":"soft"},{"t":27.904,"x":0,"y":1,"s":1,"ease":"out","z":0.14},{"t":28.438,"x":0,"y":1,"s":1,"ease":"soft","z":0.34},{"t":29.547,"x":0,"y":0,"s":1,"ease":"soft","z":0.1},{"t":30.286,"x":0,"y":1,"s":1,"ease":"soft","z":0.3},{"t":32.53,"x":0,"y":0,"s":1,"ease":"soft"}]},"items":[
+{"id":"everyone","name":"everyone","w":128,"h":48,"z":1,"len":36.18,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":0,"y":0,"s":1,"ease":"out","z":-0.12},{"t":1.99,"x":0,"y":0,"s":1,"ease":"soft"},{"t":24.568,"x":0,"y":0,"s":1,"ease":"soft"},{"t":27.904,"x":0,"y":1,"s":1,"ease":"out","z":0.14},{"t":28.438,"x":0,"y":1,"s":1,"ease":"soft","z":0.34},{"t":29.547,"x":0,"y":0,"s":1,"ease":"soft","z":0.1},{"t":30.286,"x":0,"y":1,"s":1,"ease":"soft","z":0.3},{"t":32.53,"x":0,"y":0,"s":1,"ease":"soft"}]},"once":true,"items":[
   {"id":"everyone-l0","name":"Sky gradient","k":"code","ref":"gradient","depth":0,"keys":[
     {"t":0,"x":10,"y":40,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]},
   {"id":"everyone-l1","name":"Rays","k":"code","ref":"rays","depth":0,"start":10,"keys":[
@@ -468,7 +472,7 @@
   {"id":"everyone-l7","name":"A burst for each cymbal","k":"code","ref":"bursts","depth":0,"keys":[
     {"t":0,"x":0,"y":0,"s":1,"r":0,"o":1,"mir":false,"ease":"even"}]}
 ]},
-{"id":"seaside","name":"seaside","w":128,"h":48,"z":1,"len":24.19,"fps":33,"bg":"#000000","once":true,"triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-30,"y":0,"s":1,"ease":"out"},{"t":7.5,"x":0,"y":0,"s":1,"ease":"soft"},{"t":9,"x":0,"y":0,"s":1,"ease":"soft"},{"t":24.187,"x":5,"y":2,"s":1,"ease":"even","z":0.12}]},"items":[
+{"id":"seaside","name":"seaside","w":128,"h":48,"z":1,"len":24.19,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":-30,"y":0,"s":1,"ease":"out"},{"t":7.5,"x":0,"y":0,"s":1,"ease":"soft"},{"t":9,"x":0,"y":0,"s":1,"ease":"soft"},{"t":24.187,"x":5,"y":2,"s":1,"ease":"even","z":0.12}]},"once":true,"items":[
   {"id":"seaside-l0","name":"Dusk sky","k":"art","ref":"dusk-sky","depth":0.04,"rep":true,"keys":[
     {"t":0,"x":138,"y":36,"s":1,"r":0,"o":0.781,"mir":false,"ease":"even"}]},
   {"id":"seaside-l1","name":"Plain light","k":"code","ref":"box","depth":0,"keys":[
@@ -502,7 +506,7 @@
   {"id":"near-s2","name":"Close grass","k":"art","ref":"near","depth":1.9,"keys":[
     {"t":0,"x":130,"y":74,"s":1,"r":0,"o":0.6,"mir":false,"ease":"even","f":3}]}
 ]},
-{"id":"asleep","name":"asleep","w":128,"h":48,"z":1,"len":23.15,"fps":33,"bg":"#000000","once":true,"triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":0,"y":2,"s":1,"ease":"soft","z":0.2},{"t":9.5,"x":0,"y":0,"s":1,"ease":"even"}]},"items":[
+{"id":"asleep","name":"asleep","w":128,"h":48,"z":1,"len":23.15,"fps":33,"bg":"#000000","triggers":[],"fires":[],"cam":{"follow":null,"keys":[{"t":0,"x":0,"y":2,"s":1,"ease":"soft","z":0.2},{"t":9.5,"x":0,"y":0,"s":1,"ease":"even"}]},"once":true,"items":[
   {"id":"asleep-l0","name":"Sky night","k":"art","ref":"sky-night","depth":0.04,"rep":true,"keys":[
     {"t":0,"x":82,"y":39,"s":1,"r":0,"o":0.664,"mir":false,"ease":"even"}]},
   {"id":"asleep-l1","name":"Sun, moon and stars","k":"code","ref":"heavens","depth":0,"keys":[

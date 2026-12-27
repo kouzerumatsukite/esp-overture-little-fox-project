@@ -560,13 +560,16 @@ static void night_ground(uint8_t *px, int32_t way_, int32_t y, int32_t light) {
     hi_image(&ground, 0, 0, (int32_t)((uint32_t)(x + 344 * 4 + 200) % ground.w), 0, 1, (int32_t)ground.h, EX(i), EY(y) - up * eye.size / 256, eye.size, (int32_t)ground.h * eye.size, light, 256, 0);
   } hi_group(-1));
   const Span v = seen(y - 11, 200, eye.y, H), u = seen(eye.left - 2, eye.right - eye.left + 4, eye.x, W); int32_t jj = v.from;
+  int16_t across[W]; int8_t high[W]; int32_t ii = u.from;   // the hills once for all rows: what of the picture is here, and how high
+  for (int32_t i = u.first; i < u.last; ++i, ii += u.step) { const int32_t x = way_ + eye.left - 2 + (ii >> 16); high[i] = (int8_t)mound(x); across[i] = (int16_t)((uint32_t)(x + 344 * 4 + 200) % ground.w); if (!(i & 31)) demo_poll(); }
   for (int32_t j = v.first; j < v.last; ++j, jj += v.step) {
-    int32_t is = -99, ii = u.from; Row row = {0};
-    for (int32_t i = u.first; i < u.last; ++i, ii += u.step) {
-      const int32_t x = way_ + eye.left - 2 + (ii >> 16), deep = least((jj >> 16) - 11 + mound(x), (int32_t)ground.h - 1);
+    int32_t is = -99; Row row = {0};
+    for (int32_t i = u.first; i < u.last; ++i) {
+      const int32_t deep = least((jj >> 16) - 11 + high[i], (int32_t)ground.h - 1);
+      if (i == 64) demo_poll();
       if (deep < 0) continue;
       if (deep != is) { row = row_of(&ground, 0, deep); is = deep; }
-      const uint32_t c = dot_of(&row, (int32_t)((uint32_t)(x + 344 * 4 + 200) % ground.w));
+      const uint32_t c = dot_of(&row, across[i]);
       if (c > 15u) dab(&px[j * W + i], c, light);
     }
     demo_poll();
