@@ -15,6 +15,8 @@ Story, art and direction by [Kouzy](https://github.com/kouzerumatsukite). Music 
 
 > **It runs on a real board!** First seen on 28 December 2026, on Kouzy's ESP8266 with a yellow and blue SSD1306. If you try it on yours, please tell us how it looks!
 
+![The demo on Kouzy's breadboard: "This game is so pretty!" and "HELLO...?" on a small yellow and blue OLED](docs/real-board.jpg)
+
 ## Try it
 
 Flash [`ready-to-flash/overture-demo.bin`](ready-to-flash) at address 0:
