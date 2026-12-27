@@ -27,6 +27,29 @@ static void blit(uint8_t *px, const Art *a, uint32_t frame, int32_t x, int32_t y
 static void place(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t light) {
   blit(px, a, frame, mid - (int32_t)a->w / 2, bottom - (int32_t)a->h, light, 0, W);
 }
+// Foxes in parts. A picture of a trotting fox is 48 x 47: his tail, one of eight bodies, his head and his halo, in this order.
+// `shades`: 16 nibbles that make other greys of his 16. That is how CutieDot gets his body, tail and halo.
+static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t left, int32_t top, int32_t dx, int32_t dy, int32_t light) {
+  const int32_t w = p->w, h = p->h, x = left + (mirror ? 48 - p->x - dx - w : p->x + dx), y = top + p->y + dy;
+  const uint32_t *data = p->data, low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
+  for (int32_t j = most(0, ceiling - y); j < h && y + j < H; ++j) {
+    const uint32_t line = (uint32_t)(j * w);
+    for (int32_t i = most(0, -x); i < w && x + i < W; ++i) {
+      const uint32_t c = byte_at(data, line + (uint32_t)(mirror ? w - 1 - i : i)), l = c & 15u;
+      if (c > 15u) dab(&px[(y + j) * W + x + i], (c & 0xF0u) | ((l < 8u ? low : high) >> (l & 7u) * 4u & 15u), light);
+    }
+    if (j & 1) demo_poll();
+  }
+}
+static void trot(uint8_t *px, uint32_t who, uint32_t frame, int32_t mid, int32_t bottom, int32_t light) {
+  if (light <= 0) return;
+  const uint32_t at = kouzy_trot_joints[frame], *shades = who == CUTIEDOT ? cutiedot_shades : 0;
+  const int32_t left = mid - 24, top = bottom - 43, hx = (int8_t)at, hy = (int8_t)(at >> 8), tx = (int8_t)(at >> 16), ty = (int8_t)(at >> 24);
+  piece(px, &kouzy_tail[ty & 1], shades, left, top, tx, ty >> 1, light);
+  piece(px, &kouzy_trot_body[frame], shades, left, top, 0, 0, light);
+  piece(px, who == CUTIEDOT ? &cutiedot_head[hy & 1] : &kouzy_head[hy & 1], 0, left, top, hx, hy >> 1, light);
+  piece(px, &kouzy_halo[hy & 1], shades, left, top, hx, hy >> 1, light);
+}
 // The same in another size: 256 = as it is, for both directions.
 static void stretch(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t zx, int32_t zy, int32_t light) {
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, dw = w * zx >> 8, dh = h * zy >> 8;
@@ -332,13 +355,14 @@ static void world(uint8_t *px, const Sync *s, int32_t b) {
     place(px, b >= B(108) ? &kouzy_scare : wx < 23 * 16 || how == WALK ? &kouzy_hop : &kouzy_jump, (p >> 24) - 1u, fx, fy + 3, 256);   // small jumps with a small smile, and none in the dark wood
   }
   else if (moving && how == TROT && rise) place(px, &kouzy_slope, ((uint32_t)(wx / 5) & 3u) + (rise < 0 ? 4u : 0u), fx, fy + 5, 256);
-  else if (moving && how) place(px, how == TROT ? &kouzy_trot : how == RUN ? &kouzy_run : &kouzy_flee, (uint32_t)(wx / (how == TROT ? 4 : 9)) & 7u, fx, fy + 3, 256);
+  else if (moving && how == TROT) trot(px, KOUZY, (uint32_t)(wx / 4) & 7u, fx, fy + 3, 256);
+  else if (moving && how) place(px, how == RUN ? &kouzy_run : &kouzy_flee, (uint32_t)(wx / 9) & 7u, fx, fy + 3, 256);
   else if (moving) place(px, &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
   else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
   if (b >= B(174)) {                                    // and there she is
     const int32_t come = between(b, B(174), B(177.3)), x = W + 26 - (come * 70 >> 8) + aside(b);
     mirror = 1;                                         // she looks at him
-    if (come < 256) place(px, &cutiedot_trot, (uint32_t)(b >> 5) & 7u, x, fy + 4, 256);
+    if (come < 256) trot(px, CUTIEDOT, (uint32_t)(b >> 5) & 7u, x, fy + 4, 256);
     else if (!act(px, CUTIEDOT, x, fy + 2, b, 256)) place(px, b >= B(187.5) ? &cutiedot_front : &cutiedot_walk, b >= B(187.5) ? (uint32_t)(b >> 6) & 3u : 0u, x, fy + (b >= B(187.5) ? 2 : 3), 256);
     mirror = 0;
     if (b >= B(176) && b < B(192)) fly_notes(px, s, 0, x + 4, fy - 30, -1);
@@ -522,7 +546,7 @@ static void seaside(uint8_t *px, const Sync *s, int32_t b) {
   const int32_t come = between(b, B(255.5), B(263.5));
   if (come < 256) {                                     // they come along the hill, and sit down
     const int32_t x = -36 + (come * 86 >> 8); const uint32_t step = (uint32_t)(b >> 6);
-    place(px, &kouzy_slope, 4u + (step >> 1 & 3u), x + over, slope(x) + 6, 256); place(px, &cutiedot_trot, (step + 3u) & 7u, x + 34 + over, slope(x + 34) + 6, 256);
+    place(px, &kouzy_slope, 4u + (step >> 1 & 3u), x + over, slope(x) + 6, 256); trot(px, CUTIEDOT, (step + 3u) & 7u, x + 34 + over, slope(x + 34) + 6, 256);
   } else place(px, &together, b < B(269) ? 0u : b < B(273) ? 1u : b < B(275.7) ? 2u : 3u, 64 + over, 48, 256);   // Kou... zy.
 }
 static void asleep(uint8_t *px, const Sync *s, int32_t b) {
