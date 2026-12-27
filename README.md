@@ -51,6 +51,8 @@ The orchestra: a fox plays the violin, a rabbit the cello, a badger the bass, a 
 
 ## Help with it
 
+Want to animate a fox without any code? Open [`workshop/rig/index.html`](workshop/rig) in a browser: a small studio with all the parts, where you can drag, turn and scale them and make your own movements.
+
 [`workshop/README.md`](workshop/README.md) has the state of things, open jobs for coders, writers and artists, and the tools for testing.
 
 ## What is where

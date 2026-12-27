@@ -35,6 +35,7 @@ def islands(a,k,knife=None):                            # knife: a line where tw
     if knife: cv2.line(c,*knife,0,5)
     c=c>0; g=(a[...,1]>a[...,2]+4)&(a[...,1]>a[...,0]-14)&(yy>150)&(a[...,1]<215); g=cv2.morphologyEx((g&c).astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3),np.uint8))>0
     n,l,st,ce=cv2.connectedComponentsWithStats(((c&~g)).astype(np.uint8),connectivity=4); rest=[q for q in range(1,n) if st[q,4]>60]; face=max(rest,key=lambda q:st[q,4] if ce[q][0]>220 and ce[q][1]>120 else 0); hx,hy,hw,hh=st[face,:4]
+    g=g&~((xx>hx+hw*.4)&(yy<hy+hh*.8))                    # her eyes are as teal as her scarf
     who={'halo':[],'head':[face],'tail':[],'legs':[],'drops':[]}; tail=max(rest,key=lambda q:st[q,4] if ce[q][0]<130 and ce[q][1]<260 else 0); who['tail'].append(tail)
     for q in rest:
         if q in(face,tail): continue

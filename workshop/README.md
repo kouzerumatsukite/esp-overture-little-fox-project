@@ -6,6 +6,7 @@ How the demo is wired, built and changed is in the [main README](../README.md). 
 |---|---|
 | `cut/` | `all.sh` cuts the sheets in `../sheets` into `../overture/art/*.png`. It gives exactly the pictures in the repo. |
 | `beats/` | `beats.mjs` finds the beats of the song for `../overture/beats.json`. Only needed when the song's tempo changes. It agrees with the file in the repo to within 3 ms. |
+| `rig/` | **The fox rig studio**: open `index.html` in a browser. Drag, turn and scale parts, hang them on each other, arrange frames, let it calculate in-betweens, and cut new parts out of any sheet. Its export "Strip for the demo" goes into `../overture/art`, with the number of frames in `FRAMES` of `gen.py`. `make-parts.py` fills its shelf from the sheets. |
 | `test/` | `look.sh 49 146` (stills at beats of the song), `video.sh` (film), `chip.sh` (whole run in the emulator) |
 
 These need gcc and ffmpeg as well.
@@ -24,7 +25,7 @@ Checked in the emulator (espemu main, `36cf93e`), 181 seconds:
 1. **Pack the art.** The program uses 831 of the 960 KB that the ESP8266 can see at once, and 680 KB of it is art: one byte a dot, 4 bits light and 4 bits cover. About half of the dots are empty. Skipping empty runs and storing solid dots in 4 bits would halve it (counted, not built).
    Where: `words`/`emit` in `overture/gen.py`; `blit`, `piece`, `stretch` and `strip` in `overture/scenes.c`.
    Watch out for: `mirror`, zoom, strips that wrap around, and flash that can only be read in whole 32-bit words.
-   Done when: `v.raw` from `look.sh` has the same md5 as before (`23a1dbb5305fa87ec32a7e2fdb1a0647`) and `chip.sh` is not slower.
+   Done when: `v.raw` from `look.sh` has the same md5 as before (`b030762d234a2f547c67fe2fc2d1dfb3`) and `chip.sh` is not slower.
 2. **More foxes in parts.** Trots, runs and slopes took 99 KB as whole pictures and take 25 KB as parts: see `cut/kit.py`, and `piece` and `fox` in `overture/scenes.c`. Next would be the upright walks and the jumps: check first whether two sheets have the same poses.
    **Kouzy's rule: every different expression is kept.** Share legs, tails and heads with the same face, but never replace one face by another, and do not forget small things like drops of sweat.
 3. **The slowest picture**, where day turns into night (beats 98-111): both skies are drawn on top of each other there.
