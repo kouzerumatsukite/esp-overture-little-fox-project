@@ -4,6 +4,7 @@
 #include "quant.h"
 #include "art.h"
 #include "fox_scene.h"
+extern uint32_t hi_on;
 #define OUT __attribute__((visibility("default")))
 #define BLOCKS 18600u
 void demo_art(uint8_t *px, const Art *a, const FoxSprite *q); void demo_layer(uint8_t *px, const FoxSprite *q);
@@ -14,6 +15,9 @@ static uint32_t space[32768]; static Sync kept[BLOCKS]; static uint32_t have;
 static uint8_t px[W * H] __attribute__((aligned(4))), lit[W * 64]; static uint32_t rows[16][4]; static Planes shown; static int16_t sound[AUDIO_BLOCK]; static int32_t mix[SIDES][AUDIO_BLOCK];
 static Player player; static Sync now;
 void demo_poll(void) {}
+OUT void live_full(uint32_t on) { hi_on = on; }
+OUT const void *live_art_at(uint32_t i) { return all_arts[i]; }
+OUT const void *live_part_at(uint32_t i) { return all_parts[i]; }
 OUT uint32_t *live_space(void) { return space; }         // room for the tables of the story
 OUT uint32_t live_room(void) { return sizeof space / 4u; }
 OUT void live_table(uint32_t which, uint32_t at, uint32_t many) {

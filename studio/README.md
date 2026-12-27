@@ -26,6 +26,8 @@ The demo is a project like any other, `overture/studio/overture.fox.json`, and t
 - **Pictures of the demo**, everything in `overture/art`, as grey as the chip has it. They can have several frames, by the second or on the beat, repeat to both sides, and make room for a portrait.
 - **Layers of the demo**, things that code draws: mist, rays, the curtain, the orchestra, Kouzy on his way through the world. Each has the few fields that mean something for it, and they can have keys like everything else. [`layers.js`](layers.js) lists them, and `demo_layer()` in [`overture/scenes.c`](../overture/scenes.c) draws them.
 
+**Full art**, in the list of looks, shows the demo with the original drawings: in colour, 1024 x 384 dots instead of 128 x 48. It is still the demo's code that draws; it tells [`full.js`](full.js) which picture goes where, and `full/` has the same pictures eight times as big. What has no drawing, such as mist and rays, is read from the small picture and laid over the big one as light. The yellow words stay as the display has them. After a new sheet, `python3 ../workshop/cut/full.py` makes `full/` again.
+
 What you see is not a copy of the demo: `live-data.js` is `scenes.c`, the player and the song as WebAssembly. **Nothing has to be built to see a change.** To get it onto the chip: Export, The whole project, then `./build.sh overture.fox.json` in the main folder. A file has a line for every key, so a change is easy to see in the repository.
 
 Only these need [`make-live.sh`](make-live.sh) (clang and wasm-ld) after `./build.sh`: new pictures in `overture/art`, a new `world.txt`, another song, and new layers in C. A new layer is a line in `layers.js` and a `case` in `demo_layer()`.

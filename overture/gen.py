@@ -117,6 +117,8 @@ table('world_path',np.stack([path[::2],np.clip(cam[::2],0,HT*16-48),air[::2],pos
 # The story is read by studio/story.js, in the studio and in studio/build.mjs.
 table('letter_widths',json.load(open(here+'/letters.json'))['widths'])
 out.append('const Art *const all_arts[] FLASH = {'+', '.join('&'+n.replace('-','_') for n in names)+'};\n'); head.append('extern const Art *const all_arts[];\n')   # only the studio needs all of them
+out.append('const Part *const all_parts[] FLASH = {'+', '.join(n.replace('-','_') for n in PARTS)+'};\n'); head.append('extern const Part *const all_parts[];\n')
+json.dump([[n,PARTS[n]] for n in PARTS],open(out_dir+'/parts.json','w'))
 json.dump([[n,art[n][0],art[n][1],FRAMES.get(n,1)] for n in names],open(out_dir+'/arts.json','w'))
 head.append(f'''#define BEATS {BEATS}
 #include "story-types.h"

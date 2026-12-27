@@ -38,6 +38,7 @@ Jobs 1-3 touch the same drawing code, so one person should take them. 4-7 can go
 
 ## Please keep in mind
 
+- After changing `cut/`, run `cut/full.py` as well: it makes `studio/full`, the same pictures in colour for the studio.
 - `grey.c` has an exact timetable (when the panel is parked, filled and released). Moving anything there shows as wrong or flickering rows.
 - Every drawing loop must call `demo_poll()` every few dozen microseconds. Otherwise planes come late.
 - Whole numbers only, and about 5 KB of stack.

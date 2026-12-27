@@ -10,7 +10,7 @@ L.beat=ms=>{const n=beats.length-1;if(ms>=beats[n])return n+(ms-beats[n])/1024;l
 L.block=ms=>clamp(Math.floor(ms/STEP),0,TOTAL-1);L.art=n=>L.arts.findIndex(a=>a[0]===n);L.x=()=>x;
 L.start=()=>going||(going=(async()=>{if(!D)throw Error('live-data.js is missing. Run studio/make-live.sh');
  const raw=Uint8Array.from(atob(D.wasm),c=>c.charCodeAt(0)),bytes=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
- const m=await WebAssembly.instantiate(bytes,{env:{studio_picture:(px,s,b,which)=>L.part(which)}});x=m.instance.exports;D.wasm='';x.live_start();wave=new Float32Array(TOTAL*480);L.ready=true;src=null;L.write();listen();for(const f of wait)f()})().catch(e=>{L.failed=e.message;for(const f of wait)f()}));
+ const m=await WebAssembly.instantiate(bytes,{env:{studio_picture:(px,s,b,which)=>L.part(which),...Full.env}});x=m.instance.exports;D.wasm='';Full.bind(x);x.live_start();wave=new Float32Array(TOTAL*480);L.ready=true;src=null;L.write();listen();for(const f of wait)f()})().catch(e=>{L.failed=e.message;for(const f of wait)f()}));
 L.when=f=>{L.ready||L.failed?f():wait.push(f);L.start()};
 function listen(){const end=performance.now()+(node||clock?5:14);while(L.done<TOTAL&&performance.now()<end){const s=new Int16Array(x.memory.buffer,x.live_sound(),480),o=L.done*480;for(let i=0;i<480;i++)wave[o+i]=s[i]/32768;L.done++}if(L.done<TOTAL)setTimeout(listen);else for(const f of L.heard)f()}L.heard=[];
 // ---- The story, into the tables that the C code reads ----

@@ -2,6 +2,20 @@
 #pragma once
 #include "scenes.h"
 #define UNUSED __attribute__((unused))
+// In the studio, the page can draw along with the original art: everything that is a picture or a plain box is told to it (studio/full.js).
+// What only changes light, such as mist or rays, it takes from the small picture. On the chip none of this exists.
+#ifdef LIVE
+extern uint32_t hi_on;
+void hi_image(const void *art, uint32_t part, uint32_t frame, int32_t sx, int32_t sy, int32_t sw, int32_t sh, int32_t dx, int32_t dy, int32_t dw, int32_t dh, int32_t light, int32_t see, uint32_t flags);   // d.. in 1/256 dots. flags: 1 mirrored, 2 in CutieDot's colours
+void hi_clip(int32_t x0, int32_t y0, int32_t x1, int32_t y1);
+void hi_box(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t top, int32_t bottom);
+void hi_group(int32_t light);                             // from here on everything has this light, until -1: much faster than one by one
+void hi_lamp(int32_t cx, int32_t cy, int32_t r, int32_t dark); void hi_dim(int32_t level);
+void hi_zoom(int32_t size); void hi_done(void); void hi_keep(uint32_t which); void hi_mix(void);
+#define HI(...) do { if (hi_on) { __VA_ARGS__; } } while (0)
+#else
+#define HI(...) do {} while (0)
+#endif
 // ---- Little helpers --------------------------------------------------------------------------
 static inline int32_t sn(uint32_t a) { a &= 1023u; return (int16_t)(sine_words[a >> 1] >> ((a & 1u) * 16u)); }   // 1024 = once around, +-16384
 static inline int32_t cs(uint32_t a) { return sn(a + 256u); }
@@ -14,7 +28,7 @@ UNUSED static uint32_t hash(uint32_t x, uint32_t y) { uint32_t h = x * 374761393
 UNUSED static int32_t fades(uint32_t age, int32_t length) { return (int32_t)age < length ? 255 * (length - (int32_t)age) / length : 0; }   // 255 at first, 0 after length
 static inline int32_t smooth(int32_t x) { return x <= 0 ? 0 : x >= 256 ? 256 : x * x * (768 - 2 * x) >> 16; }   // 0 to 256, slow at both ends
 
-UNUSED static void fill(uint8_t *px, uint32_t v) { for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)v; if (!(i & 255u)) demo_poll(); } }
+UNUSED static void fill(uint8_t *px, uint32_t v) { HI(hi_box(0, 0, W, H, (int32_t)v, (int32_t)v)); for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)v; if (!(i & 255u)) demo_poll(); }  HI(hi_done()); }
 UNUSED static void sky(uint8_t *px, int32_t top, int32_t bottom, int32_t rows) {
   for (int32_t y = 0; y < H; ++y) {
     const uint8_t v = (uint8_t)(top + (bottom - top) * least(y, rows) / rows);
@@ -24,7 +38,9 @@ UNUSED static void sky(uint8_t *px, int32_t top, int32_t bottom, int32_t rows) {
 }
 UNUSED static void add(uint8_t *px, int32_t x, int32_t y, int32_t v) { if (x >= 0 && x < W && y >= 0 && y < H) px[y * W + x] = (uint8_t)clip(px[y * W + x] + v); }
 UNUSED static void box(uint8_t *px, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t v) {
+  HI(if (x1 - x0 > 60) hi_box(x0, y0, x1, y1, (int32_t)v, (int32_t)v));   // small ones are letters and eyes
   for (int32_t y = most(y0, 0); y < least(y1, H); ++y) for (int32_t x = most(x0, 0); x < least(x1, W); ++x) px[y * W + x] = (uint8_t)v;
+  HI(if (x1 - x0 > 60) hi_done());
 }
 UNUSED static void glow(uint8_t *px, int32_t cx, int32_t cy, int32_t r, int32_t power) {
   const int32_t rr = r * r, k = 65536 / rr;
@@ -89,7 +105,7 @@ UNUSED static void moon(uint8_t *px, int32_t x, int32_t y, int32_t r) {
   disc(px, x, y, r, 235);
   disc(px, x - r / 3, y - r / 4, r / 4 + 1, 190); disc(px, x + r / 3, y + r / 3, r / 3, 200); disc(px, x + r / 4, y - r / 2, r / 6 + 1, 200);
 }
-UNUSED static void dim(uint8_t *px, int32_t level) { if (level < 256) for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)(px[i] * level >> 8); if (!(i & 127u)) demo_poll(); } }
+UNUSED static void dim(uint8_t *px, int32_t level) { HI(hi_dim(level)); if (level < 256) for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)(px[i] * level >> 8); if (!(i & 127u)) demo_poll(); }  HI(hi_done()); }
 UNUSED static void flash(uint8_t *px, int32_t v) { if (v > 0) for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)(px[i] + ((255 - px[i]) * v >> 8)); if (!(i & 127u)) demo_poll(); } }
 
 // ---- From one scene to the next --------------------------------------------------------------
