@@ -234,6 +234,11 @@ static int32_t aside(int32_t b) {                       // and the picture moves
   const int32_t in = arrive(s, b) * 21 / 256;
   return on_the_left(s, b) ? in : -in;
 }
+static int32_t speaks(const Say *s, int32_t b) {        // while the words appear, the head goes down a dot with every syllable or so
+  int32_t n = 0; const int32_t since = b - (int32_t)s->from, step = s->look >> 8 ? 28 : 16;
+  for (uint32_t i = 0, c; (c = byte_at(s->text, i)); ++i) if (c != ' ' || s->look >> 8) ++n;
+  return since >= 0 && since < n * step && since % 96 < 40;
+}
 static void portrait(uint8_t *px, int32_t b) {
   const Say *s = saying(b);
   if (!s || s->who == NOBODY) return;
@@ -242,24 +247,52 @@ static void portrait(uint8_t *px, int32_t b) {
   const int32_t w = 42, x = left ? -w - 2 + (in * (w + 4) >> 8) : W + 2 - (in * (w + 4) >> 8), y = 4;
   for (int32_t j = 0; j <= 38; ++j) for (int32_t i = most(0, -x); i < w && x + i < W; ++i) px[(y + j) * W + x + i] = (uint8_t)(24 + j);
   demo_poll();
-  const int32_t x0 = most(x, 0), x1 = least(x + w, W);
+  const int32_t x0 = most(x, 0), x1 = least(x + w, W), nod = speaks(s, b);
   // Pictures end at the frame: at the sides by x0 and x1, below by drawing the edge again.
   if (s->who == VOICE) { blit(px, &voice, 0, x, y, 256, x0, x1); return; }
   ceiling = y;
-  if (s->who == KOUZY) blit(px, &kouzy_faces, s->face, x, y, 256, x0, x1);
-  else blit(px, s->who == CUTIEDOT ? &cutiedot_faces : &friend_faces, s->face, x, y, 256, x0, x1);
+  if (s->who == KOUZY) blit(px, &kouzy_faces, s->face, x, y + nod, 256, x0, x1);
+  else blit(px, s->who == CUTIEDOT ? &cutiedot_faces : &friend_faces, s->face, x, y + nod, 256, x0, x1);
   ceiling = 0;
   blit(px, &frame_face, s->who == KOUZY ? 0u : s->who == CUTIEDOT ? 1u : 3u, x - 2, y - 2, 256, 0, W);
   for (int32_t i = x0; i < x1; ++i) for (int32_t j = 45; j < H; ++j) px[j * W + i] = (uint8_t)(px[j * W + i] / 4);
 }
 
 // Whoever speaks acts it out. Returns 0 if they have nothing to say, and somebody else has to draw them.
+// Nobody freezes while speaking. A pose is one picture, and it comes alive by moving its rows: he breathes in, and first the
+// chest goes up by a dot, then the head, then the halo. Only whole dots, so faces stay sharp. The tail leans to one side and the other.
+enum {HALO_ROWS = 8, NECK = 27, WAIST = 33, TAIL_TOP = 24, TAIL_COLUMNS = 14};
+#define MOOD(breath, wag, swing) ((breath) | (wag) << 8 | (swing) << 16)   // breaths and wags in 16 beats, and how far the tail swings
+static const uint32_t moods[2][12] FLASH = {
+  // calm, laughing, surprised, smug, scared, angry, curious, sad, excited, shy, sleepy, jumping
+  {MOOD(4, 4, 1), MOOD(16, 16, 2), MOOD(8, 0, 0), MOOD(4, 6, 2), MOOD(24, 0, 0), MOOD(10, 12, 1), MOOD(5, 8, 1), MOOD(3, 0, 0), MOOD(12, 20, 2), MOOD(6, 5, 1), MOOD(2, 2, 1), MOOD(0, 0, 0)},
+  // waving, laughing, surprised, loving, curious, worried, winking, determined, starry, shy, sleepy, jumping
+  {MOOD(6, 16, 2), MOOD(16, 16, 2), MOOD(8, 0, 0), MOOD(4, 10, 2), MOOD(5, 8, 1), MOOD(12, 0, 0), MOOD(5, 12, 2), MOOD(8, 8, 1), MOOD(10, 20, 2), MOOD(6, 5, 1), MOOD(2, 2, 1), MOOD(0, 0, 0)}};
+static int32_t lift(int32_t b, uint32_t pace) { return pace && sn((uint32_t)b * pace / 4u) > 0; }
+static void alive(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t light, int32_t b, uint32_t mood) {
+  const int32_t w = (int32_t)a->w, h = (int32_t)a->h, left = mid - w / 2, top = bottom - h;
+  const uint32_t pace = mood & 255u; const int32_t late = 240 / (int32_t)(pace + 2u), chest = lift(b, pace), head = lift(b - late, pace), halo = lift(b - late * 3, pace), swing = (int32_t)(mood >> 16 & 255u) * sn((uint32_t)b * (mood >> 8 & 255u) / 4u);
+  const uint32_t *data = a->data; const uint32_t first = frame * a->w * a->h;
+  for (int32_t j = most(-1, -top); j < h && top + j < H; ++j) {
+    const int32_t row = j + (j < HALO_ROWS ? halo : j < NECK ? head : j < WAIST ? chest : 0);
+    const int32_t lean = j > TAIL_TOP ? swing * (h - j) / ((h - TAIL_TOP) * 12000) : 0;
+    if (row < 0) continue;
+    const uint32_t line = first + (uint32_t)(row * w);
+    for (int32_t i = most(0, -left); i < w && left + i < W; ++i) {
+      int32_t x = mirror ? w - 1 - i : i;
+      if (lean && x < TAIL_COLUMNS) { x -= lean; if (x < 0) continue; }
+      const uint32_t c = byte_at(data, line + (uint32_t)x);
+      if (c > 15u) dab(&px[(top + j) * W + left + i], c, light);
+    }
+    if (j & 1) demo_poll();
+  }
+}
 static int32_t act(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t b, int32_t light) {
   const Say *s = saying(b);
   if (!s || s->who != who || !s->pose) return 0;
   const int32_t since = s->pages & 1u ? 999 : b - (int32_t)s->from, up = since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // a little hop when it starts
   const int32_t shiver = who == KOUZY && s->pose == 5u ? (b >> 4 & 1) : 0;
-  place(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses, s->pose - 1u, x + shiver, bottom - up, light);
+  alive(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses, s->pose - 1u, x + shiver, bottom - up, light, b, moods[who == CUTIEDOT][s->pose - 1u]);
   return 1;
 }
 
