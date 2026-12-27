@@ -25,8 +25,8 @@ enum { FOX_RIG, FOX_MAP, FOX_PICTURE, FOX_TEXT };                               
 enum { FOX_SOFT, FOX_EVEN, FOX_IN, FOX_OUT, FOX_OVER, FOX_JUMP };                   // movement to the next key
 enum { FOX_X = 1, FOX_Y = 2, FOX_START = 4, FOX_SPEED = 8, FOX_SIZE = 16, FOX_TURN = 32, FOX_VISIBLE = 64, FOX_MIRROR = 128 };
 typedef struct { uint16_t has; int16_t x, y, start, speed, size, turn, visible, mirror; } FoxArgs;   // dots, frames, percent, degrees
-typedef struct { uint32_t t; int32_t x, y; uint16_t s; int16_t r, what; uint8_t o, ease, mirror; } FoxKey;   // ms, 1/256 dot, 256 = whole size, 1/16 degree
-typedef struct { const FoxKey *key; const char *name, *text; int16_t what, on, trigger, depth; uint16_t keys, speed, start, letters; uint8_t kind, repeats, leans; } FoxItem;
+typedef struct { uint32_t t; int32_t x, y; uint16_t s; int16_t r, what; uint8_t o, ease, turn, mirror; } FoxKey;   // ms, 1/256 dot, 256 = whole size, 1/16 degree. ease: how it moves to the next key, turn: how it turns there
+typedef struct { const FoxKey *key; const char *name, *text; int16_t what, on, trigger, depth; uint16_t keys, speed, start, letters; uint8_t kind, repeats, leans, glides; int32_t glide; } FoxItem;   // glide: over how much way it passes steps and slopes, 1/256 dot, along the easing `glides`
 typedef struct { int32_t left, right; int16_t lean; } FoxColumn;                    // where the ground starts, 1/256 dot, and 1/16 degree
 typedef struct { const FoxColumn *column; uint16_t w; int32_t bottom; } FoxGround;
 typedef struct { const char *name; uint16_t frames, fps; uint8_t loop; uint16_t feet; } FoxRig;   // feet: how far down they are in its picture, 256 = at the bottom
@@ -80,8 +80,8 @@ static inline FoxNow_ fox_key_(const FoxKey *k, uint16_t n, uint32_t t) {
   uint16_t i = 0; while (i + 1 < n && k[i + 1].t <= t) i++;
   FoxNow_ q = {k[i].x, k[i].y, k[i].s, k[i].r, k[i].o, t, k[i].what, 0, k[i].mirror, i};
   if (i + 1 < n && t > k[i].t) {
-    const FoxKey *a = k + i, *b = a + 1; const int32_t u = fox_ease_(a->ease, (int32_t)(((uint64_t)(t - a->t) << 12) / (b->t - a->t)));
-    q.x = fox_mix_(a->x, b->x, u); q.y = fox_mix_(a->y, b->y, u); q.s = fox_mix_(a->s, b->s, u); q.r = fox_mix_(a->r, b->r, u); q.o = fox_mix_(a->o, b->o, u);
+    const FoxKey *a = k + i, *b = a + 1; const int32_t v = (int32_t)(((uint64_t)(t - a->t) << 12) / (b->t - a->t)), u = fox_ease_(a->ease, v);
+    q.x = fox_mix_(a->x, b->x, u); q.y = fox_mix_(a->y, b->y, u); q.s = fox_mix_(a->s, b->s, u); q.r = fox_mix_(a->r, b->r, fox_ease_(a->turn, v)); q.o = fox_mix_(a->o, b->o, u);
     if (q.o < 0) q.o = 0;
     if (q.o > 255) q.o = 255;
   }
@@ -108,9 +108,19 @@ static inline int32_t fox_ground_(const FoxGround *g, int32_t x, int16_t *lean) 
   if (q->left == INT32_MAX) { *lean = 0; return g->bottom; }
   *lean = q->lean; return fox_mix_(q->left, q->right, f);
 }
-static inline int32_t fox_floor_(const FoxPlayer *p, const FoxItem *it, int32_t x, uint32_t t, uint32_t now, int16_t *lean) {
-  const FoxItem *m = p->scene->item + it->on; const FoxNow_ o = fox_calm_(p, m, t, now);
-  return o.y + (int32_t)((int64_t)fox_ground_(p->scene->ground + m->what, (int32_t)((int64_t)(x - o.x) * 256 / (o.s ? o.s : 1)), lean) * o.s / 256);
+static inline int32_t fox_glide_(const FoxGround *g, int32_t x, int32_t span, uint8_t ease, uint8_t flip, int16_t *lean) {   // every edge is passed along the easing
+  if (span <= 0) return fox_ground_(g, x, lean);
+  const int32_t l = x - span / 2, end = l + span; int64_t y = 0, r = 0; int32_t was = 0;
+  for (int32_t c = l >> 12;; c++) {
+    const int32_t a = c * 4096 > l ? c * 4096 : l, b = c * 4096 + 4096 < end ? c * 4096 + 4096 : end, u = (int32_t)(((int64_t)(b - l) * 4096) / span);
+    const int32_t e = b == end ? 4096 : flip ? 4096 - fox_ease_(ease, 4096 - u) : fox_ease_(ease, u); int16_t k;
+    y += (int64_t)fox_ground_(g, a + (b - a) / 2, &k) * (e - was); r += (int64_t)k * (e - was); was = e;
+    if (b == end) { *lean = (int16_t)(r / 4096); return (int32_t)(y / 4096); }
+  }
+}
+static inline int32_t fox_floor_(const FoxPlayer *p, const FoxItem *it, int32_t x, uint32_t t, uint32_t now, int32_t glide, uint8_t flip, int16_t *lean) {
+  const FoxItem *m = p->scene->item + it->on; const FoxNow_ o = fox_calm_(p, m, t, now); const int32_t s = o.s ? o.s : 1;
+  return o.y + (int32_t)((int64_t)fox_glide_(p->scene->ground + m->what, (int32_t)((int64_t)(x - o.x) * 256 / s), (int32_t)((int64_t)glide * 256 / s), it->glides, flip, lean) * o.s / 256);
 }
 static inline uint32_t fox_time(const FoxPlayer *p, uint32_t now) { const uint32_t t = now - p->from, n = p->scene->ms; return p->scene->loops ? t % n : t < n ? t : n; }
 static inline void fox_draw(const FoxPlayer *p, uint32_t now, FoxDraw draw, void *user) {
@@ -118,11 +128,11 @@ static inline void fox_draw(const FoxPlayer *p, uint32_t now, FoxDraw draw, void
   const int32_t cx = (int32_t)((int64_t)s->w * 32768 / s->zoom), cy = (int32_t)((int64_t)s->h * 32768 / s->zoom);     // the middle, in 1/256 dot
   if (s->follow >= 0) {
     const FoxItem *f = s->item + s->follow; const FoxNow_ q = fox_calm_(p, f, t, now); c.x += q.x - cx;
-    if (s->follow_up) { int32_t y = q.y; if (f->on >= 0) { int64_t sum = 0; for (int i = -4; i < 5; i++) sum += fox_floor_(p, f, q.x + i * 7 * 256, t, now, &lean); y = (int32_t)(sum / 9); } c.y += y - 2 * cy + 2560; }
+    if (s->follow_up) { int32_t y = q.y; if (f->on >= 0) { int64_t sum = 0; for (int i = -4; i < 5; i++) sum += fox_floor_(p, f, q.x + i * 7 * 256, t, now, 0, 0, &lean); y = (int32_t)(sum / 9); } c.y += y - 2 * cy + 2560; }
   }
   for (uint8_t i = 0; i < s->items; i++) {
     const FoxItem *it = s->item + i; FoxNow_ q; if (!fox_now_(p, it, t, now, &q) || q.o <= 0) continue;
-    if (it->on >= 0) { q.y += fox_floor_(p, it, q.x, t, now, &lean); if (it->leans) q.r += lean; }
+    if (it->on >= 0) { q.y += fox_floor_(p, it, q.x, t, now, it->glide, q.mirror, &lean); if (it->leans) q.r += lean; }
     const int32_t d = it->depth, z = 256 + (c.s - 256) * (d < 256 ? d : 256) / 256;
     FoxSprite o; o.item = i; o.kind = it->kind; o.repeats = it->repeats; o.text = it->text; o.what = it->kind == FOX_RIG ? q.what : it->what; o.frame = 0; o.letters = -1;
     o.x = (int32_t)(((int64_t)(q.x - cx - (int64_t)c.x * d / 256) * z / 256 + cx) * s->zoom / 256);

@@ -8,7 +8,7 @@ Open [`index.html`](index.html) in a browser. Nothing to install, and it works w
 |---|---|
 | **Rig** | Pose body parts, hang them on each other, turn, scale and **bend** them, arrange frames, and let it calculate in-betweens. Metatiles from the tile studio can be parts, too. |
 | **Tiles** | Paint maps out of tiles and things, small or up to 512 × 128 tiles. Select some tiles and make a **metatile**: change it once, and every map that holds it changes. Reads and writes the demo's `world.txt`. |
-| **Scene** | Put rigs, maps, pictures and words together, with keys on a timeline, distances, a camera that follows, and triggers. |
+| **Scene** | Put rigs, maps, pictures and words together, with keys on a timeline, distances, a camera that follows, and triggers. Foxes stand on the ground, lean on slopes and glide over every edge, along an easing. Moving and turning can have different easings. |
 
 The preview shows the real picture of the screen: OLED (1, 2, 3 or 4 bits, so 2 to 16 shades) or TFT (16 or 8 bits), dithered or not, at 100 % or bigger, with **Antialias**, **Bilinear** and how small the chip keeps its sprites. It can be hidden, and "Wide stage" hides the panels as well. Screens from 128 × 48 to 480 × 320 are in the list, others can be typed in.
 
@@ -45,4 +45,4 @@ What a trigger does not accept is ignored. A rig's frames can be exported as a c
 
 `common.js` (pictures, bending, maps, project, undo), `rig.js`, `tiles.js`, `scene.js`, `files.js` (import, export, sheet cutter, start). `make-parts.py` and `make-tiles.py` cut `parts.js` and `tiles-data.js` out of the sheets in `../sheets`. `make-list.py` writes `files.json`, the list for when GitHub cannot be asked.
 
-Tested in Chrome with mouse and touch. The C player was compared with the studio at 65 moments of a scene with triggers, zoom, slopes and every kind of movement: 494 sprites, all with the same frame. It has not run on a real board yet.
+Tested in Chrome with mouse and touch. The C player was compared with the studio at 65 moments of a scene with triggers, zoom, slopes and every kind of movement: 544 sprites, all with the same frame. It has not run on a real board yet.
