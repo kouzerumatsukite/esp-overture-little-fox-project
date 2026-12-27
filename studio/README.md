@@ -36,6 +36,17 @@ The CPU graph of these scenes was measured in the emulator (`overture/chip-load.
 
 Scenes of other projects work as well: `overture/studio/NAME.fox.json`, and `scene 60-84 NAME iris` in the story. They are not in the live picture. Words of the scene studio stay out of the demo, because the story has its own letters.
 
+## The camera, and distances
+
+A scene has one camera, with keys for **across**, **down** and **into the picture**. Everything else only says how far away it is, and moves by itself when the camera does. So a walk or a flight through a gate is two or three keys on the camera, and none on the pictures.
+
+- **How far away** (Moves with the camera): 1 is where the foxes are. 0.5 is twice as far away and moves half as much, 2 is close to us and moves twice as much, and 0 goes with the camera and never moves, like a title. Pictures of the demo get their usual distance when you put them on the stage.
+- **Into the picture %** on the camera flies forwards. At 50 % half of the way to the foxes is left: they are twice as big, mountains only a little bigger, and close plants already fly past and are gone. At 100 % we are where the foxes were. Below 0 the camera goes back.
+- Things can have it, too: a fox with 100 % has walked away from us, as far as we were from him, and is half as big. Look at Kouzy in the scene `gates`.
+- Layers that code draws follow the camera, if they have a place (glow, rays, rings, sea, night hills). Foxes that are put together from parts by code (`night-fox`, `hill`, `acts`) move with it but cannot get bigger, and the scene `world` has a camera of its own.
+
+The chip does the same sum: `left` in [`code/fox_scene.h`](code/fox_scene.h).
+
 ## Another song
 
 **Song**, in the tab Show, takes an `.esptm` from the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker) (Export, Project file). You can also drop one on the page. It plays with the same player as the chip, up to ten minutes. Then either this show gets the new song, or a new show begins, with a first small scene to go on from.

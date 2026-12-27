@@ -115,6 +115,12 @@ static void strip(uint8_t *px, const Art *a, int32_t scroll, int32_t y, int32_t 
   HI(hi_done());
 }
 #define ALWAYS -1000000, 1000000
+// The same strip, as big as the camera sees it. mid: the middle of one of its pictures, 1/256 dot
+static void band(uint8_t *px, const Art *a, int32_t mid, int32_t bottom, int32_t size, int32_t light) {
+  if (size > 253 && size < 259) { strip(px, a, (int32_t)a->w / 2 - (mid >> 8), bottom - (int32_t)a->h, light, ALWAYS); return; }
+  const int32_t wide = most((int32_t)a->w * size, 2048); int32_t x = mid % wide; while (x > wide / 2) x -= wide; while (x < -wide / 2) x += wide;
+  for (; x < W * 256 + wide / 2; x += wide) stretch(px, a, 0, x >> 8, bottom, size + 1, size, light);
+}
 static void lamp(uint8_t *px, int32_t cx, int32_t cy, int32_t r, int32_t dark) {   // dark: what is left of the light outside
   const int32_t rr = r * r, k = 65536 / rr;
   HI(hi_lamp(cx, cy, r, dark));
@@ -626,10 +632,10 @@ static void paws(uint8_t *px) {                          // little paws, left an
   }
 }
 // The night before the game: he comes on four legs. x is on the way, `from` is what stands at the left edge.
-static void night_fox(uint8_t *px, int32_t x, int32_t from) {
+static void night_fox(uint8_t *px, int32_t x, int32_t at_) {   // x: on the way, at_: on the screen
   const int32_t foot = 44 - mound(x), rise = mound(x + 7) - mound(x - 7);
-  if (rise > 2 || rise < -2) on_a_slope(px, KOUZY, rise < 0, (uint32_t)(x + 32) / 5u, x - from, foot);
-  else fox(px, &trots, (uint32_t)(x + 32) / 4u & 7u, x - from, foot + 3, 256);
+  if (rise > 2 || rise < -2) on_a_slope(px, KOUZY, rise < 0, (uint32_t)(x + 32) / 5u, at_, foot);
+  else fox(px, &trots, (uint32_t)(x + 32) / 4u & 7u, at_, foot + 3, 256);
 }
 // Along the orchestra and back; whoever speaks gets the camera, and the two in front step out of the way.
 static void orchestra(uint8_t *px, int32_t calm) {
@@ -690,18 +696,18 @@ static void moonlight(uint8_t *px, int32_t mid, int32_t top) {   // on the water
   }
 }
 static int32_t slope(int32_t x) { return 33 + x * 11 / 64; }
-static void down_the_hill(uint8_t *px, int32_t x) {      // the two of them
+static void down_the_hill(uint8_t *px, int32_t x, int32_t left) {   // the two of them. left: how far the camera has gone
   const uint32_t step = (uint32_t)(beat >> 6); const int32_t over = aside(beat);
-  on_a_slope(px, KOUZY, 1, step >> 1, x + over, slope(x) + 1); on_a_slope(px, CUTIEDOT, 1, (step + 3u) >> 1, x + 38 + over, slope(x + 38) + 1);
+  on_a_slope(px, KOUZY, 1, step >> 1, x - left + over, slope(x) + 1); on_a_slope(px, CUTIEDOT, 1, (step + 3u) >> 1, x - left + 38 + over, slope(x + 38) + 1);
 }
-static void asleep(uint8_t *px) {                        // z
+static void asleep(uint8_t *px, int32_t left, int32_t top, int32_t size) {   // z
   for (int32_t i = 0; i < 4; ++i) {
-    const int32_t age = (int32_t)((music->ms + (uint32_t)i * 700u) % 2800u), x = aside(beat) + (i & 1 ? 104 : 58) + (sn((uint32_t)age / 2u) >> 12), y = 14 - age / 220;
+    const int32_t age = (int32_t)((music->ms + (uint32_t)i * 700u) % 2800u), x = left + aside(beat) + ((i & 1 ? 104 : 58) + (sn((uint32_t)age / 2u) >> 12)) * size / 256, y = top + (14 - age / 220) * size / 256;
     if (y > -8) text(px, "z", x, y, 1, 220 - age / 16);
   }
 }
 void demo_layer(uint8_t *px, const FoxSprite *q) {
-  const Sync *s = music; const int32_t b = beat, x = whole_(q->x), y = whole_(q->y), r = q->turn / 16, n = q->frame, light = q->visible + (q->visible >> 7);
+  const Sync *s = music; const int32_t b = beat, x = whole_(q->x), y = whole_(q->y), z = q->size, r = q->turn / 16, n = q->frame, light = q->visible + (q->visible >> 7);
   if ((q->what >= WORLD_LIGHT_LAYER && q->what <= WORLD_LAMP_LAYER) || q->what == PETALS_LAYER) where();
   switch (q->what) {
     case HEAVENS_LAYER: heavens_above(px, b, q->mirror ? aside(b) / 2 : 0); break;
@@ -709,7 +715,7 @@ void demo_layer(uint8_t *px, const FoxSprite *q) {
     case BOX_LAYER: box(px, 0, y, W, H, (uint32_t)light); break;
     case DIM_LAYER: dim(px, share(q->x)); break;
     case FLASH_LAYER: flash(px, share(q->x)); break;
-    case GLOW_LAYER: glow(px, x, y, r, light); break;
+    case GLOW_LAYER: glow(px, x, y, most(r * z >> 8, 2), light); break;
     case RAYS_LAYER: rays(px, x, y, (uint32_t)(b * r), (uint32_t)n, light + (q->mirror ? fades(s->voice_since[15], 260) / 8 : 0)); break;
     case RING_LAYER: ring(px, x, y, n < 16 ? s->voice_since[n] : (int32_t)(s->ms % 700u) + 100); break;
     case MIST_LAYER: mist(px, s, share(q->x)); break;
@@ -719,16 +725,16 @@ void demo_layer(uint8_t *px, const FoxSprite *q) {
     case CONFETTI_LAYER: confetti(px, n); break;
     case BURSTS_LAYER: bursts(px); break;
     case MOONLIGHT_LAYER: moonlight(px, x, y); break;
-    case SEA_LAYER: strip(px, &sea, 134 + (sn(s->ms / 9u) >> 13), y, light, ALWAYS); break;
-    case ASLEEP_LAYER: asleep(px); break;
+    case SEA_LAYER: band(px, &sea, q->x + (34 - (sn(s->ms / 9u) >> 13)) * z, y + ((int32_t)sea.h * z >> 8), z, light); break;
+    case ASLEEP_LAYER: asleep(px, x, y, z); break;
     case EYES_LAYER: eyes(px, n); break;
     case PAWS_LAYER: paws(px); break;
     case CLARINET_LAYER: close_up(px, s, b); break;
     case VOICE_NOTES_LAYER: fly_notes(px, s, (uint32_t)n & 15u, x, y, r); break;
-    case NIGHT_GROUND_LAYER: night_ground(px, x, y, light); break;
-    case NIGHT_FOX_LAYER: night_fox(px, x, y); break;
+    case NIGHT_GROUND_LAYER: night_ground(px, -x, y, light); break;
+    case NIGHT_FOX_LAYER: night_fox(px, whole_(q->way), x); break;
     case ACTS_LAYER: if (!act(px, n ? CUTIEDOT : KOUZY, x, y, b, light)) { if (n) place(px, &cutiedot_front, (uint32_t)(b >> 7) & 7u, x, y, light); else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, x, y, light); } break;
-    case HILL_LAYER: down_the_hill(px, x); break;
+    case HILL_LAYER: down_the_hill(px, whole_(q->way), whole_(q->way) - x); break;
     case ORCHESTRA_LAYER: orchestra(px, share(q->x)); break;
     case STAGE_FLOOR_LAYER: strip(px, &ground, 200 + hall.pan / 2, 24 + (hall.solo * 6 >> 8), light, ALWAYS); break;
     case DUO_LAYER: duo(px); break;
@@ -756,8 +762,7 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
   const uint32_t frame = (uint32_t)f % a->frames;
   HI(hi_fx = q->x & 255; hi_fy = q->y & 255; if (q->repeats & 1u) hi_fx = 0);
   if (q->repeats & 1u) {
-    if (size > 253 && size < 259) strip(px, a, (int32_t)a->w / 2 - x, y - (int32_t)a->h, light, ALWAYS);
-    else { const int32_t wide = most((int32_t)a->w * size >> 8, 8); for (x = x - ((x + wide / 2) / wide + 1) * wide; x < W + wide / 2; x += wide) if (x > -wide / 2) stretch(px, a, frame, x, y, size + 1, size + 1, light); }
+    if (size > 253 && size < 259) strip(px, a, (int32_t)a->w / 2 - x, y - (int32_t)a->h, light, ALWAYS); else band(px, a, x * 256 + (q->x & 255), y, size, light);
   } else if (size == 256) { mirror = q->mirror; place(px, a, frame, x, y, light); mirror = 0; }
   else stretch(px, a, frame, x, y, size, size, light);
   HI(hi_fx = hi_fy = 0);

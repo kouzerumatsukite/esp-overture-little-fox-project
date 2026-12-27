@@ -33,7 +33,7 @@ enum { FOX_RIG, FOX_MAP, FOX_PICTURE, FOX_TEXT, FOX_ART, FOX_LAYER };           
 enum { FOX_SOFT, FOX_EVEN, FOX_IN, FOX_OUT, FOX_OVER, FOX_JUMP };                   // movement to the next key
 enum { FOX_X = 1, FOX_Y = 2, FOX_START = 4, FOX_SPEED = 8, FOX_SIZE = 16, FOX_TURN = 32, FOX_VISIBLE = 64, FOX_MIRROR = 128 };
 typedef struct { fox_u16 has; fox_i16 x, y, start, speed, size, turn, visible, mirror; } FoxArgs;   // dots, frames, percent, degrees
-typedef struct { uint32_t t; int32_t x, y; fox_u16 s; fox_i16 r, what; fox_u8 o, ease, turn, mirror; } FoxKey;   // ms, 1/256 dot, 256 = whole size, 1/16 degree. ease: how it moves to the next key, turn: how it turns there
+typedef struct { uint32_t t; int32_t x, y; fox_u16 s; fox_i16 r, what; fox_u8 o, ease, turn, mirror; fox_i16 z; } FoxKey;   // ms, 1/256 dot, 256 = whole size, 1/16 degree. ease: how it moves to the next key, turn: how it turns there. z: how far into the picture it has gone, 1024 = as far as it is from here to distance 1
 typedef struct { const FoxKey *key; const char *name, *text; fox_i16 what, on, trigger, depth; fox_u16 keys, speed, start, letters; fox_u8 kind, repeats, leans, glides; int32_t glide; } FoxItem;   // glide: over how much way it passes steps and slopes, 1/256 dot, along the easing `glides`
 typedef struct { int32_t left, right; fox_i16 lean; } FoxColumn;                    // where the ground starts, 1/256 dot, and 1/16 degree
 typedef struct { const FoxColumn *column; fox_u16 w; int32_t bottom; } FoxGround;
@@ -50,6 +50,7 @@ typedef struct {
   int16_t turn, what, frame, letters; // 1/16 degree; number of the rig, map or picture; frame of the rig; letters to show, -1 = all
   uint8_t item, kind, visible, mirror, repeats;   // visible: 255 = solid. repeats: again and again to the left and right
   const char *text;
+  int32_t way;                        // where it is without the camera, 1/256 dot
 } FoxSprite;
 typedef void (*FoxDraw)(const FoxSprite *, void *);
 
@@ -71,7 +72,7 @@ static inline void fox_fire(FoxPlayer *p, uint8_t trigger, uint32_t now, const F
 }
 
 // ---- Inside ----
-typedef struct { int32_t x, y, s, r, o; uint32_t at; int16_t what, start; uint8_t mirror; uint16_t key; } FoxNow_;
+typedef struct { int32_t x, y, s, r, o; uint32_t at; int16_t what, start; uint8_t mirror; uint16_t key; int32_t z; } FoxNow_;
 static inline int32_t fox_ease_(uint8_t e, int32_t t) {              // 0 to 4096
   const int32_t q = t - 4096, qq = (q * q) >> 12;
   switch (e) {
@@ -86,10 +87,10 @@ static inline int32_t fox_ease_(uint8_t e, int32_t t) {              // 0 to 409
 static inline int32_t fox_mix_(int32_t a, int32_t b, int32_t u) { return a + (int32_t)(((int64_t)(b - a) * u) / 4096); }
 static inline FoxNow_ fox_key_(const FoxKey *k, uint16_t n, uint32_t t) {
   uint16_t i = 0; while (i + 1 < n && k[i + 1].t <= t) i++;
-  FoxNow_ q = {k[i].x, k[i].y, (int32_t)k[i].s, k[i].r, (int32_t)k[i].o, t, (int16_t)k[i].what, 0, (uint8_t)k[i].mirror, i};
+  FoxNow_ q = {k[i].x, k[i].y, (int32_t)k[i].s, k[i].r, (int32_t)k[i].o, t, (int16_t)k[i].what, 0, (uint8_t)k[i].mirror, i, k[i].z};
   if (i + 1 < n && t > k[i].t) {
     const FoxKey *a = k + i, *b = a + 1; const int32_t v = (int32_t)(((uint64_t)(t - a->t) << 12) / (b->t - a->t)), u = fox_ease_(a->ease, v);
-    q.x = fox_mix_(a->x, b->x, u); q.y = fox_mix_(a->y, b->y, u); q.s = fox_mix_(a->s, b->s, u); q.r = fox_mix_(a->r, b->r, fox_ease_(a->turn, v)); q.o = fox_mix_(a->o, b->o, u);
+    q.x = fox_mix_(a->x, b->x, u); q.y = fox_mix_(a->y, b->y, u); q.s = fox_mix_(a->s, b->s, u); q.r = fox_mix_(a->r, b->r, fox_ease_(a->turn, v)); q.o = fox_mix_(a->o, b->o, u); q.z = fox_mix_(a->z, b->z, u);
     if (q.o < 0) q.o = 0;
     if (q.o > 255) q.o = 255;
   }
@@ -141,8 +142,12 @@ static inline void fox_draw(const FoxPlayer *p, uint32_t now, FoxDraw draw, void
   for (uint8_t i = 0; i < s->items; i++) {
     const FoxItem *it = s->item + i; FoxNow_ q; if (!fox_now_(p, it, t, now, &q) || q.o <= 0) continue;
     if (it->on >= 0) { q.y += fox_floor_(p, it, q.x, t, now, it->glide, q.mirror, &lean); if (it->leans) q.r += lean; }
-    const int32_t d = it->depth, z = 256 + (c.s - 256) * (d < 256 ? d : 256) / 256;
-    FoxSprite o; o.item = i; o.kind = it->kind; o.repeats = it->repeats; o.text = it->text; o.what = it->kind == FOX_RIG ? q.what : it->what; o.frame = 0; o.letters = -1;
+    // Its distance is 1 / depth: depth 1 is where the foxes are, 0 is so far away (or goes with the camera) that nothing moves it. `left`: how
+    // much of that distance is left, 262144 = all. Half of it: twice as big, and twice as fast. What the camera has passed is gone.
+    const int32_t d = it->depth, left = 262144 + (q.z - c.z) * d; if (left < 26214) continue;
+    if (left < 91750) q.o = (int32_t)((int64_t)q.o * (left - 26214) / 65536);
+    const int32_t z = (int32_t)((int64_t)(256 + (c.s - 256) * (d < 256 ? d : 256) / 256) * 262144 / left);
+    FoxSprite o; o.way = q.x; o.item = i; o.kind = it->kind; o.repeats = it->repeats; o.text = it->text; o.what = it->kind == FOX_RIG ? q.what : it->what; o.frame = 0; o.letters = -1;
     o.x = (int32_t)(((int64_t)(q.x - cx - (int64_t)c.x * d / 256) * z / 256 + cx) * s->zoom / 256);
     o.y = (int32_t)(((int64_t)(q.y - cy - (int64_t)c.y * d / 256) * z / 256 + cy) * s->zoom / 256);
     o.size = (int32_t)((int64_t)q.s * z / 256 * s->zoom / 256); o.turn = (int16_t)q.r; o.visible = (uint8_t)q.o; o.mirror = q.mirror;
