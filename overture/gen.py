@@ -5,8 +5,9 @@ import cv2, json, math, os, re, sys
 import numpy as np
 here=os.path.dirname(os.path.abspath(__file__)); out_dir=sys.argv[1]
 PARTS={'kouzy-head':2,'kouzy-tail':2,'kouzy-halo':2,'kouzy-trot-body':8,'cutiedot-head':2,
-  'kouzy-run-head':2,'kouzy-run-tail':2,'kouzy-run-halo':2,'kouzy-run-scarf':2,'kouzy-run-legs':8,'kouzy-flee-head':2,'kouzy-flee-halo':2,'cutiedot-run-head':2}   # pieces of a fox, stored without their empty edges. See joints.json
-FRAMES={'heavens':24,'frame-text':3,'frame-face':4,'letters':74,'kouzy-walk':8,'kouzy-idle':8,'kouzy-front':8,'kouzy-back':8,'cutiedot-front':8,'kouzy-faces':14,'cutiedot-faces':12,'kouzy-poses':12,'cutiedot-poses':12,'cutiedot-walk':8,'kouzy-pull':8,'kouzy-ready':8,'kouzy-play':8,'kouzy-solo':8,'tiles':17,'kouzy-slope':8,'kouzy-jump':8,'kouzy-hop':8,'kouzy-scare':8,'near':8,'gate':4,'friend-faces':16,'friend-trumpet':2,'friend-harp':2,'friend-drum':2,'friend-cymbal':2,'friend-violin':2,'friend-cello':2,'friend-bass':2,'friend-horn':2,'together':4,'hider':8,'effects':24}
+  'kouzy-run-head':2,'kouzy-run-tail':2,'kouzy-run-halo':2,'kouzy-run-scarf':2,'kouzy-run-legs':8,'kouzy-flee-head':2,'kouzy-flee-halo':2,'kouzy-flee-drops':8,'cutiedot-run-head':2,'cutiedot-run-drops':8,
+  'kouzy-slope-heads':8,'kouzy-slope-legs':8,'kouzy-up-tail':2,'kouzy-up-scarf':2,'kouzy-up-halo':2,'cutiedot-up-head':2,'kouzy-down-tail':2,'kouzy-down-scarf':2,'kouzy-down-halo':2,'cutiedot-down-head':2}   # pieces of a fox, stored without their empty edges. See joints.json
+FRAMES={'heavens':24,'frame-text':3,'frame-face':4,'letters':74,'kouzy-walk':8,'kouzy-idle':8,'kouzy-front':8,'kouzy-back':8,'cutiedot-front':8,'kouzy-faces':14,'cutiedot-faces':12,'kouzy-poses':12,'cutiedot-poses':12,'cutiedot-walk':8,'kouzy-pull':8,'kouzy-ready':8,'kouzy-play':8,'kouzy-solo':8,'tiles':17,'kouzy-jump':8,'kouzy-hop':8,'kouzy-scare':8,'near':8,'gate':4,'friend-faces':16,'friend-trumpet':2,'friend-harp':2,'friend-drum':2,'friend-cymbal':2,'friend-violin':2,'friend-cello':2,'friend-bass':2,'friend-horn':2,'together':4,'hider':8,'effects':24}
 PLACEHOLDERS={}                                # 'name':(width,height,'LABEL') for pictures that are still to be drawn
 TINY=dict(zip('ABCDEFGHIJKLMNOPQRSTUVWXYZ?()',('25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755 65555 25552 65644 25563 65655 34216 72222 55557 55552 55775 55255 55222 71247 61202 12221 42224').split()))
 def words(name,b):
@@ -43,7 +44,9 @@ names=sorted({os.path.splitext(f)[0] for f in os.listdir(here+'/art') if f.endsw
 for n in PARTS:
     v,k=load(n); f=PARTS[n]; w=v.shape[1]//f; c=n.replace('-','_'); table=[]; b=(np.round(k*15).astype(int)<<4|np.round(v*15).astype(int)).astype(np.uint8)
     for i in range(f):
-        q=b[:,i*w:(i+1)*w]; ys,xs=np.where(q>15); x0,y0,x1,y1=xs.min(),ys.min(),xs.max()+1,ys.max()+1; t,s=words(f'{c}_data{i}',q[y0:y1,x0:x1]); emit(t,s); table.append(f'{{{c}_data{i}, {x0}, {y0}, {x1-x0}, {y1-y0}}}')
+        q=b[:,i*w:(i+1)*w]; ys,xs=np.where(q>15); x0,y0,x1,y1=(xs.min(),ys.min(),xs.max()+1,ys.max()+1) if len(xs) else (0,0,0,0)
+        if x1==x0: table.append('{0, 0, 0, 0, 0}'); continue          # no sweat in this one
+        t,s=words(f'{c}_data{i}',q[y0:y1,x0:x1]); emit(t,s); table.append(f'{{{c}_data{i}, {x0}, {y0}, {x1-x0}, {y1-y0}}}')
     out.append(f'const Part {c}[] FLASH = {{{", ".join(table)}}};\n'); head.append(f'extern const Part {c}[];\n')
 J=json.load(open(here+'/joints.json')); byte=lambda q:q&255
 for n,j in J.items():

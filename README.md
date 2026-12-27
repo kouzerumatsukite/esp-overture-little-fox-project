@@ -45,7 +45,7 @@ No C needed for these, just build again:
 - [`overture/world.txt`](overture/world.txt) is the map, a letter for every tile.
 - [`overture/story.txt`](overture/story.txt) says who says what and when, with which face, how Kouzy moves, and which effects appear. Times are beats of the song, so the story slows down and rushes with the orchestra. The top of the file lists everything, and mistakes are reported with their line number.
 - [`overture/art/`](overture/art) has every picture as a PNG with transparency, frames side by side. `FRAMES` in `overture/gen.py` says how many.
-- Trotting and running foxes are built from **parts**: head, tail, scarf, halo and eight bodies (`PARTS` in `gen.py`, and `overture/joints.json` for where they go). Kouzy runs happily and scared on the same legs, and CutieDot borrows his body, tail and halo in her own shades. Only the heads are different.
+- Foxes who trot, run or walk on slopes are built from **parts**: head, tail, scarf, halo and a body for every step (`PARTS` in `gen.py`, and `overture/joints.json` for where they go). Kouzy runs happily and scared on the same legs, and CutieDot borrows his body, tail and halo in her own shades. Every different face has its own picture.
 
 The orchestra: a fox plays the violin, a rabbit the cello, a badger the bass, a deer the horn, an owl the trumpet, a squirrel the harp, a raccoon the drum and a mouse the cymbals. Each of them plays when their voice of the song does. The clarinet is Kouzy, and the flute is a secret until the fifth scene.
 

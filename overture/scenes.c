@@ -27,15 +27,21 @@ static void blit(uint8_t *px, const Art *a, uint32_t frame, int32_t x, int32_t y
 static void place(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t light) {
   blit(px, a, frame, mid - (int32_t)a->w / 2, bottom - (int32_t)a->h, light, 0, W);
 }
-// Foxes in parts. A picture of a trotting or running fox is 48 x 47: tail, body, scarf, head and halo, in this order. The body
-// has eight pictures, everything else has two: the second one is half a dot lower. The joints say where they go.
+// Foxes in parts. A picture of a walking fox is 48 x 47: tail, body, scarf, head and halo, in this order. The body has a picture
+// for every step, everything else has two: the second one is half a dot lower. The joints say where they go.
+// `faces` also has a picture for every step: drops of sweat, or whole heads where every step has another expression.
 // `shades`: 16 nibbles that make other greys of his 16. That is how CutieDot gets Kouzy's body, tail and halo.
-typedef struct { const Part *tail, *body, *scarf, *head, *halo; const uint32_t *joints, *shades; } Fox;
-static const Fox trots FLASH = {kouzy_tail, kouzy_trot_body, 0, kouzy_head, kouzy_halo, kouzy_trot_joints, 0};
-static const Fox runs FLASH = {kouzy_run_tail, kouzy_run_legs, kouzy_run_scarf, kouzy_run_head, kouzy_run_halo, kouzy_run_joints, 0};
-static const Fox flees FLASH = {kouzy_run_tail, kouzy_run_legs, kouzy_run_scarf, kouzy_flee_head, kouzy_flee_halo, kouzy_flee_joints, 0};
-static const Fox she_trots FLASH = {kouzy_tail, kouzy_trot_body, 0, cutiedot_head, kouzy_halo, kouzy_trot_joints, cutiedot_shades};
-static const Fox she_flees FLASH = {kouzy_run_tail, kouzy_run_legs, kouzy_run_scarf, cutiedot_run_head, kouzy_run_halo, cutiedot_run_joints, cutiedot_shades};
+typedef struct { const Part *tail, *body, *scarf, *head, *faces, *halo; const uint32_t *joints, *shades; } Fox;
+static const Fox trots FLASH = {kouzy_tail, kouzy_trot_body, 0, kouzy_head, 0, kouzy_halo, kouzy_trot_joints, 0};
+static const Fox runs FLASH = {kouzy_run_tail, kouzy_run_legs, kouzy_run_scarf, kouzy_run_head, 0, kouzy_run_halo, kouzy_run_joints, 0};
+static const Fox flees FLASH = {kouzy_run_tail, kouzy_run_legs, kouzy_run_scarf, kouzy_flee_head, kouzy_flee_drops, kouzy_flee_halo, kouzy_flee_joints, 0};
+static const Fox she_trots FLASH = {kouzy_tail, kouzy_trot_body, 0, cutiedot_head, 0, kouzy_halo, kouzy_trot_joints, cutiedot_shades};
+static const Fox she_flees FLASH = {kouzy_run_tail, kouzy_run_legs, kouzy_run_scarf, cutiedot_run_head, cutiedot_run_drops, kouzy_run_halo, cutiedot_run_joints, cutiedot_shades};
+static const Fox slopes[2][2] FLASH = {                 // uphill and downhill, four steps each: his, and hers
+  {{kouzy_up_tail, kouzy_slope_legs, kouzy_up_scarf, 0, kouzy_slope_heads, kouzy_up_halo, kouzy_up_joints, 0},
+   {kouzy_down_tail, kouzy_slope_legs + 4, kouzy_down_scarf, 0, kouzy_slope_heads + 4, kouzy_down_halo, kouzy_down_joints, 0}},
+  {{kouzy_up_tail, kouzy_slope_legs, kouzy_up_scarf, cutiedot_up_head, 0, kouzy_up_halo, kouzy_up_joints, cutiedot_shades},
+   {kouzy_down_tail, kouzy_slope_legs + 4, kouzy_down_scarf, cutiedot_down_head, 0, kouzy_down_halo, kouzy_down_joints, cutiedot_shades}}};
 static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t left, int32_t top, int32_t dx, int32_t dy, int32_t light) {
   const int32_t w = p->w, h = p->h, x = left + (mirror ? 48 - p->x - dx - w : p->x + dx), y = top + p->y + dy;
   const uint32_t *data = p->data, low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
@@ -51,13 +57,14 @@ static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t le
 static void fox(uint8_t *px, const Fox *f, uint32_t frame, int32_t mid, int32_t bottom, int32_t light) {
   if (light <= 0) return;
   const uint32_t back = f->joints[frame * 2u], front = f->joints[frame * 2u + 1u];
-  const Part *const parts[5] = {f->tail, f->body, f->scarf, f->head, f->halo};
-  const uint32_t at[5] = {back, 0, back >> 16, front, front >> 16};
-  for (uint32_t i = 0; i < 5u; ++i) if (parts[i]) {
+  const Part *const parts[6] = {f->tail, f->body, f->scarf, f->head, f->faces, f->halo};
+  const uint32_t at[6] = {back, 0, back >> 16, front, 0, front >> 16};
+  for (uint32_t i = 0; i < 6u; ++i) if (parts[i]) {
     const int32_t dx = (int8_t)at[i], dy = (int8_t)(at[i] >> 8);
-    piece(px, &parts[i][i == 1u ? frame : (uint32_t)dy & 1u], i == 3u ? 0 : f->shades, mid - 24, bottom - 43, dx, dy >> 1, light);
+    piece(px, &parts[i][i == 1u || i == 4u ? frame : (uint32_t)dy & 1u], i == 3u || i == 4u ? 0 : f->shades, mid - 24, bottom - 43, dx, dy >> 1, light);
   }
 }
+static void on_a_slope(uint8_t *px, uint32_t who, uint32_t down, uint32_t step, int32_t mid, int32_t ground) { fox(px, &slopes[who == CUTIEDOT][down], step & 3u, mid, ground + (down ? 9 : 5), 256); }
 // The same in another size: 256 = as it is, for both directions.
 static void stretch(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t zx, int32_t zy, int32_t light) {
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, dw = w * zx >> 8, dh = h * zy >> 8;
@@ -362,7 +369,7 @@ static void world(uint8_t *px, const Sync *s, int32_t b) {
   else if (moving && p >> 24) {
     place(px, b >= B(108) ? &kouzy_scare : wx < 23 * 16 || how == WALK ? &kouzy_hop : &kouzy_jump, (p >> 24) - 1u, fx, fy + 3, 256);   // small jumps with a small smile, and none in the dark wood
   }
-  else if (moving && how == TROT && rise) place(px, &kouzy_slope, ((uint32_t)(wx / 5) & 3u) + (rise < 0 ? 4u : 0u), fx, fy + 5, 256);
+  else if (moving && how == TROT && rise) on_a_slope(px, KOUZY, rise < 0, (uint32_t)(wx / 5), fx, fy);
   else if (moving && how) fox(px, how == TROT ? &trots : how == RUN ? &runs : &flees, (uint32_t)(wx / (how == TROT ? 4 : 9)) & 7u, fx, fy + 3, 256);
   else if (moving) place(px, &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
   else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
@@ -553,7 +560,7 @@ static void seaside(uint8_t *px, const Sync *s, int32_t b) {
   const int32_t come = between(b, B(255.5), B(263.5));
   if (come < 256) {                                     // they come along the hill, and sit down
     const int32_t x = -36 + (come * 86 >> 8); const uint32_t step = (uint32_t)(b >> 6);
-    place(px, &kouzy_slope, 4u + (step >> 1 & 3u), x + over, slope(x) + 6, 256); fox(px, &she_trots, (step + 3u) & 7u, x + 34 + over, slope(x + 34) + 6, 256);
+    on_a_slope(px, KOUZY, 1, step >> 1, x + over, slope(x) + 1); on_a_slope(px, CUTIEDOT, 1, (step + 3u) >> 1, x + 38 + over, slope(x + 38) + 1);
   } else place(px, &together, b < B(269) ? 0u : b < B(273) ? 1u : b < B(275.7) ? 2u : 3u, 64 + over, 48, 256);   // Kou... zy.
 }
 static void asleep(uint8_t *px, const Sync *s, int32_t b) {
