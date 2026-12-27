@@ -10,7 +10,7 @@ Open [`index.html`](index.html) in a browser. Nothing to install, and it works w
 | **Tiles** | Paint maps out of tiles and things, small or up to 512 × 128 tiles. Select some tiles and make a **metatile**: change it once, and every map that holds it changes. Reads and writes the demo's `world.txt`. |
 | **Scene** | Put rigs, maps, pictures and words together, with keys on a timeline, distances, a camera that follows, and triggers. |
 
-The preview shows the real picture of the screen: OLED (8 shades, or on and off only) or TFT (16 or 8 bits), at 100 % or bigger, with **Antialias**, **Bilinear** and how small the chip keeps its sprites. It can be hidden, and "Wide stage" hides the panels as well. Screens from 128 × 48 to 480 × 320 are in the list, others can be typed in.
+The preview shows the real picture of the screen: OLED (1, 2, 3 or 4 bits, so 2 to 16 shades) or TFT (16 or 8 bits), dithered or not, at 100 % or bigger, with **Antialias**, **Bilinear** and how small the chip keeps its sprites. It can be hidden, and "Wide stage" hides the panels as well. Screens from 128 × 48 to 480 × 320 are in the list, others can be typed in.
 
 ## Files
 

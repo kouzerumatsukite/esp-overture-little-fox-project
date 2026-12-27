@@ -56,10 +56,13 @@ function ground(m){                                               // where the g
 function standsAt(m,x){const t=ground(m),c=clamp(Math.floor(x/TD),0,m.w-1),q=t[c];if(!q)return{y:m.h*TD,r:0};const f=clamp(x/TD-c,0,1);return{y:(q[0]+(q[1]-q[0])*f)*TD,r:Math.atan2(q[1]-q[0],1)/rad}}
 // ---- The display: 8 shades, and a fine pattern between them ----
 const order4=[[8,136,40,168],[200,72,232,104],[56,184,24,152],[248,120,216,88]],level=(r,g,b)=>clamp((Math.max((.4*r+.5*g+.1*b)/255,r>60?.17:0)-.1)/.94,0,1);
-function shade(d,o,v,x,y){const g=(Math.min(7,(v*v*7*256+order4[3-(y&3)][x&3])>>8)/7)**(1/2.2)*255;d[o]=g*.52;d[o+1]=g*.85;d[o+2]=g;d[o+3]=255}
+const glassy={bits:3,dither:true};try{const g=JSON.parse(localStorage.getItem('fox-studio-oled')||'{}');if([1,2,3,4].includes(g.bits))glassy.bits=g.bits;if(typeof g.dither==='boolean')glassy.dither=g.dither}catch(e){}
+function glassSet(o){Object.assign(glassy,o);try{localStorage.setItem('fox-studio-oled',JSON.stringify(glassy))}catch(e){}}   // both previews share it: 1 to 4 bits are 2 to 16 shades, even steps of light
+const shades=(v,x,y)=>{const n=(1<<glassy.bits)-1;return Math.min(n,(v*v*n*256+(glassy.dither?order4[3-(y&3)][x&3]:128))>>8)/n};
+function shade(d,o,v,x,y){const g=shades(v,x,y)**(1/2.2)*255;d[o]=g*.52;d[o+1]=g*.85;d[o+2]=g;d[o+3]=255}
 // What a screen makes of a picture: 16-bit and 8-bit colour of a TFT, the 8 shades of our OLED trick, or its plain two
 const bits=(v,n,q)=>{const m=(1<<n)-1;return Math.round(clamp(Math.floor(v/255*m+q),0,m)*255/m)};
-function asScreen(d,w,h,look,x0=0,y0=0){if(look==='dots')return;for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){const X=x+x0,Y=y+y0,t=order4[Y&3][X&3]/256;if(look==='oled')shade(d,i,level(d[i],d[i+1],d[i+2]),X,Y);else if(look==='mono'){const on=level(d[i],d[i+1],d[i+2])**1.6>t;d[i]=on?133:0;d[i+1]=on?217:0;d[i+2]=on?255:0}else if(look==='tft8'){d[i]=bits(d[i],3,t);d[i+1]=bits(d[i+1],3,t);d[i+2]=bits(d[i+2],2,t)}else{const q=look==='tftd'?t:.5;d[i]=bits(d[i],5,q);d[i+1]=bits(d[i+1],6,q);d[i+2]=bits(d[i+2],5,q)}}}
+function asScreen(d,w,h,look,x0=0,y0=0){if(look==='dots')return;for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){const X=x+x0,Y=y+y0,t=glassy.dither&&look!=='plain'?order4[Y&3][X&3]/256:.5;if(look==='oled')shade(d,i,level(d[i],d[i+1],d[i+2]),X,Y);else if(look==='tft8'){d[i]=bits(d[i],3,t);d[i+1]=bits(d[i+1],3,t);d[i+2]=bits(d[i+2],2,t)}else{d[i]=bits(d[i],5,t);d[i+1]=bits(d[i+1],6,t);d[i+2]=bits(d[i+2],5,t)}}}
 const dw=()=>S.w/S.z,dh=()=>S.h/S.z;
 const big=newCanvas(CW,CH),bx=big.getContext('2d',{willReadFrequently:true}),GW=47,GH=47;
 function small(rig,ps){bx.clearRect(0,0,CW,CH);draw(bx,rig,ps);const d=bx.getImageData(0,0,CW,CH).data,L=new Float32Array(GW*GH),A=new Float32Array(GW*GH);
