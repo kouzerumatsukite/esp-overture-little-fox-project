@@ -44,6 +44,12 @@ for (int y = 0; y < 240; y += 16) { fox_paint(&play, &a_walk_in_the_forest_art, 
 
 What a trigger does not accept is ignored. A rig's frames can be exported as a colour strip or as an RGB565 array.
 
+## The CPU graph
+
+Above the timeline is how busy the chip is with every picture. The gold line is 100 %, the time of one picture. What crosses it turns red and takes longer than one picture. Choose the chip and the pictures a second, add the milliseconds your other work takes (music, input), and say whether the program waits while a TFT is being fed.
+
+It counts what `fox_art.h` would do for every picture. The cost of each step was fitted to 585 pictures timed on the emulated ESP8266 of [espemu](https://github.com/kouzerumatsukite/espemu), slow flash included: 3 % off on average, 20 % at worst. 80 MHz and the ESP32 are only scaled from that. On an OLED, turning shades into bits is not counted, so put that into the other work.
+
 ## How it is made
 
 `common.js` (pictures, bending, maps, project, undo), `rig.js`, `tiles.js`, `scene.js`, `pack.js` (pictures for the chip), `files.js` (import, export, sheet cutter, start). `make-parts.py` and `make-tiles.py` cut `parts.js` and `tiles-data.js` out of the sheets in `../sheets`. `make-list.py` writes `files.json`, the list for when GitHub cannot be asked.

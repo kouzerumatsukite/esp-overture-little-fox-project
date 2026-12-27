@@ -166,7 +166,7 @@ body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .si
 .frame canvas{width:70px;height:68px}.frame.on{background:var(--gold)}.frame.on canvas{background:var(--deep);border-radius:5px}
 .tween{flex:none;display:grid;justify-items:center;gap:1px;width:44px;font-size:13px;color:var(--soft)}
 .tween button{min-height:28px;width:34px;padding:0}.tween b{color:var(--teal);font-size:14px}
-#linebox{overflow-y:auto;max-height:200px}#line{display:block;width:100%;touch-action:pan-y;cursor:pointer}
+#linebox{overflow-y:auto;max-height:200px;scrollbar-gutter:stable}#loadbox{overflow-y:hidden;scrollbar-gutter:stable}#load{display:block;width:100%;height:84px;border-radius:6px;touch-action:pan-y;cursor:pointer}#loadsay{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}.bar select{color:var(--ink)}#line{display:block;width:100%;touch-action:pan-y;cursor:pointer}
 </style>
 <section class="time" data-in="rig" aria-label="Frames"><div class="bar" id="bar">
     <button id="play" class="main">Play</button>
@@ -178,9 +178,9 @@ body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .si
     <button id="bake" title="Turn the calculated in-betweens into frames you can edit">Make in-betweens real</button>
   </div><div id="strip"></div></section>
 <section class="time" data-in="scene" aria-label="Timeline"><div class="bar">
-    <button id="splay" class="main">Play</button><button id="sback">To the start</button><button id="skey" title="Add a key at the gold line (K)">Add key</button><button id="skeydel">Delete key</button><button id="srec" title="On: moving something makes a key at the gold line. Off: it moves the whole motion">Moves make keys</button>
+    <button id="splay" class="main">Play</button><button id="sback">To the start</button><button id="skey" title="Add a key at the gold line (K)">Add key</button><button id="skeydel">Delete key</button><button id="sload" title="How busy the chip is with every picture">CPU graph</button><button id="srec" title="On: moving something makes a key at the gold line. Off: it moves the whole motion">Moves make keys</button>
     <label>Seconds<input type="number" id="slen" min="0.2" max="120" step="0.5"></label><label><input type="checkbox" id="sloop"> Loop</label>
-  </div><div id="linebox"><canvas id="line" aria-label="Timeline with the keys of everything in the scene"></canvas></div></section>
+  </div><div class="bar" id="loadbar"><label>Chip<select id="lchip"><option value="esp8266">ESP8266, 160 MHz</option><option value="slow">ESP8266, 80 MHz (rough)</option><option value="esp32">ESP32, 240 MHz (rough)</option></select></label><label>Pictures a second<input type="number" id="lfps" min="1" max="60"></label><label title="Music, input, your game: milliseconds in every picture">Other work, ms<input type="number" id="lother" min="0" step="1"></label><label title="Off, if the display is fed in the background (DMA)"><input type="checkbox" id="lwaits"> Waits while sending</label><span id="loadsay" role="status"></span></div><div id="loadbox"><canvas id="load" aria-label="How busy the chip is with every picture. The line is 100 percent"></canvas></div><div id="linebox"><canvas id="line" aria-label="Timeline with the keys of everything in the scene"></canvas></div></section>
 
 <style>
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:18px;width:min(880px,94vw);max-height:92vh;overflow:auto}
