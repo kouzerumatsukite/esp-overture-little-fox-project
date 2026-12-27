@@ -494,16 +494,32 @@ static void world(uint8_t *px, const Sync *s, int32_t b) {
 }
 
 // ---- Curtain ---------------------------------------------------------------------------------
-static void curtain(uint8_t *px, int32_t open, int32_t light) {   // open: 0 to 256
-  const int32_t gap = open * 68 >> 8, wide = 64 - gap, half = (int32_t)curtains.w / 2;
-  if (wide < 2) return;
+// The theatre. What has been drawn is on its stage. `near`: 0 = the whole curtain can be seen, 256 = we are through it.
+// The curtain is closer than the stage, so it grows faster. open: 0 = closed, 256 = tied back.
+static void theatre(uint8_t *px, int32_t open, int32_t near) {
+  if (near >= 256) return;
+  const int32_t z = 256 + near * 350 / 256, inv = 65536 / z, size_ = least(168 * z >> 8, 256), back = 65536 / size_;
+  const int32_t down = 5120 * (z - 256) / z * 606 / 350;  // the row of the curtain that is at the top, * 256
+  const uint32_t frame = (uint32_t)least(open * 8 >> 8, 7);
+  const uint32_t *from = (const uint32_t *)(const void *)px;
+  for (uint32_t i = 0; i < W * H / 4u; ++i) old[i] = from[i];
   for (int32_t y = 0; y < H; ++y) {
-    const Row row = row_of(&curtains, 0, y + (int32_t)curtains.h - H - 1);
-    for (int32_t x = 0; x < wide; ++x) {
-      const int32_t u = 2 + x * (half - 2) / wide;
-      dab(&px[y * W + x], dot_of(&row, u) | 0xF0u, light); dab(&px[y * W + 127 - x], dot_of(&row, (int32_t)curtains.w - 1 - u) | 0xF0u, light);
-    }
+    const int32_t v = most(H - ((H - y) * back >> 8), 0), v1 = least(v + 1, H - 1), r = (down + y * inv) >> 8;
+    const Row row = row_of(&stage, frame, r);
     demo_poll();
+    for (int32_t d = 0; d < 64; ++d) {                  // from the middle to both sides
+      const int32_t c = 55 - (d * inv >> 8), u = d * back >> 8; const uint32_t cloth = c < 0 ? 0xF0u : dot_of(&row, c);
+      if (d == 32) demo_poll();
+      for (int32_t side = 0; side < 2; ++side) {
+        uint8_t *o = &px[y * W + (side ? 64 + d : 63 - d)];
+        if (cloth < 0xF0u) {
+          const int32_t x = side ? 64 + u : 63 - u, x1 = side ? least(x + 1, W - 1) : most(x - 1, 0);
+          *o = u > 63 || r < 6 ? 0 :       // beside the stage and above the rod it is dark
+                size_ == 256 ? (uint8_t)was(x, y) : (uint8_t)((was(x, v) + was(x1, v) + was(x, v1) + was(x1, v1)) >> 2);
+        }
+        if (cloth > 15u) dab(o, cloth, 256);
+      }
+    }
   }
 }
 static void ring(uint8_t *px, int32_t cx, int32_t cy, int32_t age) {   // a call through the mist
@@ -565,7 +581,7 @@ static void opening(uint8_t *px, const Sync *s, int32_t b) {
   const int32_t title = fade(b, B(24), B(25.5));
   if (title) { dim(px, 256 - title * 5 / 8); place(px, &logo, 0, 64, 4 + (title * 37 >> 8), title); }
   if (b > B(8)) twinkles(px, s, title ? 8 : 3, 34, 240);
-  curtain(px, fade(b, B(0.5), B(7)), 200 + (fade(b, 0, B(3)) >> 2));
+  theatre(px, between(b, B(1.8), B(5.4)), fade(b, B(2.8), B(7.2)));
 }
 
 // ---- The gates open --------------------------------------------------------------------------
@@ -675,7 +691,7 @@ static void asleep(uint8_t *px, const Sync *s, int32_t b) {
     if (y > -8) text(px, "z", x, y, 1, 220 - age / 16);
   }
   twinkles(px, s, 4, 20, 200);
-  curtain(px, 256 - fade(b, B(287), B(288)), 190);
+  theatre(px, 256 - between(b, B(285.4), B(287.6)), 256 - fade(b, B(284.2), B(286.8)));   // and we are back in our seats
 }
 
 // ---- All of it -------------------------------------------------------------------------------
