@@ -13,7 +13,7 @@ The beginning of a game that does not exist yet, for an **ESP8266** and a small 
 
 Story, art and direction by [Kouzy](https://github.com/kouzerumatsukite). Music and code by Claude. The song was made in the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker), and the greys come from [Minespclone](https://github.com/kouzerumatsukite/Minespclone).
 
-> **It has only run in an emulator so far.** If you try it on a real board, please tell us how it looks!
+> **It runs on a real board!** First seen on 28 December 2026, on Kouzy's ESP8266 with a yellow and blue SSD1306. If you try it on yours, please tell us how it looks!
 
 ## Try it
 
