@@ -41,4 +41,8 @@ const env={
 F.all=()=>{for(const a of art.values()){if(a.n==='frame-text'||a.n==='curtains')continue;pic_(a.n);if(a.part&&LIVE_DATA.hers.includes(a.n))pic_('her-'+a.n)}F.all=()=>{}};
 F.picture=(draw,words)=>{F.all();F.on=true;F.missing=0;day=0;group=-1;clip=null;x.live_full(1);snap.set(Live.pixels());F.layer('');let lit;try{lit=draw();flush()}finally{x.live_full(0);F.on=false}if(!words)return main.canvas;
  const d=ti.data;for(let i=0;i<2048;i++){const g=lit[i]/255;d[i*4]=255*g;d[i*4+1]=214*g;d[i*4+2]=92*g;d[i*4+3]=255}tc.putImageData(ti,0,0);wc.imageSmoothingEnabled=false;wc.drawImage(top,0,0,W,16*K);wc.drawImage(main.canvas,0,16*K);return whole_};
+// The same in the size of a small colour display, 128 dots wide: every dot is the middle of the 8 x 8 below it
+const half=[2,4,8].map(n=>[newCanvas(W/n,64*K/n),W/n]),COLOUR=['dots','tft','tft8'];F.isTft=look=>COLOUR.includes(look);
+F.tft=(draw,words,look)=>{let from=F.picture(draw,words),h=words?64*K:H;for(const[c,w]of half){h/=2;const g=c.getContext('2d',{willReadFrequently:true});g.globalCompositeOperation='copy';g.imageSmoothingEnabled=true;g.imageSmoothingQuality='low';g.drawImage(from,0,0,w*2,h*2,0,0,w,h);from=c}
+ const g=from.getContext('2d',{willReadFrequently:true}),im=g.getImageData(0,0,128,h);asScreen(im.data,128,h,look);g.putImageData(im,0,0);return from};
 return F})();
