@@ -23,14 +23,15 @@ static void open_order_entry(Player *p) {
 void player_volume(Player *p, uint32_t percent) {
   p->unit = (int32_t)(p->song->unit * percent / 100u);
   const uint32_t *mix = p->song->mix;
-  for (uint32_t i = 0; i < p->song->voices; ++i) {
+  for (uint32_t i = 0; i < p->voices; ++i) {
     const uint32_t unit = mix ? (uint32_t)((uint64_t)(uint32_t)p->unit * (mix[i] & 65535u) >> 8) : (uint32_t)p->unit;
     p->v[i].unit = unit > (1u << 27) / 256u ? (1 << 27) / 256 : (int32_t)unit;      // what render_voice() can hold
   }
 }
 
 void player_start(Player *p, const Song *song, uint32_t rate_num, uint32_t rate_den, uint32_t volume_percent) {
-  for (uint32_t *w = (uint32_t *)p; w < (uint32_t *)(p + 1); ++w) *w = 0;
+  // Only the voices that the song has, so a player for three voices needs only the memory of three.
+  for (uint32_t *w = (uint32_t *)p; w < (uint32_t *)&p->v[song->voices]; ++w) *w = 0;
   p->song = song;
   p->voices = song->voices;
   p->frames_per_row = song->frames_per_row;
@@ -43,13 +44,13 @@ void player_start(Player *p, const Song *song, uint32_t rate_num, uint32_t rate_
   p->tick_samples = (uint32_t)(num / p->hz_milli);
   p->tick_rem = (uint32_t)(num % p->hz_milli);
   player_volume(p, volume_percent);
-  for (uint32_t i = 0; i < MAX_VOICES; ++i) {
+  for (uint32_t i = 0; i < song->voices; ++i) {
     p->v[i].inline_volume = 15;
     p->v[i].duty = 128;
     p->v[i].level = 255;
     p->v[i].lfsr = (uint16_t)(0x7fffu ^ i);
     p->v[i].osc_pitch = PITCH_MIN - 1;
-    if (song->mix && i < song->voices) p->v[i].mix_pan = (int8_t)(song->mix[i] >> 16);
+    if (song->mix) p->v[i].mix_pan = (int8_t)(song->mix[i] >> 16);
   }
   open_order_entry(p);
 }
@@ -355,12 +356,32 @@ static HOT void render_voice(Voice *v, int32_t *mix, uint32_t count, int32_t uni
   v->phase = phase;
 }
 
+// A sound on its own: this macro, now, on this voice. For a song that has only macros, played beside another one with player_add().
+void player_strike(Player *p, uint32_t voice, uint32_t macro, uint32_t base, uint32_t volume) {
+  Voice *v = &p->v[voice];
+  v->from_duty = 128; v->from_level = 255; v->from_noise = 0; v->from_pan = v->from_fine = 0;
+  start_macro(p->song, v, macro);
+  v->base = (uint8_t)base; v->inline_volume = (uint8_t)volume; v->struck = 1; v->phase = 0;
+  v->volume = 0;                                       // silent until the next tick, unless that is now:
+  uint32_t busy = 0;
+  for (uint32_t i = 0; i < p->voices; ++i) busy |= i != voice && p->v[i].macro;
+  if (!busy) p->samples_left = 0;
+}
+void player_go_on(Player *p, uint32_t voice, uint32_t macro) {   // with its release, for example: from the sound it has now
+  Voice *v = &p->v[voice];
+  v->from_duty = v->duty; v->from_level = v->level; v->from_noise = v->noise_freq; v->from_pan = v->pan; v->from_fine = v->fine;
+  start_macro(p->song, v, macro);
+}
+
 HOT void player_render(Player *p, int32_t mix[SIDES][AUDIO_BLOCK], uint32_t count) {
+  for (uint32_t i = 0; i < count; ++i) mix[0][i] = 0;
+  player_add(p, mix, count);
+}
+HOT void player_add(Player *p, int32_t mix[SIDES][AUDIO_BLOCK], uint32_t count) {   // without silence first; on two sides it does not add
   uint32_t at = 0;
 #if SIDES == 2
   static int32_t one[AUDIO_BLOCK];                     // a panned voice on its own
 #endif
-  for (uint32_t i = 0; i < count; ++i) mix[0][i] = 0;
   while (at < count) {
     if (!p->samples_left) {
       player_tick(p);

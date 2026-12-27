@@ -6,6 +6,7 @@
 #include "oled.h"
 #include "story.h"
 #include "sync.h"
+#include "sounds.h"
 
 #define NOTES 16u                                       // more than the sound is ahead
 static Player player;
@@ -15,7 +16,8 @@ static uint8_t px[W * H] __attribute__((aligned(4)));
 static uint32_t rows[16][4], silence = 100, worst_sound, busy_sound;
 
 #define NOTHING 0xFFFFFF00u                             // a row after every song: a dark picture
-static void start(void) { player_start(&player, &songs[0], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
+static uint32_t block;                                  // since the show began
+static void start(void) { block = 0; player_start(&player, &songs[0], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
 static void sound(void) {                               // a quarter of a block at a time: sixteen voices take a while
   static uint32_t quarter;
   uint32_t *out = audio_next_buffer();
@@ -23,7 +25,15 @@ static void sound(void) {                               // a quarter of a block 
   const uint32_t from = cycles();
   if (silence) {
     for (uint32_t i = 0; i < AUDIO_BLOCK / 4u; ++i) mix[0][quarter * (AUDIO_BLOCK / 4u) + i] = 0;
-  } else player_render(&player, (int32_t (*)[AUDIO_BLOCK])(void *)&mix[0][quarter * (AUDIO_BLOCK / 4u)], AUDIO_BLOCK / 4u);
+  } else {
+    int32_t (*const to)[AUDIO_BLOCK] = (int32_t (*)[AUDIO_BLOCK])(void *)&mix[0][quarter * (AUDIO_BLOCK / 4u)];
+    if (!quarter) {
+      const int32_t song = cues_block(block++);
+      if (song >= 0) { player_start(&player, &songs[song], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_song(); }
+    }
+    player_render(&player, to, AUDIO_BLOCK / 4u);
+    sounds_add(to, AUDIO_BLOCK / 4u);
+  }
   if (++quarter == 4u) {
     quarter = 0;
     if (silence) { if (!--silence) start(); else now.row256 = NOTHING; }

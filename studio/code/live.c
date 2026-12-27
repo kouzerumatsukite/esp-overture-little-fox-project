@@ -1,6 +1,7 @@
 // The demo inside the Fox studio: the same scenes.c, player and quant.c as on the chip, for WebAssembly. See studio/make-live.sh.
 // The page renders the song once and keeps what the pictures need to know about every 10 ms of it. After that it can draw any moment.
 #include "sync.h"
+#include "sounds.h"
 #include "quant.h"
 #include "art.h"
 #include "fox_scene.h"
@@ -25,13 +26,20 @@ OUT void live_table(uint32_t which, uint32_t at, uint32_t many) {
   switch (which) { case 0: story = p; story_many = many; break; case 1: shouts = p; shouts_many = many; break; case 2: effect = p; effect_many = many; break;
     case 3: walk = p; walk_many = many; break; case 4: heaven = p; heaven_many = many; break; default: shows = p; shows_many = many; }
 }
-static Song own; const uint32_t *live_beats; uint32_t live_beats_many;
-OUT uint32_t *live_song(void) { return (uint32_t *)(void *)&own; }   // a song of the tracker, see studio/esptm.js
+const uint32_t *live_beats; uint32_t live_beats_many; const Cue *cues; uint32_t cues_many; static Player trying;
+OUT void live_cues(const Cue *c, uint32_t many) { cues = c; cues_many = many; }   // where another song begins
+static const Song *playlist;                              // the page's songs, see studio/esptm.js. `data` == 0 stands for the Overture
+static const Song *song_at(uint32_t i) { return playlist && playlist[i].data ? &playlist[i] : &songs[0]; }
+// One sound of a bank alone. The page mixes it with the song
+OUT void live_try(const Song *sounds, uint32_t macro, uint32_t base, uint32_t volume) { player_start(&trying, sounds, 625000, 13, 100); trying.ended = 1; player_strike(&trying, 0, macro, base, volume); }
+OUT void live_try_on(uint32_t macro) { player_go_on(&trying, 0, macro); }
+OUT const int16_t *live_try_block(void) { player_render(&trying, mix, AUDIO_BLOCK); for (uint32_t i = 0; i < AUDIO_BLOCK; ++i) sound[i] = (int16_t)(mix[0][i] >> 12); return sound; }
 OUT void live_beat_table(const uint32_t *p, uint32_t many) { live_beats = p; live_beats_many = many; }
 OUT uint32_t live_voice(uint32_t i, uint32_t v) { const Sync *s = &kept[i < have ? i : have ? have - 1u : 0u]; return s->voice_since[v & 15u] << 8 | s->voice_loud[v & 15u]; }
-OUT void live_start(uint32_t mine) { player_start(&player, mine ? &own : &songs[0], 625000, 13, 100); sync_start(&now); have = 0; }
+OUT void live_start(const Song *list) { playlist = list; player_start(&player, song_at(0), 625000, 13, 100); cues_start(625000, 13, 100); sync_start(&now); have = 0; }
 OUT const int16_t *live_sound(void) {                     // the next 10 ms
   if (have >= BLOCKS) return 0;
+  const int32_t song = cues_block(have); if (song >= 0) { player_start(&player, song_at((uint32_t)song), 625000, 13, 100); sync_song(); }
   player_render(&player, mix, AUDIO_BLOCK); sync_note(&now, &player); kept[have++] = now;
   for (uint32_t i = 0; i < AUDIO_BLOCK; ++i) sound[i] = (int16_t)(mix[0][i] >> 12);
   return sound;

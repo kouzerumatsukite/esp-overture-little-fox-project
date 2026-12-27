@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "story.h"
 #include "sync.h"
+#include "sounds.h"
 #include "quant.h"
 void demo_poll(void) {}
 int main(int c, char **a) {
@@ -10,10 +11,11 @@ int main(int c, char **a) {
   if (c < 4) return 2;
   FILE *v = fopen(a[1], "wb"), *w = fopen(a[2], "wb");
   const unsigned bits = (unsigned)atoi(a[3]); const double from = c > 4 ? atof(a[4]) : 0, to = c > 5 ? atof(a[5]) : DEMO_MS / 1000.;
-  player_start(&p, &songs[0], 625000, 13, 100);
+  player_start(&p, &songs[0], 625000, 13, 100); cues_start(625000, 13, 100);
   Sync s; sync_start(&s); quant_start(bits);
   for (int block = 0; block < to * 100.16; ++block) {
-    player_render(&p, mix, AUDIO_BLOCK); sync_note(&s, &p);
+    const int32_t song = cues_block((uint32_t)block); if (song >= 0) { player_start(&p, &songs[song], 625000, 13, 100); sync_song(); }
+    player_render(&p, mix, AUDIO_BLOCK); sounds_add(mix, AUDIO_BLOCK); sync_note(&s, &p);
     if (block < from * 100.16) continue;
     for (int i = 0; i < 480; ++i) { const short o = (short)(mix[0][i] >> 12); fwrite(&o, 2, 1, w); }
     if (block & 1) continue;

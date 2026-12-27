@@ -2,9 +2,9 @@
 #include "macros.h"
 static uint32_t last[MAX_VOICES], triggers, blocks, order, rows_before;
 static uint32_t rows_in(const Song *song, uint32_t i) { return (song->patterns[song->order[i]] >> 24) + 1u; }
+void sync_song(void) { for (uint32_t i = 0; i < MAX_VOICES; ++i) last[i] = 0; triggers = order = rows_before = 0; }
 void sync_start(Sync *s) {
-  for (uint32_t i = 0; i < MAX_VOICES; ++i) last[i] = 0;
-  triggers = blocks = order = rows_before = 0;
+  sync_song(); blocks = 0;
   s->ms = s->row256 = 0; s->lead = 0;
   for (uint32_t h = 0; h < HITS; ++h) { s->since[h] = 9999; s->loud[h] = 0; }
   for (uint32_t i = 0; i < 16u; ++i) { s->voice_since[i] = 9999; s->voice_loud[i] = 0; }

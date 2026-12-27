@@ -5,7 +5,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; top="$here/.."; out="${OUT_DIR:-$top/build}/overture"; work="$out/live"; mkdir -p "$work"
 node "$here/make-esptm.mjs"; SIDES=1 node "$top/music/song-to-c.mjs" "$work" >/dev/null   # the studio always knows the Overture, whatever the project plays
 flags=(--target=wasm32 -O2 -mbulk-memory -ffreestanding -nostdlib -DLIVE -DVOLUME=100 -Wall -Wno-unused-function -I"$top/overture" -I"$top/engine" -I"$top/player" -I"$out" -I"$here/code")
-objects=(); for f in "$here/code/live.c" "$top/overture/scenes.c" "$top"/engine/{sync,quant}.c "$out/art.c" "$work/songs.c" "$top"/player/{player,font}.c; do o="$work/$(basename "$f" .c).o"; clang "${flags[@]}" -fvisibility=hidden -c "$f" -o "$o"; objects+=("$o"); done
+objects=(); for f in "$here/code/live.c" "$top/overture/scenes.c" "$top"/engine/{sync,quant,sounds}.c "$out/art.c" "$work/songs.c" "$top"/player/{player,font}.c; do o="$work/$(basename "$f" .c).o"; clang "${flags[@]}" -fvisibility=hidden -c "$f" -o "$o"; objects+=("$o"); done
 wasm-ld --no-entry --export-dynamic --allow-undefined --gc-sections --strip-all -z stack-size=65536 "${objects[@]}" -o "$work/live.wasm"
 node -e '
 const fs=require("fs"),z=require("zlib"),[out,top,work,to]=process.argv.slice(1),json=f=>JSON.parse(fs.readFileSync(f,"utf8")),wasm=fs.readFileSync(work+"/live.wasm");

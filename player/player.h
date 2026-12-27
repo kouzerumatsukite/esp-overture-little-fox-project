@@ -118,4 +118,7 @@ void player_volume(Player *p, uint32_t percent);              // may change whil
 extern uint32_t rain_wide;                                    // 0: pitch 0 to 255 fills the line, 1: -128 to 382
 void player_rain(Player *p, uint32_t *row);                   // the next line of falling notes, 4 words
 void player_tick(Player *p);                                  // one engine tick
+void player_strike(Player *p, uint32_t voice, uint32_t macro, uint32_t base, uint32_t volume);   // one macro on its own
+void player_go_on(Player *p, uint32_t voice, uint32_t macro);   // and another one after it, such as its release
+void player_add(Player *p, int32_t mix[SIDES][AUDIO_BLOCK], uint32_t count);     // into what is there already
 void player_render(Player *p, int32_t mix[SIDES][AUDIO_BLOCK], uint32_t count);  // the next count samples of audio

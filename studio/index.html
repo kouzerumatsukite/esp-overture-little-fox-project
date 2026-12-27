@@ -119,7 +119,7 @@ body[data-tab=show]{grid-template-columns:0 minmax(0,1fr) 440px}[data-tab=show] 
 <aside class="side" data-in="show" aria-label="Story">
   <section><h2>Story</h2><p id="talebad" role="alert" hidden></p></section>
   <textarea id="tale" spellcheck="false" autocapitalize="off" aria-label="The story, one line for each thing that happens" wrap="off"></textarea>
-  <div class="wrap"><select id="taleadd" aria-label="Add a line at this moment"><option value="">Add a line here</option><option value="say">Somebody says something</option><option value="shout">Big letters</option><option value="effect">Effect</option><option value="sky">Something in the sky</option><option value="walk">Kouzy walks on in the world</option></select></div>
+  <div class="wrap"><select id="taleadd" aria-label="Add a line at this moment"><option value="">Add a line here</option><option value="say">Somebody says something</option><option value="shout">Big letters</option><option value="effect">Effect</option><option value="sfx">Sound</option><option value="sky">Something in the sky</option><option value="walk">Kouzy walks on in the world</option></select></div>
   <details id="help"><summary>How to write it</summary><dl id="helpwords"></dl></details>
 </aside>
 <aside class="side" data-in="rig" aria-label="Rig">
@@ -151,6 +151,7 @@ body[data-tab=show]{grid-template-columns:0 minmax(0,1fr) 440px}[data-tab=show] 
 </aside>
 <aside class="side" data-in="scene" aria-label="Scene">
   <section><h2>Scene</h2><div class="pickbox" id="scenepick"></div>
+    <label class="pick">Music<select id="smusic"></select></label><p class="hint" id="smusicsay"></p>
     <label class="pick">Screen<select id="ssizes"></select></label><div class="nums"><label>Width<input type="number" id="sw" min="16" max="800"></label><label>Height<input type="number" id="sh" min="16" max="800"></label><label title="2 shows everything twice as big, for bigger screens">Pixels for a dot<input type="number" id="sz" min="0.25" max="8" step="0.5"></label><label>Background<input type="color" id="sbg"></label></div><p class="hint" id="swire"></p></section>
   <section><h2>In this scene</h2><ul id="items" class="lay"></ul></section>
   <section><h2>Triggers</h2><ul id="trigs" class="lay"></ul><button id="trigadd">Add a trigger</button></section>
@@ -159,6 +160,7 @@ body[data-tab=show]{grid-template-columns:0 minmax(0,1fr) 440px}[data-tab=show] 
     <label class="pick">Name<input type="text" id="sname" maxlength="60"></label>
     <label class="pick">Words<textarea id="stext" maxlength="400"></textarea></label>
     <label class="pick">Shows<select id="swhen"></select></label>
+    <div id="ssfx" hidden><label class="pick">Sound<select id="ssound2"></select></label><div class="nums"><label title="C-4 is as it was made. A semitone is one step, 0 to 255 works, too">Note<input type="text" id="snote" maxlength="5"></label><label>Loud %<input type="number" id="svol" min="0" max="100" step="10"></label><label title="0 plays it through once. More holds it: it repeats, as in the tracker">Hold, seconds<input type="number" id="slong" min="0" max="60" step="0.1"></label></div><div class="wrap"><button id="shear">Hear it</button></div><p class="hint">Every key on the timeline plays it once. Up to three sounds are heard at once.</p></div>
     <label class="pick">Rig that plays from here<select id="sact"></select></label>
     <div class="nums"><label>Across<input type="number" id="sx" step="1"></label><label>Down<input type="number" id="sy" step="1"></label><label>Size %<input type="number" id="ss" step="5"></label><label>Turn °<input type="number" id="sr" step="5"></label><label>Visible %<input type="number" id="so" step="10" min="0" max="100"></label>
       <label>Speed %<input type="number" id="sspeed" step="10" min="0"></label><label>First frame<input type="number" id="sstart" step="1" min="0"></label><label>Letters a second<input type="number" id="stype" step="1" min="0"></label><label>Letter size<input type="number" id="ssize" step="1" min="4"></label><label>Colour<input type="color" id="scol"></label>
@@ -235,7 +237,10 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
   <div class="wrap"><button id="songpick" class="main">Open an .esptm</button><button id="songback">Back to the Overture</button><button id="songout">Export this song</button></div><input type="file" id="songfile" accept=".esptm,.json,application/json" hidden>
   <div class="nums" style="margin-top:12px"><label>Rows in a beat<input type="number" id="songrows" min="1" max="64" step="1"></label></div>
   <p class="hint" style="margin-top:12px">Songs come from the <a href="https://kouzerumatsukite.github.io/esp32-macro-tracker/" target="_blank" rel="noopener">ESP32 Macro Tracker</a>: Export, Project file. You can also drop one anywhere on this page. The story and all scenes count in beats of the song.</p>
-  <div id="songask" hidden><h2 id="songname" style="margin-top:14px"></h2><div class="wrap"><button id="songuse" class="main">New show with this song</button><button id="songswap">Use it in this show</button></div></div></dialog>
+  <div id="songask" hidden><h2 id="songname" style="margin-top:14px"></h2><div class="wrap"><button id="songuse" class="main">New show with this song</button><button id="songswap">Use it in this show</button><button id="songkeep">Keep it for single scenes</button><button id="songsfx">Only its macros, as sounds</button></div></div>
+  <h2 style="margin-top:16px">Songs for single scenes</h2><p class="hint">The music goes on from scene to scene. A scene that brings one of these begins it: choose it at Music in the scene studio.</p><div id="songlist" class="list"></div>
+  <h2 style="margin-top:16px">Sounds</h2><p id="sfxnow"></p><div class="wrap"><button id="sfxpick">Open sounds</button><button id="sfxfox">Little fox sounds</button><button id="sfxout">Export these sounds</button><button id="sfxoff">Remove them</button></div><p class="hint" style="margin-top:8px">Any .esptm works: every macro in it is a sound, its notes are left out. A macro bank from the tracker works, too. They are on the shelf of the scene studio, and the story has a line for them.</p><div id="sfxlist" class="wrap" style="margin-top:8px"></div>
+</dialog>
 <dialog id="dnew"><div class="head"><h2>New rig</h2><button data-close>Close</button></div><div id="newlist"></div></dialog>
 <dialog id="dexport"><div class="head"><h2>Export</h2><button data-close>Close</button></div><div id="exports">
   <button data-x="project" class="big"><b>The whole project</b><small>One JSON file with all rigs, maps, scenes and your own pictures. Import it in any browser and go on.</small></button>

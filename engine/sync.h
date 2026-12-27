@@ -2,4 +2,5 @@
 #pragma once
 #include "scenes.h"
 void sync_start(Sync *s);
+void sync_song(void);                                  // another song begins, the time goes on
 void sync_note(Sync *s, const Player *p);             // after a block has been rendered; s still holds the block before

@@ -42,6 +42,17 @@ Scenes of other projects work as well: `overture/studio/NAME.fox.json`, and `sce
 
 The story and all scenes count in **beats of the song**: "Rows in a beat" says how many rows of the tracker that is, usually 4. The timeline shows how loud the song is, and the little meters show its voices, 0 to 15, which rings and flying notes can follow.
 
+**The music goes on from scene to scene.** A scene can bring a song of its own: open it with "Keep it for single scenes" (or choose "Another song" at Music in the tab Scene). It begins with that scene and plays on until another scene brings one, and "The song of the show" starts the first one again. The beats just go on counting. A scene that is not in the story goes on with the music from where you last heard it, also while it loops.
+
+## Sounds
+
+A second `.esptm` can be a box of sounds: **every macro is a sound**, and its notes are left out. A macro bank of the tracker (`-macros.json`) works, too. [`sounds/little-fox-sounds.esptm`](sounds) is one to begin with: 15 sounds, made by [`../music/little-fox-sounds.mjs`](../music/little-fox-sounds.mjs), and you can open it in the tracker and change them.
+
+- In the tab **Scene** they are on the shelf. Tap one and it plays at the gold line; every key of it is one more time. A key has a note (C-4 is as it was made) and a loudness, and "Hold" lets the macro repeat, as in the tracker. Hung on a trigger, it plays whenever that is fired.
+- In the tab **Show** the story has a line for them: `sfx 60 jump C-4 80%`.
+- A macro with a release plays that after itself. Three sounds are heard at once; a fourth one takes the place of the one that is over first.
+- Videos have them, and the chip plays them beside the song ([`../engine/sounds.c`](../engine/sounds.c)). That takes about 0.7 KB of its memory, and nothing if the show has no sounds. The C export of a single scene leaves them out.
+
 The song travels inside the project. `./build.sh NAME.fox.json` builds that show for the chip, song and all. [`esptm.js`](esptm.js) is the tracker's own code out of `../music`, bundled by [`make-esptm.mjs`](make-esptm.mjs).
 
 ## Videos
