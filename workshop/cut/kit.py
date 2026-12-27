@@ -16,10 +16,9 @@ def split(a,k,h,t):                                     # h, t: where head and t
 def find(c,t,x,y): p=cv2.minMaxLoc(cv2.matchTemplate(c.astype(np.uint8),t.astype(np.uint8),cv2.TM_SQDIFF))[2]; return p[0]-x,p[1]-y
 def twice(a,k,hi):
     M=np.float32([[1,0,0],[0,1,.5/SC]]); return [small(a,k,hi),small(cv2.warpAffine(a,M,(CW,CH),borderValue=(22,4,20)),cv2.warpAffine(k.astype(np.float32),M,(CW,CH)),hi)]
-joints={}
+joints={}; steps=lambda d:[int(round(d[0]*SC)),int(np.floor(d[1]*SC*2+.5))]          # whole dots across, half dots down
 def walk(sheet,name,hi):
     C=load(sheet); a0,k0=C[REF]; heads=[find(a,a0[95:300,170:395],170,95) for a,k in C]; tails=[find(a,a0[180:300,35:120],35,180) for a,k in C]
-    steps=lambda d:[int(round(d[0]*SC)),int(np.floor(d[1]*SC*2+.5))]          # whole dots across, half dots down
     joints[name]={'head':[steps(h) for h in heads],'tail':[steps(t) for t in tails]}
     return split(a0,k0,(0,0),(0,0)),a0,[(a,split(a,k,h,t)['body']) for (a,k),h,t in zip(C,heads,tails)]
 p,a,bodies=walk('kouzy-trot','kouzy-trot',1.04)
@@ -29,4 +28,31 @@ p,a,bodies=walk('cutiedot-trot','cutiedot-trot',.93); save('cutiedot-head',twice
 # She trots exactly like him, so his parts are hers in other shades: for each of his 16, the one that fits her best
 cb=[small(*b,.93) for b in bodies]; n4=lambda q:np.round(np.clip(q,0,1)*15).astype(int); v,k,w,l=[np.concatenate([n4(f[q]).ravel() for f in s]) for s,q in((kb,0),(kb,1),(cb,0),(cb,1))]
 m=(k>7)&(l>7); joints['cutiedot-shades']=[int(round(np.median(w[m&(v==q)]))) if (m&(v==q)).any() else 15 for q in range(16)]; print(joints); del joints['cutiedot-trot']
+# ---- The runs: three sheets, one set of legs. In these the pieces are separate islands of colour: every dot goes to the nearest one.
+def islands(a,k):
+    c=a.max(2)>62; g=(a[...,1]>a[...,2]+4)&(a[...,1]>a[...,0]-14)&(yy>150)&(a[...,1]<215); g=cv2.morphologyEx((g&c).astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3),np.uint8))>0
+    n,l,st,ce=cv2.connectedComponentsWithStats(((c&~g)).astype(np.uint8),connectivity=4); rest=[q for q in range(1,n) if st[q,4]>60]; face=max(rest,key=lambda q:st[q,4] if ce[q][0]>220 and ce[q][1]>120 else 0); hx,hy,hw,hh=st[face,:4]
+    who={'halo':[],'head':[face],'tail':[],'legs':[]}; tail=max(rest,key=lambda q:st[q,4] if ce[q][0]<130 and ce[q][1]<260 else 0); who['tail'].append(tail)
+    for q in rest:
+        if q in(face,tail): continue
+        x,y=ce[q]; inside=st[q,0]>=hx-6 and st[q,0]+st[q,2]<=hx+hw+6 and st[q,1]>=hy-40 and st[q,1]+st[q,3]<=hy+hh+2
+        if st[q,1]+st[q,3]<hy+12 and y<125: who['halo'].append(q)
+        elif a[l==q].min()>205 and st[q,4]<700 or (st[q,0]>hx+hw-14 and y<hy+hh+8 and st[q,4]<400 and y<285 and a[l==q][:,0].mean()>150): continue                    # drops of sweat
+        elif inside: who['head'].append(q)
+        elif x<140 and y<st[tail,1]+st[tail,3]: who['tail'].append(q)
+        else: who['legs'].append(q)
+    m={n_:np.isin(l,q) for n_,q in who.items()}; m['scarf']=g&(xx<330); names=list(m); d=np.stack([cv2.distanceTransform((~m[n_]).astype(np.uint8),cv2.DIST_L2,5) for n_ in names]); near=d.argmin(0); ok=d.min(0)<16
+    def solid(q):                                       # without specks
+        n,l,st,_=cv2.connectedComponentsWithStats((q>0).astype(np.uint8)); return np.isin(l,[i for i in range(1,n) if st[i,4]>200])*q
+    out={n_:((near==q)&ok)*k for q,n_ in enumerate(names)}; out['head']=solid(out['head']); return out
+RUN=3
+def run(sheet,name,hi):
+    C=load(sheet); parts=[islands(a,k) for a,k in C]; a0=C[RUN][0]; j={}
+    for n,(x0,y0,x1,y1) in (('head',(225,150,385,280)),('tail',(35,165,105,270)),('halo',(230,50,340,115)),('scarf',(130,215,200,270))): j[n]=[steps(find(a,a0[y0:y1,x0:x1],x0,y0)) for a,k in C]
+    joints[name]=j; return a0,parts[RUN],[(a,p['legs']) for (a,k),p in zip(C,parts)]
+a,p,legs=run('kouzy-run-happy','kouzy-run',1.04)
+for n in('head','tail','scarf','halo'): save('kouzy-run-'+n,twice(a,p[n],1.04))
+save('kouzy-run-legs',[small(*q,1.04) for q in legs])
+a,p,_=run('kouzy-run-scared','kouzy-flee',1.04); save('kouzy-flee-head',twice(a,p['head'],1.04)); save('kouzy-flee-halo',twice(a,p['halo'],1.04))
+a,p,_=run('cutiedot-run-scared','cutiedot-run',.93); save('cutiedot-run-head',twice(a,p['head'],.93))
 json.dump(joints,open('../../overture/joints.json','w'))

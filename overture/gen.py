@@ -4,8 +4,9 @@
 import cv2, json, math, os, re, sys
 import numpy as np
 here=os.path.dirname(os.path.abspath(__file__)); out_dir=sys.argv[1]
-PARTS={'kouzy-head':2,'kouzy-tail':2,'kouzy-halo':2,'kouzy-trot-body':8,'cutiedot-head':2}   # pieces of a fox, stored without their empty edges. See joints.json
-FRAMES={'kouzy-run':8,'kouzy-flee':8,'cutiedot-run':8,'heavens':24,'frame-text':3,'frame-face':4,'letters':74,'kouzy-walk':8,'kouzy-idle':8,'kouzy-front':8,'kouzy-back':8,'cutiedot-front':8,'cutiedot-back':8,'kouzy-faces':14,'cutiedot-faces':12,'kouzy-poses':12,'cutiedot-poses':12,'cutiedot-walk':8,'kouzy-pull':8,'kouzy-ready':8,'kouzy-play':8,'kouzy-solo':8,'tiles':17,'kouzy-slope':8,'kouzy-jump':8,'kouzy-hop':8,'kouzy-scare':8,'near':8,'gate':4,'friend-faces':16,'friend-trumpet':2,'friend-harp':2,'friend-drum':2,'friend-cymbal':2,'friend-violin':2,'friend-cello':2,'friend-bass':2,'friend-horn':2,'kouzy-sit':2,'cutiedot-sit':2,'together':4,'hider':8,'effects':24}
+PARTS={'kouzy-head':2,'kouzy-tail':2,'kouzy-halo':2,'kouzy-trot-body':8,'cutiedot-head':2,
+  'kouzy-run-head':2,'kouzy-run-tail':2,'kouzy-run-halo':2,'kouzy-run-scarf':2,'kouzy-run-legs':8,'kouzy-flee-head':2,'kouzy-flee-halo':2,'cutiedot-run-head':2}   # pieces of a fox, stored without their empty edges. See joints.json
+FRAMES={'heavens':24,'frame-text':3,'frame-face':4,'letters':74,'kouzy-walk':8,'kouzy-idle':8,'kouzy-front':8,'kouzy-back':8,'cutiedot-front':8,'kouzy-faces':14,'cutiedot-faces':12,'kouzy-poses':12,'cutiedot-poses':12,'cutiedot-walk':8,'kouzy-pull':8,'kouzy-ready':8,'kouzy-play':8,'kouzy-solo':8,'tiles':17,'kouzy-slope':8,'kouzy-jump':8,'kouzy-hop':8,'kouzy-scare':8,'near':8,'gate':4,'friend-faces':16,'friend-trumpet':2,'friend-harp':2,'friend-drum':2,'friend-cymbal':2,'friend-violin':2,'friend-cello':2,'friend-bass':2,'friend-horn':2,'together':4,'hider':8,'effects':24}
 PLACEHOLDERS={}                                # 'name':(width,height,'LABEL') for pictures that are still to be drawn
 TINY=dict(zip('ABCDEFGHIJKLMNOPQRSTUVWXYZ?()',('25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755 65555 25552 65644 25563 65655 34216 72222 55557 55552 55775 55255 55222 71247 61202 12221 42224').split()))
 def words(name,b):
@@ -48,7 +49,8 @@ J=json.load(open(here+'/joints.json')); byte=lambda q:q&255
 for n,j in J.items():
     c=n.replace('-','_')
     if n.endswith('-shades'): out.append(f'const uint32_t {c}[] FLASH = {{0x{sum(q<<4*i for i,q in enumerate(j[:8])):x}u, 0x{sum(q<<4*i for i,q in enumerate(j[8:])):x}u}};\n'); head.append(f'extern const uint32_t {c}[];\n'); continue
-    out.append(f'const uint32_t {c}_joints[] FLASH = {{{", ".join(f"0x{byte(h[0])|byte(h[1])<<8|byte(t[0])<<16|byte(t[1])<<24:x}u" for h,t in zip(j["head"],j["tail"]))}}};\n'); head.append(f'extern const uint32_t {c}_joints[];   // for each picture: head x, head y in half dots, tail x, tail y\n')
+    zero=[[0,0]]*len(j['head']); q=[j.get(k,j['head'] if k=='halo' else zero) for k in('tail','scarf','head','halo')]
+    out.append(f'const uint32_t {c}_joints[] FLASH = {{{", ".join("0x%xu"%sum(byte(p[i][0])<<16*(s&1)|byte(p[i][1])<<16*(s&1)+8 for s,p in enumerate(two)) for i in range(len(zero)) for two in(q[:2],q[2:]))}}};\n'); head.append(f'extern const uint32_t {c}_joints[];   // two words for each picture: tail and scarf, head and halo. Each is x, and y in half dots\n')
 names=[n for n in names if n not in PARTS]
 for n in names:
     v,k=load(n); f=FRAMES.get(n,1) if n not in PLACEHOLDERS or os.path.exists(f'{here}/art/{n}.png') else 1; w=v.shape[1]//f
