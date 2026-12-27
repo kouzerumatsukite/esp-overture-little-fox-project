@@ -5,7 +5,7 @@ The beginning of a game that does not exist yet, for an **ESP8266** and a small 
 ![Stills from the demo](docs/stills.png)
 
 - **Real greys** on an ordinary black and white SSD1306: 8 shades, 33 pictures a second
-- A small **tile engine**: the map and the story are text files, and the fox finds his own way over the hills
+- A small **tile engine**: the map is a text file, story and scenes are data from its own studio, and the fox finds his own way over the hills
 - **Dialogues** with faces, moving letters and speech bubbles, all in time with the orchestra
 - **No SDK, no Wi-Fi, no operating system.** Just the bare chip.
 
@@ -40,11 +40,12 @@ Needs `xtensa-lx106-elf-gcc`, esptool, node, and python3 with numpy, opencv-pyth
 
 ## Change it
 
+![The studio plays the whole demo, with the story beside it](docs/studio-show.png)
+
 No C needed for these, just build again:
 
 - [`overture/world.txt`](overture/world.txt) is the map, a letter for every tile.
-- [`overture/story.txt`](overture/story.txt) says who says what and when, with which face, how Kouzy moves, and which effects appear. Times are beats of the song, so the story slows down and rushes with the orchestra. The top of the file lists everything, and mistakes are reported with their line number.
-- Scenes can come out of the [Fox studio](studio): export the whole project, put it into `overture/studio/` as `NAME.fox.json`, and write `scene 60-84 NAME iris` into `story.txt`. The build packs what the scene uses, and `fire 70 hello x=200` fires its triggers on the beat. It needs the screen "OLED 128 × 48, the demo".
+- **Story and scenes** are one project of the [Fox studio](studio), [`overture/studio/overture.fox.json`](overture/studio). Open [`studio/index.html`](studio) in a browser: the tab **Show** plays the whole demo with its music, and every change can be seen at once, because the page runs the same C code as the chip. When you like it, export the whole project and run `./build.sh overture.fox.json`. Times are beats of the song, so the story slows down and rushes with the orchestra.
 - [`overture/art/`](overture/art) has every picture as a PNG with transparency, frames side by side. `FRAMES` in `overture/gen.py` says how many.
 - Foxes who trot, run or walk on slopes are built from **parts**: head, tail, scarf, halo and a body for every step (`PARTS` in `gen.py`, and `overture/joints.json` for where they go). Kouzy runs happily and scared on the same legs, and CutieDot borrows his body, tail and halo in her own shades. Every different face has its own picture.
 
@@ -52,7 +53,7 @@ The orchestra: a fox plays the violin, a rabbit the cello, a badger the bass, a 
 
 ## Help with it
 
-Want to animate a fox without any code? Open [`studio/index.html`](studio) in a browser. The **Fox studio** has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
+Want to animate a fox without any code, or change the demo itself? Open [`studio/index.html`](studio) in a browser. The **Fox studio** plays and edits the whole demo, and has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
 
 [`workshop/README.md`](workshop/README.md) has the state of things, open jobs for coders, writers and artists, and the tools for testing.
 
@@ -60,12 +61,12 @@ Want to animate a fox without any code? Open [`studio/index.html`](studio) in a 
 
 | Folder | |
 | --- | --- |
-| `overture/` | The demo: scenes, story, map, pictures |
+| `overture/` | The demo: layers in C, story and scenes, map, pictures |
 | `engine/` | Greys (`grey.c`, `quant.c`), sprites and transitions (`draw.h`), music sync (`sync.c`), and `main.c` |
 | `player/` | Start-up code and the sound player, from the tracker |
 | `music/` | The song and what packs it, from the tracker |
 | `sheets/` | Kouzy's original sheets |
-| `studio/` | The Fox studio, a page for rigs, maps and scenes |
+| `studio/` | The Fox studio, a page for the whole demo, rigs, maps and scenes |
 | `workshop/` | Notes and tools |
 
 ## Licence

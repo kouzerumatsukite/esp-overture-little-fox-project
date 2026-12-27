@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Fox studio</title>
-<meta name="claude:search" content="A small animation studio for pixel art, with three parts. The rig studio poses body parts, hangs them on each other, bends them, and fills in frames between. The tile studio paints maps out of tiles and reusable metatiles. The scene studio puts rigs, maps, pictures and words on a timeline with keys and a camera, and previews them as a tiny OLED display would draw them, with antialias and bilinear switches. Projects open and save as JSON files. Dark purple with gold and teal.">
+<meta name="claude:search" content="A small animation studio for pixel art that opens with a whole musical demo about a fox. The show tab plays it with its song, next to a story that can be typed and dragged on a timeline. The rig studio poses and bends body parts, the tile studio paints maps, and the scene studio puts pictures, foxes and effects on a timeline, drawn as a tiny OLED display would show them. Projects open and save as JSON files. Dark purple with gold and teal.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -36,7 +36,7 @@ body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .si
 </style>
 <header id="top">
   <h1>Fox studio</h1>
-  <div id="tabs" role="tablist" aria-label="Studios"><button role="tab" data-t="rig">Rig</button><button role="tab" data-t="tiles">Tiles</button><button role="tab" data-t="scene">Scene</button></div>
+  <div id="tabs" role="tablist" aria-label="Studios"><button role="tab" data-t="show">Show</button><button role="tab" data-t="rig">Rig</button><button role="tab" data-t="tiles">Tiles</button><button role="tab" data-t="scene">Scene</button></div>
   <input type="text" id="name" aria-label="Name of the project" maxlength="60">
   <button id="open">Open</button><button id="import" title="Open a project, a rig file or pictures from this device. You can also drop them anywhere.">Import</button><button id="export">Export</button><button id="save" class="main">Save</button><button id="wide" title="Hide the shelf and the side panel">Wide stage</button>
   <input type="file" id="infile" multiple accept=".json,.txt,application/json,text/plain,image/*" hidden>
@@ -81,6 +81,8 @@ body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .si
 .glass canvas{display:block;image-rendering:pixelated}.glass select,.glass>button{min-height:32px;width:100%;padding:0 4px;font-size:14px}.boxbar{display:flex;gap:4px;align-items:center}.boxbar b{min-width:48px;text-align:center;font-size:14px}.boxbar .icon{width:32px;min-height:32px}
 .zooms{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}.info{position:absolute;left:10px;bottom:12px;font-size:14px;color:var(--soft);background:rgba(19,6,26,.8);padding:4px 9px;border-radius:7px;pointer-events:none;font-variant-numeric:tabular-nums}
 </style>
+<main class="stage" id="showstage" data-in="show"><canvas id="showview" aria-label="The whole demo, as the display shows it"></canvas>
+  <div class="tools"><select id="hlook" aria-label="Look of the preview"><option value="oled">OLED</option><option value="grey">White on black</option></select><select id="hbits" aria-label="Bits of the OLED"><option value="1">1 bit</option><option value="2">2 bits</option><option value="3">3 bits</option><option value="4">4 bits</option></select></div><div class="info" id="showclock"></div></main>
 <main class="stage" id="rigstage" data-in="rig">
   <canvas id="rigview" aria-label="Stage. Drag parts to move them, use the handles to turn and scale."></canvas>
   <div class="tools"><button id="scope" title="What your changes apply to">This frame</button><button id="onion" class="on" title="Show the frames before and after">Onion skin</button><button id="snap" title="Only positions that the small display can show">Snap to dots</button></div>
@@ -107,6 +109,19 @@ body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .si
 .nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nums label,.pick label,label.pick{display:grid;gap:3px;font-size:14px;color:var(--soft)}.nums input,.pick select,.pick input,.pick textarea{color:var(--ink)}
 .pick select{width:100%}
 </style>
+<style>
+body[data-tab=show]{grid-template-columns:0 minmax(0,1fr) 440px}[data-tab=show] #shelf{display:none}
+#tale{min-height:260px;flex:1 1 auto;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;tab-size:2}#talebad{background:#5b1f36;color:#ffe3e3;border-radius:8px;padding:8px 10px;margin:0;font-size:14px}
+#help{font-size:14px;color:var(--soft)}#help summary{cursor:pointer;color:var(--gold);font-weight:600}#help dl{margin:8px 0 0;display:grid;gap:6px}#help dt{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--ink);overflow-wrap:anywhere}#help dd{margin:0}
+#showbox{overflow:hidden}#showclock{bottom:6px}#showline{display:block;width:100%;touch-action:pan-y;cursor:pointer;border-radius:6px}
+@media(max-width:1200px){body[data-tab=show]{grid-template-columns:0 minmax(0,1fr) 330px}}@media(max-width:1000px){body[data-tab=show]{grid-template:auto 260px auto auto/minmax(0,1fr);grid-template-areas:"top" "stage" "time" "side"}#tale{min-height:420px}}
+</style>
+<aside class="side" data-in="show" aria-label="Story">
+  <section><h2>Story</h2><p id="talebad" role="alert" hidden></p></section>
+  <textarea id="tale" spellcheck="false" autocapitalize="off" aria-label="The story, one line for each thing that happens" wrap="off"></textarea>
+  <div class="wrap"><select id="taleadd" aria-label="Add a line at this moment"><option value="">Add a line here</option><option value="say">Somebody says something</option><option value="shout">Big letters</option><option value="effect">Effect</option><option value="sky">Something in the sky</option><option value="walk">Kouzy walks on in the world</option></select></div>
+  <details id="help"><summary>How to write it</summary><dl id="helpwords"></dl></details>
+</aside>
 <aside class="side" data-in="rig" aria-label="Rig">
   <section><h2>Rig</h2><div class="pickbox" id="rigpick"></div></section>
   <section><h2>Parts on stage</h2><ul id="layers" class="lay"></ul></section>
@@ -151,6 +166,7 @@ body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .si
     <label class="pick">Movement to the next key<select id="sease"><option value="soft">Soft</option><option value="even">Even</option><option value="in">Starts slowly</option><option value="out">Ends slowly</option><option value="over">Swings over</option><option value="jump">Jumps</option></select></label>
     <label class="pick">Turning to the next key<select id="sturn"><option value="">Like the movement</option><option value="soft">Soft</option><option value="even">Even</option><option value="in">Starts slowly</option><option value="out">Ends slowly</option><option value="over">Swings over</option><option value="jump">Jumps</option></select></label>
     <label class="pick">Stands on<select id="son"></select></label>
+    <div class="nums"><label>Picture<input type="number" id="sframe" min="0" step="1"></label><label>Pictures a second<input type="number" id="sartspeed" min="0" step="1"></label></div><label class="row"><input type="checkbox" id="sbeat"> Changes on the beat</label><label class="row"><input type="checkbox" id="saside"> Makes room for a portrait</label><label class="row"><input type="checkbox" id="sbreath"> Breathes</label>
     <label class="row"><input type="checkbox" id="slean"> Leans on slopes</label><div class="nums"><label title="How far it walks while it turns onto a slope or climbs a step. 0 snaps">Glides over (dots)<input type="number" id="sglide" min="0" max="64" step="2"></label><label>Glide<select id="sglidee"><option value="soft">Soft</option><option value="even">Even</option><option value="in">Starts slowly</option><option value="out">Ends slowly</option><option value="over">Swings over</option></select></label></div><label class="row"><input type="checkbox" id="srep"> Repeats sideways</label>
     <label class="pick">Camera follows<select id="camfollow"></select></label><label class="row"><input type="checkbox" id="camup"> Up and down, too</label>
     <div class="wrap"><button id="smir">Mirror</button><button id="sedit"></button></div>
@@ -168,6 +184,10 @@ body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .si
 .tween button{min-height:28px;width:34px;padding:0}.tween b{color:var(--teal);font-size:14px}
 #linebox{overflow-y:auto;max-height:200px;scrollbar-gutter:stable}#loadbox{overflow-y:hidden;scrollbar-gutter:stable}#load{display:block;width:100%;height:84px;border-radius:6px;touch-action:pan-y;cursor:pointer}#loadsay{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}.bar select{color:var(--ink)}#line{display:block;width:100%;touch-action:pan-y;cursor:pointer}
 </style>
+<section class="time" data-in="show" aria-label="The whole show"><div class="bar">
+    <button id="hplay" class="main">Play</button><button id="hback">To the start</button><button id="hsound" title="The song">Sound</button><button id="hscene">Edit this scene</button>
+    <button class="icon" id="hout" aria-label="Zoom the timeline out" title="Zoom out (also with the wheel)">−</button><button class="icon" id="hin" aria-label="Zoom the timeline in" title="Zoom in (also with the wheel)">+</button><label>Beat<input type="number" id="hbeat" min="0" step="0.5"></label><span id="hsay" class="hint"></span>
+  </div><div id="showbox"><canvas id="showline" aria-label="Timeline of the show. Drag a line to another beat."></canvas></div></section>
 <section class="time" data-in="rig" aria-label="Frames"><div class="bar" id="bar">
     <button id="play" class="main">Play</button>
     <button id="fnew">Add frame</button><button id="fdel">Delete</button>
@@ -178,7 +198,7 @@ body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .si
     <button id="bake" title="Turn the calculated in-betweens into frames you can edit">Make in-betweens real</button>
   </div><div id="strip"></div></section>
 <section class="time" data-in="scene" aria-label="Timeline"><div class="bar">
-    <button id="splay" class="main">Play</button><button id="sback">To the start</button><button id="skey" title="Add a key at the gold line (K)">Add key</button><button id="skeydel">Delete key</button><button id="sload" title="How busy the chip is with every picture">CPU graph</button><button id="srec" title="On: moving something makes a key at the gold line. Off: it moves the whole motion">Moves make keys</button>
+    <button id="splay" class="main">Play</button><button id="sback">To the start</button><button id="skey" title="Add a key at the gold line (K)">Add key</button><button id="skeydel">Delete key</button><button class="icon" id="szoomout" aria-label="Zoom the timeline out" title="Zoom the timeline out (also with the wheel)">−</button><button class="icon" id="szoomin" aria-label="Zoom the timeline in" title="Zoom the timeline in (also with the wheel)">+</button><button id="sstory" title="Show what the story adds: portraits, big letters and effects">Story</button><button id="stoshow" title="See this moment in the whole show">In the show</button><button id="sload" title="How busy the chip is with every picture">CPU graph</button><button id="srec" title="On: moving something makes a key at the gold line. Off: it moves the whole motion">Moves make keys</button>
     <label>Seconds<input type="number" id="slen" min="0.2" max="120" step="0.5"></label><label><input type="checkbox" id="sloop"> Loop</label>
   </div><div class="bar" id="loadbar"><label>Chip<select id="lchip"><option value="esp8266">ESP8266, 160 MHz</option><option value="slow">ESP8266, 80 MHz (rough)</option><option value="esp32">ESP32, 240 MHz (rough)</option></select></label><label>Pictures a second<input type="number" id="lfps" min="1" max="60"></label><label title="Music, input, your game: milliseconds in every picture">Other work, ms<input type="number" id="lother" min="0" step="1"></label><label title="Off, if the display is fed in the background (DMA)"><input type="checkbox" id="lwaits"> Waits while sending</label><span id="loadsay" role="status"></span></div><div id="loadbox"><canvas id="load" aria-label="How busy the chip is with every picture. The line is 100 percent"></canvas></div><div id="linebox"><canvas id="line" aria-label="Timeline with the keys of everything in the scene"></canvas></div></section>
 
@@ -203,7 +223,7 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
 </style>
 <div id="drop" hidden>Drop it here to open it</div>
 <dialog id="dopen"><div class="head"><h2>Open</h2><button data-close>Close</button></div>
-  <div class="wrap"><button id="openfile" class="main">Import from this device</button><button id="blank">New empty project</button><button id="walk">The little walk, to play with</button></div><div id="rigs" class="list"></div></dialog>
+  <div class="wrap"><button id="openfile" class="main">Import from this device</button><button id="blank">New empty project</button><button id="overture">Overture, the whole demo</button><button id="walk">The little walk, to play with</button></div><div id="rigs" class="list"></div></dialog>
 <dialog id="dnew"><div class="head"><h2>New rig</h2><button data-close>Close</button></div><div id="newlist"></div></dialog>
 <dialog id="dexport"><div class="head"><h2>Export</h2><button data-close>Close</button></div><div id="exports">
   <button data-x="project" class="big"><b>The whole project</b><small>One JSON file with all rigs, maps, scenes and your own pictures. Import it in any browser and go on.</small></button>
@@ -232,5 +252,6 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
   <p class="hint" id="cuthint" style="margin-top:8px">Choose a picture, then draw around one part.</p></div></div></dialog>
 
 <script src="parts.js"></script><script src="tiles-data.js"></script>
-<script src="common.js"></script><script src="rig.js"></script><script src="tiles.js"></script><script src="scene.js"></script><script src="pack.js"></script><script src="files.js"></script>
+<script src="layers.js"></script><script src="story.js"></script><script src="live-data.js"></script><script src="overture-project.js"></script>
+<script src="common.js"></script><script src="live.js"></script><script src="rig.js"></script><script src="tiles.js"></script><script src="scene.js"></script><script src="show.js"></script><script src="pack.js"></script><script src="files.js"></script>
 </body></html>

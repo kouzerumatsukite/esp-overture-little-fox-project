@@ -96,9 +96,12 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
   const FoxPen_ *g = (const FoxPen_ *)user; const FoxArt *a = g->a; int64_t e[6], m[6];
   const int64_t c = (int64_t)fox_sin_(s->turn + 1440) * s->size / 256, n = (int64_t)fox_sin_(s->turn) * s->size / 256;         // 1/32768 pixel for a dot
   e[0] = s->mirror ? -c : c; e[1] = s->mirror ? -n : n; e[2] = -n; e[3] = c; e[4] = (int64_t)s->x * 256; e[5] = (int64_t)s->y * 256;
+#ifdef FOX_DEMO
+  if (s->kind >= FOX_ART) { FOX_DEMO((uint8_t *)g->to, s); return; }   // the demo draws these itself
+#endif
   if (s->kind == FOX_RIG) {
     const uint32_t f = (uint32_t)a->rig_from[s->what] + (uint32_t)s->frame;
-    for (uint32_t i = a->steps[f]; i < a->steps[f + 1]; i++) {
+    for (uint32_t i = a->steps[f]; i < (uint32_t)a->steps[f + 1]; i++) {
       const uint32_t *q = a->placed + i * 4, w0 = q[0], w1 = q[1], w2 = q[2], w3 = q[3]; const int64_t A = (int16_t)w0, B = (int16_t)(w0 >> 16), C = (int16_t)w1, E = (int16_t)(w1 >> 16), X = (int16_t)w2, Y = (int16_t)(w2 >> 16);
       m[0] = (e[0] * A + e[2] * B) >> 11; m[1] = (e[1] * A + e[3] * B) >> 11; m[2] = (e[0] * C + e[2] * E) >> 11; m[3] = (e[1] * C + e[3] * E) >> 11;
       m[4] = e[4] + ((e[0] * X + e[2] * Y) >> 5); m[5] = e[5] + ((e[1] * X + e[3] * Y) >> 5);
@@ -125,7 +128,7 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
     if (y0 < 0) y0 = 0;
     if (x1 >= (int32_t)t->w) x1 = (int32_t)t->w - 1;
     if (y1 >= (int32_t)t->h) y1 = (int32_t)t->h - 1;
-    for (uint32_t l = 0; l < t->layers; l++) for (int32_t y = y0; y <= y1; y++) for (int32_t x = x0; x <= x1; x++) {
+    for (uint32_t l = 0; l < (uint32_t)t->layers; l++) for (int32_t y = y0; y <= y1; y++) for (int32_t x = x0; x <= x1; x++) {
       const uint32_t i = (l * t->h + (uint32_t)y) * t->w + (uint32_t)x; uint32_t k = t->wide ? fox_byte_(t->cells, i * 2) | fox_byte_(t->cells, i * 2 + 1) << 8 : fox_byte_(t->cells, i);
       if (!k) continue;
       const int flip = t->wide ? k >> 15 : k >> 7; k = (k & (t->wide ? 0x7FFFu : 0x7Fu)) - 1u; const int32_t X = (x + flip) * 16, Y = y * 16;
@@ -150,6 +153,7 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
 static inline void fox_paint(const FoxPlayer *p, const FoxArt *a, uint32_t now, void *to, int16_t top, int16_t rows) {
   const FoxPen_ g = {a, to, (int32_t)p->scene->w, top, rows}; const uint32_t n = (uint32_t)p->scene->w * (uint32_t)rows;
   if (a->palette) for (uint32_t i = 0; i < n; i++) { ((uint16_t *)to)[i] = (uint16_t)a->palette[0]; if (!(i & 255u)) FOX_POLL(); }
+  else if (!((uintptr_t)to & 3u) && !(n & 3u)) for (uint32_t i = 0; i < n / 4u; i++) { ((uint32_t *)to)[i] = (uint32_t)a->back * 0x01010101u; if (!(i & 255u)) FOX_POLL(); }   // four dots at once
   else for (uint32_t i = 0; i < n; i++) { ((uint8_t *)to)[i] = (uint8_t)a->back; if (!(i & 255u)) FOX_POLL(); }
   fox_draw(p, now, fox_sprite_, (void *)(uintptr_t)&g);
 }

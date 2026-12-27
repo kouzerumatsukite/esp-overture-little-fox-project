@@ -3,6 +3,8 @@
 {
 const HOME='kouzerumatsukite/esp-overture-little-fox-project';let db=null,dl=null;
 const timed=(p,ms=10000)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(Error('slow')),ms))]);
+// The demo as a file with a line for every key and every line of the story, so that a change is easy to see in the repository
+function lined(p){const j=JSON.stringify,{story,rigs,maps,scenes,own,...h}=p,rows=(l,f=j)=>l.length?'[\n'+l.map(f).join(',\n')+'\n]':'[]';return j(h).slice(0,-1)+',\n"story":'+rows(story,l=>' '+j(l))+',\n"rigs":'+rows(rigs)+',"maps":'+rows(maps)+(own&&own.length?',\n"own":'+rows(own):'')+',\n"scenes":'+rows(scenes,s=>{const{items,...g}=s;return j(g).slice(0,-1)+',"items":'+rows(items,i=>{const{keys,...e}=i;return'  '+j(e).slice(0,-1)+',"keys":[\n'+keys.map(k=>'    '+j(k)).join(',\n')+']}'})+'}'})+'\n}\n'}window.lined=lined;
 // ---- Your own pictures travel with a file ----
 const pack=i=>{const p=P[i],o={id:i,name:p.name,who:p.who,mine:true,pv:p.pv,k:p.k,png:p.src};for(const f of['whole','top','letter'])if(p[f]!==undefined)o[f]=p[f];return o},own=text=>order.filter(i=>P[i].mine&&(!text||text.includes('"'+i+'"')||text.includes('"'+i+'|m"'))).map(pack);
 const mapsIn=(text,got=new Set)=>{for(const m of J.maps)if(!got.has(m)&&text.includes('m:'+m.id)){got.add(m);mapsIn(JSON.stringify(m),got)}return got};
@@ -39,8 +41,9 @@ const file=n=>(n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||
 async function give(name,data){try{if(dl)await dl.save({filename:name,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}say('Exported '+name)}catch(e){say(e&&e.code==='declined'?'Not saved':'This view cannot save files')}}window.give=give;
 $('export').onclick=()=>$('dexport').showModal();
 $('exports').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.x;$('dexport').close();
- if(k==='project')return give(file(J.name)+'.fox.json',JSON.stringify({...clone(J),own:own()}));if(k==='rig')return give(file(R.name)+'.rig.json',JSON.stringify(bundle(R)));if(k==='map')return give(file(M.name)+'.map.json',JSON.stringify(bundle(M)));
+ if(k==='project'){const q={...clone(J),own:own()};return J.story?give('overture.fox.json',lined(q)):give(file(J.name)+'.fox.json',JSON.stringify(q))}if(k==='rig')return give(file(R.name)+'.rig.json',JSON.stringify(bundle(R)));if(k==='map')return give(file(M.name)+'.map.json',JSON.stringify(bundle(M)));
  if(k==='mappng'){const p=pic('m:'+M.id);if(!p||p.w>16000)return say('This map is too big for one picture');return give(file(M.name)+'.png',await blob(p.can))}
+ if((k==='sceneart'||k==='scenec')&&S.once)return say('This scene belongs to the demo. Export the whole project and run build.sh');
  if(k==='sceneart'){const o={fine:Tabs.scene.opt.fine||clamp(Math.round(S.z),1,3),grey:Tabs.scene.opt.look==='oled',words:Tabs.scene.words},name=file(S.name).replace(/-/g,'_')+'.h',t=sceneC(S,o);await give(name,t);return say(`${name}: ${o.made.pictures} pictures, ${Math.ceil(o.made.flash/1024)} KB. Left out ${o.made.left} unused pictures and ${o.made.leftRigs} rigs`)}
  if(k==='scenec')return give(file(S.name).replace(/-/g,'_')+'.h',sceneC(S));
  if(k==='scenepng'){const f=Tabs.scene.film(Tabs.scene.now(),{x:0,y:0,w:dw(),h:dh()});return give(file(S.name)+'.png',await blob(f))}
@@ -79,10 +82,11 @@ function walk(){const p=freshProject();p.name='Little walk';p.rigs=window.RIG_ST
   {id:'cutie',name:'CutieDot',k:'rig',depth:1,on:'land',lean:true,speed:1,keys:[key(0,{x:14,s:.6,ref:rig(CUTIE[0]),ease:'even'}),key(7.4,{x:296,s:.6,ref:rig(CUTIE[1])})]},{id:'kouzy',name:'Kouzy',k:'rig',depth:1,on:'land',lean:true,speed:1,keys:[key(0,{x:46,s:.6,ref:rig('Kouzy trots'),ease:'even'}),key(7,{x:330,s:.6,ref:rig('Kouzy wags and nods')})]}];
  s.triggers=[{id:'hello',name:'hello',hold:1.8,args:{x:308,y:-12}}];s.fires=[{id:'hello1',t:7.2,trig:'hello',args:{}}];s.items.push({id:'words',name:'Words',k:'text',depth:1,trig:'hello',text:'Hi, cutie! :3',size:8,type:16,keys:[key(0,{x:308,y:-12})]});s.cam={follow:'kouzy',up:true,keys:[{t:0,x:18,y:0,s:1,ease:'soft'}]};p.scenes=[s];return adoptProject(p)}
 const CUTIE=[/CutieDot.*(trot|walk)/,/CutieDot.*(wag|nod|breath|idle)/].map(r=>((window.RIG_STARTS.find(s=>r.test(s.name))||window.RIG_STARTS.find(s=>/CutieDot/.test(s.name))||window.RIG_STARTS[0]).name));window.walk=walk;
+const home=()=>window.OVERTURE_PROJECT&&window.LIVE_DATA?adoptProject(OVERTURE_PROJECT):walk();$('overture').onclick=()=>{change(()=>{J=home();here.rig=here.map=here.scene=null;relink()});$('dopen').close();setTab('show');say('Opened '+J.name)};
 // ---- Start ----
 (async()=>{const SCENE=window.STUDIO_TILES.map(q=>({...q,id:'t:'+q.id,who:q.group,k:TK}));await Promise.all([...window.RIG_PARTS.map(q=>addPart({...q,k:DOT})),...SCENE.map(q=>addPart(q).then(p=>{if(!p.whole)p.pv=[p.w/2,p.h]}))]);order.splice(0,order.length,...window.RIG_PARTS.map(q=>q.id),...SCENE.map(q=>q.id));
- let d=null,note='';const hot=window.claude&&window.claude.hot;try{d=(hot&&hot.data)||JSON.parse(localStorage.getItem('fox-studio-draft')||'null')}catch(e){}J=walk();
- try{if(d&&d.rigs){await wake(d.own);J=adoptProject(d);dirty=true;note='Your last draft is back'}else{const o=JSON.parse(localStorage.getItem('fox-rig-draft')||'null');if(o&&o.rig&&o.rig.layers&&o.rig.layers.length){await wake(o.own);const n=adoptRig(o.rig);J.rigs.unshift(n);here.rig=n.id;note='Your last rig is here, too'}}}catch(e){J=walk()}
- relink();setTab(Tabs[location.hash.slice(1)]?location.hash.slice(1):d&&d.tab||'scene');if(note)say(note);if(hot&&hot.snapshot)hot.snapshot(()=>({...J,own:own(),tab}));document.body.dataset.ready='1';
+ let d=null,note='';const hot=window.claude&&window.claude.hot;try{d=(hot&&hot.data)||JSON.parse(localStorage.getItem('fox-studio-draft')||'null')}catch(e){}J=home();
+ try{if(d&&d.rigs){await wake(d.own);J=adoptProject(d);dirty=true;note='Your last draft is back'}else{const o=JSON.parse(localStorage.getItem('fox-rig-draft')||'null');if(o&&o.rig&&o.rig.layers&&o.rig.layers.length){await wake(o.own);const n=adoptRig(o.rig);J.rigs.unshift(n);here.rig=n.id;note='Your last rig is here, too'}}}catch(e){J=home()}
+ relink();setTab(Tabs[location.hash.slice(1)]?location.hash.slice(1):d&&d.tab||'show');if(note)say(note);if(hot&&hot.snapshot)hot.snapshot(()=>({...J,own:own(),tab}));document.body.dataset.ready='1';
  if(window.claude&&window.claude.use){window.claude.use('downloads').then(x=>dl=x).catch(()=>{});window.claude.use('db').then(x=>db=x).catch(()=>{})}})();
 }

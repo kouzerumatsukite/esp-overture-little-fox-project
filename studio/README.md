@@ -6,6 +6,7 @@ Open [`index.html`](index.html) in a browser. Nothing to install, and it works w
 
 | Tab | |
 |---|---|
+| **Show** | The whole Overture with its music. The story is text on the right and blocks on the timeline: type, or drag a block to another beat, and see it at once. |
 | **Rig** | Pose body parts, hang them on each other, turn, scale and **bend** them, arrange frames, and let it calculate in-betweens. Metatiles from the tile studio can be parts, too. |
 | **Tiles** | Paint maps out of tiles and things, small or up to 512 × 128 tiles. Select some tiles and make a **metatile**: change it once, and every map that holds it changes. Reads and writes the demo's `world.txt`. |
 | **Scene** | Put rigs, maps, pictures and words together, with keys on a timeline, distances, a camera that follows, and triggers. Foxes stand on the ground, lean on slopes and glide over every edge, along an easing. Moving and turning can have different easings. |
@@ -18,9 +19,20 @@ The preview shows the real picture of the screen: OLED (1, 2, 3 or 4 bits, so 2 
 - Import also takes single rigs (`.rig.json`), maps (`.map.json`), `world.txt` and pictures. Those are added to what is open. One undo takes any import back.
 - [`projects/`](projects) and [`rigs/`](rigs) are listed in the Open window. To share something, export it and [upload it here](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/upload/main/studio/projects).
 
-## Into the Overture
+## The Overture
 
-Export the whole project into `overture/studio/NAME.fox.json`, and `scene 60-84 NAME iris` in [`overture/story.txt`](../overture/story.txt) plays it in the demo. [`build.mjs`](build.mjs) packs it while the demo is built, with nothing but Node. It uses the same `pack.js` as the Export button. Words stay out, because the story has its own letters. A scene like the little walk takes about 45 KB, code included, and every further one only its pictures.
+The demo is a project like any other, `overture/studio/overture.fox.json`, and the page opens with it. It holds the **story** (who says what, effects, the walk, and which scene is on) and the **scenes**. In the scene studio their time is in beats, and besides rigs, maps and pictures they have two more kinds of elements:
+
+- **Pictures of the demo**, everything in `overture/art`, as grey as the chip has it. They can have several frames, by the second or on the beat, repeat to both sides, and make room for a portrait.
+- **Layers of the demo**, things that code draws: mist, rays, the curtain, the orchestra, Kouzy on his way through the world. Each has the few fields that mean something for it, and they can have keys like everything else. [`layers.js`](layers.js) lists them, and `demo_layer()` in [`overture/scenes.c`](../overture/scenes.c) draws them.
+
+What you see is not a copy of the demo: `live-data.js` is `scenes.c`, the player and the song as WebAssembly. **Nothing has to be built to see a change.** To get it onto the chip: Export, The whole project, then `./build.sh overture.fox.json` in the main folder. A file has a line for every key, so a change is easy to see in the repository.
+
+Only these need [`make-live.sh`](make-live.sh) (clang and wasm-ld) after `./build.sh`: new pictures in `overture/art`, a new `world.txt`, another song, and new layers in C. A new layer is a line in `layers.js` and a `case` in `demo_layer()`.
+
+The CPU graph of these scenes was measured in the emulator (`overture/chip-load.json`, how busy the chip is in each half beat), so it does not know your changes yet.
+
+Scenes of other projects work as well: `overture/studio/NAME.fox.json`, and `scene 60-84 NAME iris` in the story. They are not in the live picture. Words of the scene studio stay out of the demo, because the story has its own letters.
 
 ## Triggers, for code
 

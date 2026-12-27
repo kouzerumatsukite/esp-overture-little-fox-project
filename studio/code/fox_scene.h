@@ -29,7 +29,7 @@ typedef uint8_t fox_u8; typedef uint16_t fox_u16; typedef int8_t fox_i8; typedef
 #ifdef __cplusplus
 extern "C" {
 #endif
-enum { FOX_RIG, FOX_MAP, FOX_PICTURE, FOX_TEXT };                                   // kinds
+enum { FOX_RIG, FOX_MAP, FOX_PICTURE, FOX_TEXT, FOX_ART, FOX_LAYER };               // kinds. The last two are only for the demo: a picture of overture/art, and a layer that code draws
 enum { FOX_SOFT, FOX_EVEN, FOX_IN, FOX_OUT, FOX_OVER, FOX_JUMP };                   // movement to the next key
 enum { FOX_X = 1, FOX_Y = 2, FOX_START = 4, FOX_SPEED = 8, FOX_SIZE = 16, FOX_TURN = 32, FOX_VISIBLE = 64, FOX_MIRROR = 128 };
 typedef struct { fox_u16 has; fox_i16 x, y, start, speed, size, turn, visible, mirror; } FoxArgs;   // dots, frames, percent, degrees
@@ -149,7 +149,10 @@ static inline void fox_draw(const FoxPlayer *p, uint32_t now, FoxDraw draw, void
     if (it->kind == FOX_RIG) {
       const FoxRig *r = s->rig + q.what; uint16_t k = q.key; while (k && it->key[k - 1].what == q.what) k--;
       const uint32_t n = (uint32_t)((uint64_t)(q.at - (q.at < it->key[k].t ? q.at : it->key[k].t)) * r->fps * it->speed / 100000) + it->start + q.start;
-      o.frame = (int16_t)(r->loop ? n % r->frames : n < r->frames ? n : r->frames - 1u);
+      o.frame = (int16_t)(r->loop ? n % (uint32_t)r->frames : n < (uint32_t)r->frames ? n : (uint32_t)r->frames - 1u);
+    } else if (it->kind == FOX_LAYER) o.frame = (int16_t)(it->start + q.start);
+    else if (it->kind == FOX_ART) {                       // speed: pictures a second * 100, or a beat. The key says which picture it begins with
+      o.frame = (int16_t)(q.what + it->start + q.start + (it->repeats & 2 ? 0 : (int32_t)((uint64_t)q.at * it->speed / 100000 % 27720))); o.letters = (int16_t)it->speed;
     } else if (it->kind == FOX_TEXT && it->letters) o.letters = (int16_t)((uint64_t)q.at * it->letters / 1000 > 32000 ? 32000 : (uint64_t)q.at * it->letters / 1000);
     draw(&o, user);
   }

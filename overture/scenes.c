@@ -1,7 +1,9 @@
 // "Overture for a Small Fox", the title theme of a game that does not exist yet, and now a bit of the game. A small tile
-// engine: the map is world.txt, the script story.txt, the pictures art/. All times are beats of the song, * 256.
+// engine: the map is world.txt, the pictures art/, story and scenes studio/overture.fox.json. All times are beats of the song, * 256.
 #include "draw.h"
 #include "art.h"
+#include "layers.h"
+#include "fox_scene.h"
 
 // ---- Pictures --------------------------------------------------------------------------------
 static inline void dab(uint8_t *o, uint32_t c, int32_t light) {
@@ -150,7 +152,7 @@ static void twinkles(uint8_t *px, const Sync *s, uint32_t many, int32_t rows, in
     if (frame < 6u) place(px, &effects, (h >> 20 & 1u) * 6u + frame, (int32_t)(h & 127u), (int32_t)(h >> 8) % rows + 10, light);
   }
 }
-static void script(uint8_t *px, int32_t b) {            // the effects of story.txt
+static void script(uint8_t *px, int32_t b) {            // the effects of the story
   for (uint32_t i = 0; i < EFFECTS; ++i) {
     const Effect *e = &effect[i]; const int32_t age = b - e->beat, kind = e->kind, slow = kind == SHOOTING_FX ? 256 : kind == WISPS_FX ? 900 : 600;
     if (age < 0) break;
@@ -166,7 +168,7 @@ static void script(uint8_t *px, int32_t b) {            // the effects of story.
   }
 }
 
-// ---- Sun, moon and more: the `sky` lines of story.txt. Every scene calls this between its sky and the rest. ---------
+// ---- Sun, moon and more: the `sky` lines of the story ---------
 static void heavens_above(uint8_t *px, int32_t b, int32_t aside_x) {
   for (uint32_t i = 0; i < HEAVENS; ++i) {
     const Heaven *o = &heaven[i];
@@ -204,7 +206,7 @@ static void letter(uint8_t *px, uint32_t frame, int32_t x, int32_t y, int32_t zo
   if (see <= 0 || x <= -40 || x >= W + 40) return;
   veil = see; stretch(px, &letters, frame, x + ((int32_t)letters.w * zoom >> 9), y + ((int32_t)letters.h * zoom >> 8), zoom, zoom, 256); veil = 256;
 }
-static void shout(uint8_t *px, const Sync *s, int32_t b) {   // the shouts of story.txt: big letters in the picture
+static void shout(uint8_t *px, const Sync *s, int32_t b) {   // the shouts of the story: big letters in the picture
   for (uint32_t k = 0; k < SHOUTS; ++k) {
     const Shout *o = &shouts[k];
     if (b < o->from || b >= o->to) continue;
@@ -393,106 +395,6 @@ static void petals(uint8_t *px, const Sync *s, int32_t scroll, int32_t many) {
     add(px, x, fall - 8, 150); add(px, x + 1, fall - 8, 90);
   }
 }
-static void world(uint8_t *px, const Sync *s, int32_t b) {
-  int32_t moving;
-  const int32_t wx = walked(b, &moving), at = least(wx, WORLD_W * 16 - 2) >> 1;
-  const uint32_t how = way;
-  const uint32_t p = world_path[at], q = world_path[least(at + 1, WORLD_W * 8 - 1)];
-  const int32_t foot = (wx & 1 ? (int32_t)((p & 255u) + (q & 255u)) / 2 : (int32_t)(p & 255u)), jump = (int32_t)(p >> 16 & 255u);
-  const int32_t climb = (int32_t)(world_path[most(at - 3, 0)] & 255u) - (int32_t)(world_path[least(at + 3, WORLD_W * 8 - 1)] & 255u), rise = jump || (climb > -3 && climb < 3) ? 0 : climb;   // uphill, downhill
-  const int32_t meet = fade(b, B(174), B(178));         // the camera makes room for two
-  const int32_t camx = wx - 40 - (meet * 5 >> 8) - (b < B(174) ? aside(b) * 3 / 2 : aside(b)), camy = least((int32_t)(p >> 8 & 255u), foot - 41), fx = wx - camx, fy = foot - camy;
-  const int32_t night = fade(b, B(98), B(111)), wood = b >= B(108) && b < B(160), clearing = b >= B(160), open = fade(b, B(175), B(183));
-  const int32_t day = 150 + (fade(b, B(48), B(54)) * 106 >> 8), light = clearing ? 150 + (open * 90 >> 8) : day - (night * (day - 120) >> 8);
-  // Far away
-  fill(px, night < 256 ? (uint32_t)((int32_t)(hills_day.data[0] & 15u) * 17 * (day * (256 - night) >> 8) >> 8) : 0);
-  if (night < 256) strip(px, &hills_day, camx / 6, (64 - camy) / 3 - 4, (day * (256 - night)) >> 8, ALWAYS);
-  if (night > 0) strip(px, &sky_night, camx / 12 + 130, 0, (night * (clearing ? 130 + (open >> 1) : 190)) >> 8, ALWAYS);
-  heavens_above(px, b, 0);
-  if (night < 256) strip(px, &trees_pink, camx / 3, 6 + (64 - camy) / 2, (light * 150) >> 8, -200, 330);
-  if (clearing) { strip(px, &mountains, camx / 4, 9, light / 2, 150, 1000000); strip(px, &wood_mid, camx / 2, 20, light * 3 / 4, ALWAYS); }
-  else if (camx > 500) {                                // the wood: far, not so far, and here. By day it is still friendly
-    strip(px, &wood_far, camx / 6, 8, night * 200 >> 8, ALWAYS);
-    strip(px, &wood_mid, camx / 4, 16, night * 190 >> 8, ALWAYS);
-    strip(px, &wood_trees, camx / 2, 9, 250 - (night * 60 >> 8), 400, 1000000);
-  }
-  if (clearing) strip(px, &trees_pink, camx / 2, 48 - (open * 40 >> 8), open * 200 >> 8, ALWAYS);
-  const int32_t shut = b < B(170) ? fade(b, B(154), B(159)) : 256 - fade(b, B(175), B(179.5));   // two old trees close around him, and open when he is not alone any more
-  if (shut && night > 0) {
-    const int32_t out = 22 + ((256 - shut) * 116 >> 8), old = 230 - (open >> 1);
-    strip(px, &wood_gate, out, 0, old, 0, 100); strip(px, &wood_gate, 336 - W - out, 0, old, 222, 336);
-  }
-  // Here
-  for (uint32_t i = 0; i < THINGS; ++i) {
-    const Thing *o = &world_things[i]; const int32_t x = (int32_t)o->x - camx;
-    if (x > -26 && x < W + 26) place(px, o->art, 0, x, (int32_t)o->y - camy + 1, light);
-  }
-  tiles_at(px, camx, camy, light);
-  if (b >= B(149) && b < B(160)) {                      // somebody else is running, too. Only a shadow, for now
-    const int32_t x = -30 + (b - B(149)) * 34 / B(8), i = least(most(camx + x, 0), WORLD_W * 16 - 2) >> 1;
-    fox(px, &she_flees, (uint32_t)(b >> 4) & 7u, least(x, 6), (int32_t)(world_path[i] & 255u) - camy + 3, 110);
-  }
-  // Kouzy
-  const int32_t steps = wx * 8 / 26;                    // eight frames are two steps
-  if (clearing && b >= B(165) && b < B(187.5)) clarinet(px, s, b, fx, fy + 2);
-  else if (!moving && act(px, KOUZY, fx, fy + 2, b, 256)) {}
-  else if (b >= B(191.5)) play(px, s, b, fx, fy + 2);  // together
-  else if (b >= B(187.5)) place(px, &kouzy_front, (uint32_t)(b >> 6) & 3u, fx, fy + 2, 256);
-  else if (moving && p >> 24) {
-    place(px, b >= B(108) ? &kouzy_scare : wx < 23 * 16 || how == WALK ? &kouzy_hop : &kouzy_jump, (p >> 24) - 1u, fx, fy + 3, 256);   // small jumps with a small smile, and none in the dark wood
-  }
-  else if (moving && how == TROT && rise) on_a_slope(px, KOUZY, rise < 0, (uint32_t)(wx / 5), fx, fy);
-  else if (moving && how) fox(px, how == TROT ? &trots : how == RUN ? &runs : &flees, (uint32_t)(wx / (how == TROT ? 4 : 9)) & 7u, fx, fy + 3, 256);
-  else if (moving && b < B(60)) sightseeing(px, (uint32_t)steps & 7u, (uint32_t)(b >> 8) & 7u, fx, fy + 2);   // a new world!
-  else if (moving) place(px, b < B(108) ? &kouzy_stroll : b < B(160) ? &kouzy_creep : &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
-  else if (wood) place(px, &kouzy_look, looks_around(b), fx, fy + 2, 256);
-  else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
-  if (b >= B(174)) {                                    // and there she is
-    const int32_t come = between(b, B(174), B(177.3)), x = W + 26 - (come * 70 >> 8) + aside(b);
-    mirror = 1;                                         // she looks at him
-    if (come < 256) fox(px, &she_trots, (uint32_t)(b >> 5) & 7u, x, fy + 4, 256);
-    else flute(px, s, b, x, fy + 2);
-    mirror = 0;
-    if (b >= B(176) && b < B(181)) fly_notes(px, s, 0, x + 4, fy - 30, -1);
-  }
-  if (!wood && !clearing && night < 200) petals(px, s, camx, 6 + (b > B(80) ? 10 : 0));
-  if (open > 60) petals(px, s, 0, open / 14);
-  if (clearing) twinkles(px, s, 5, 30, 200);
-  if (!clearing && b < B(100)) { fly_notes(px, s, 2, fx + 24, 24, 3); if (b >= B(80)) fly_notes(px, s, 8, 100, 20, -1); }
-  // Close to us: dark plants, and four times somebody looks out from behind one, when the flute plays. Only his halo gives light.
-  // `trees`: the beats at which a plant stands right of Kouzy, and which. `looks`: when somebody looks out, and from which tree.
-  static const uint32_t trees[][2] FLASH = {{(uint32_t)B(100), 1}, {(uint32_t)B(124), 0}, {(uint32_t)B(133), 3}, {(uint32_t)B(140), 0}, {(uint32_t)B(148), 5}, {(uint32_t)B(152), 0}, {(uint32_t)B(156), 7}};
-  static const uint32_t looks[][3] FLASH = {{(uint32_t)B(118.8), 1, 1}, {(uint32_t)B(126.3), 1, 2}, {(uint32_t)B(136), 3, 3}, {(uint32_t)B(142.3), 3, 6}};   // a rabbit, a squirrel, a mouse, and somebody with eyes
-  if (wood || (night > 0 && !clearing)) {
-    for (uint32_t k = 0; k < 7u; ++k) {
-      int32_t unused; const int32_t x = 74 - ((wx - walked((int32_t)trees[k][0], &unused)) * 3 >> 1);
-      if (x < -40 || x > W + 40) continue;
-      for (uint32_t i = 0; i < 4u; ++i) if (looks[i][1] == k) {
-        const int32_t from = (int32_t)looks[i][0], up = smooth(least((b - from) * 2, (from + B(2.8) - b) * 2));
-        if (up > 0) place(px, &hider, looks[i][2], x + 4 + (up * 28 >> 8), 46, 256);
-      }
-      place(px, &near, trees[k][1], x, 50, 256);
-    }
-    if (wood) {                                         // leaves above and flowers below go by
-      for (int32_t x = 150 - (camx * 3 / 2) % 170, n = (camx * 3 / 2) / 170; x < W + 40; x += 170, ++n) place(px, &near, n & 1 ? 4u : 2u, x, 44, 230);
-      strip(px, &wood_floor, camx * 5 / 4, 37, 150, ALWAYS);
-    }
-    for (int32_t i = 0; i < 5 && wood; ++i) {           // and eyes
-      const uint32_t h = hash((uint32_t)i, (uint32_t)(b >> 10)); const int32_t x = (int32_t)(h & 127u), y = 6 + (int32_t)(h >> 8 & 15u), on = (b & 1023) > 160 && (b & 1023) < 860 && ((h >> 12) + (uint32_t)(b >> 6)) % 13u != 0u;
-      if (on) { box(px, x, y, x + 2, y + 1, 255); box(px, x + 4, y, x + 6, y + 1, 255); }
-    }
-    lamp(px, fx + 12, fy - 28, 84 + fades(s->voice_since[14], 300) / 24, 256 - (night * 150 >> 8));
-  } else if (clearing && open < 256) lamp(px, fx + 6, fy - 16, 72 + open / 2, 70 + (open * 186 >> 8));
-  if (wood || clearing || night > 128) glow(px, fx, fy - 40, 9, 90);
-  if (clearing && b < B(176)) for (int32_t k = 0; k < 6; ++k) {   // little paws, left and right, with the plucked strings
-    const int32_t when = (b - B(2) / 3) & ~255, old_beat = when - k * 256 + B(2) / 3, age = b - old_beat;
-    if (old_beat < B(160.5) || age < 0) continue;
-    const int32_t n = old_beat >> 8, side = n & 1;
-    place(px, &paw, 0, side ? 104 - (n * 5 & 15) : 12 + (n * 7 & 15), 44 - (n * 3 & 3), 256 - age / 5);
-  }
-  if (clearing) close_up(px, s, b);
-}
-
 // ---- Curtain ---------------------------------------------------------------------------------
 // The theatre. What has been drawn is on its stage. `near`: 0 = the whole curtain can be seen, 256 = we are through it.
 // The curtain is closer than the stage, so it grows faster. open: 0 = closed, 256 = tied back.
@@ -563,57 +465,139 @@ static void night_ground(uint8_t *px, int32_t way_, int32_t y, int32_t light) {
     demo_poll();
   }
 }
-static void opening(uint8_t *px, const Sync *s, int32_t b) {
-  fill(px, 0);
-  strip(px, &sky_night, 150 + (int32_t)(s->ms >> 9), 0, 220, ALWAYS);
-  heavens_above(px, b, 0);
-  const int32_t come = most(least(b - B(7.5), B(4)), 0) * 96 / B(4), go_ = most(b - B(19.4), 0) * 23 >> 8, at = come - 32 + go_, way_ = go_ + (smooth(least(go_ * 5, 256)) * 18 >> 8);   // he comes, listens, and follows the music
-  strip(px, &wood_mid, (int32_t)(s->ms >> 8) + way_ / 2, 17, 160, ALWAYS);
-  night_ground(px, way_, 24, 130);
-  const int32_t here = fade(b, B(8), B(12)), x = at - way_, trotting = (come && come < 96) || go_, foot = 44 - mound(at), rise = mound(at + 7) - mound(at - 7);
-  if (b < B(7.5)) {}
-  else if (trotting && (rise > 2 || rise < -2)) on_a_slope(px, KOUZY, rise < 0, (uint32_t)(at + 32) / 5u, x, foot);
-  else if (trotting) fox(px, &trots, (uint32_t)(at + 32) / 4u & 7u, x, foot + 3, 256);
-  else if (!act(px, KOUZY, 64, 46, b, 256)) place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, 64, 46, 256);
-  mist(px, s, 200 - (here * 90 >> 8) - (fade(b, B(20), B(26)) * 60 >> 8));
-  if (b > B(1)) ring(px, 6, 16, s->voice_since[0]);
-  if (b > B(6)) ring(px, 122, 20, s->voice_since[1]);
-  const int32_t title = fade(b, B(24), B(25.5));
-  if (title) { dim(px, 256 - title * 5 / 8); place(px, &logo, 0, 64, 4 + (title * 37 >> 8), title); }
-  if (b > B(8)) twinkles(px, s, title ? 8 : 3, 34, 240);
-  theatre(px, between(b, B(1.8), B(5.4)), fade(b, B(2.8), B(7.2)));
+// ---- Layers ----------------------------------------------------------------------------------
+// The scenes come from the Fox studio (overture/studio/overture.fox.json). They are made of layers: pictures of art/, foxes, words, and the
+// pieces of code below. studio/layers.js gives them their names and says what x, y, turn, start and so on mean for each.
+static const Sync *music; static int32_t beat;           // now
+static int32_t whole_(int32_t v) { return v >> 8; }
+static int32_t share(int32_t v) { return v / 100; }      // percent of the studio (* 256) to 0 .. 256
+// The world: he walks, and everything else goes by. The first layer of this kind that is drawn finds out where he is.
+static struct { int32_t for_, wx, moving, foot, jump, rise, camx, camy, fx, fy, pose, day, night, open, light; uint32_t how; } at;
+static struct { int32_t pan, solo; } hall;
+#define WOOD (beat >= B(108) && beat < B(160))
+#define CLEARING (beat >= B(160))
+static void world_light(int32_t day, int32_t night, int32_t open) {
+  at.day = day; at.night = night; at.open = open; at.light = CLEARING ? 150 + (open * 90 >> 8) : day - (night * (day - 120) >> 8);
 }
-
-// ---- The gates open --------------------------------------------------------------------------
-static void gates(uint8_t *px, const Sync *s, int32_t b) {
-  const int32_t rush = between(b, B(43.5), B(48)), near = rush * rush >> 8, open = fade(b, B(39), B(42)), awake = fade(b, B(36.5), B(38));
-  const int32_t cx = 44 + (fade(b, B(43.5), B(46)) * 20 >> 8), zoom = 256 + (near * 1100 >> 8), bottom = 47 + (near * 60 >> 8);
-  const uint32_t frame = b < B(37.5) ? 0u : b < B(39) ? 1u : b < B(41) ? 2u : 3u;   // asleep, awake, the swirl, open
-  fill(px, 0);
-  strip(px, &sky_night, 250, 0, 120, ALWAYS);
-  heavens_above(px, b, 0);
-  strip(px, &mountains, 40, 8, 110 + (open >> 2), ALWAYS);
-  strip(px, &ground, 20, 26, 120 + (open >> 2), ALWAYS);
-  const int32_t mid = bottom - ((int32_t)gate.h * zoom >> 8) * 45 / 100;
-  if (awake) glow(px, cx, mid, 16 + (open * 24 >> 8) + (near >> 3), 40 + awake / 6 + open / 3);
-  stretch(px, &gate, frame, cx, bottom, zoom, zoom, 170 + (awake * 86 >> 8));
-  if (open) rays(px, cx, mid, (uint32_t)b * 24u, 9, (open * 50 >> 8) + near / 4);
-  if (frame == 2u) ring(px, cx, mid, (int32_t)(s->ms % 700u) + 100);
-  const int32_t go = fade(b, B(32), B(36)), in = between(b, B(43.5), B(47)), walking = b < B(36) || b > B(43.5), size = 270 - (go * 90 >> 8) - (in * 60 >> 8);
-  stretch(px, &kouzy_back, walking ? (uint32_t)(b >> 6) & 7u : 0u, cx, 64 - (go * 14 >> 8) - (in * 8 >> 8), size, size, 256 - (in >> 1));
-  flash(px, fade(b, B(46), B(48)) * 200 / 256);
+static void where(void) {
+  if (at.for_ == beat + 1) return;
+  const int32_t b = beat; at.for_ = b + 1;
+  const int32_t wx = walked(b, &at.moving), i = least(wx, WORLD_W * 16 - 2) >> 1; at.wx = wx; at.how = way;
+  const uint32_t p = world_path[i], q = world_path[least(i + 1, WORLD_W * 8 - 1)];
+  at.foot = (wx & 1 ? (int32_t)((p & 255u) + (q & 255u)) / 2 : (int32_t)(p & 255u)); at.jump = (int32_t)(p >> 16 & 255u); at.pose = (int32_t)(p >> 24);
+  const int32_t climb = (int32_t)(world_path[most(i - 3, 0)] & 255u) - (int32_t)(world_path[least(i + 3, WORLD_W * 8 - 1)] & 255u);
+  at.rise = at.jump || (climb > -3 && climb < 3) ? 0 : climb;   // uphill, downhill
+  const int32_t meet = fade(b, B(174), B(178));         // the camera makes room for two
+  at.camx = wx - 40 - (meet * 5 >> 8) - (b < B(174) ? aside(b) * 3 / 2 : aside(b)); at.camy = least((int32_t)(p >> 8 & 255u), at.foot - 41); at.fx = wx - at.camx; at.fy = at.foot - at.camy;
 }
-
-// ---- Everyone --------------------------------------------------------------------------------
-static void everyone(uint8_t *px, const Sync *s, int32_t b) {
-  const int32_t over = aside(b);
+static void world_sky(uint8_t *px) {
+  fill(px, at.night < 256 ? (uint32_t)((int32_t)(hills_day.data[0] & 15u) * 17 * (at.day * (256 - at.night) >> 8) >> 8) : 0);
+  if (at.night < 256) strip(px, &hills_day, at.camx / 6, (64 - at.camy) / 3 - 4, (at.day * (256 - at.night)) >> 8, ALWAYS);
+  if (at.night > 0) strip(px, &sky_night, at.camx / 12 + 130, 0, (at.night * (CLEARING ? 130 + (at.open >> 1) : 190)) >> 8, ALWAYS);
+}
+static void world_hills(uint8_t *px) {
+  const int32_t camx = at.camx, night = at.night, open = at.open, light = at.light;
+  if (night < 256) strip(px, &trees_pink, camx / 3, 6 + (64 - at.camy) / 2, (light * 150) >> 8, -200, 330);
+  if (CLEARING) { strip(px, &mountains, camx / 4, 9, light / 2, 150, 1000000); strip(px, &wood_mid, camx / 2, 20, light * 3 / 4, ALWAYS); }
+  else if (camx > 500) {                                // the wood: far, not so far, and here. By day it is still friendly
+    strip(px, &wood_far, camx / 6, 8, night * 200 >> 8, ALWAYS);
+    strip(px, &wood_mid, camx / 4, 16, night * 190 >> 8, ALWAYS);
+    strip(px, &wood_trees, camx / 2, 9, 250 - (night * 60 >> 8), 400, 1000000);
+  }
+  if (CLEARING) strip(px, &trees_pink, camx / 2, 48 - (open * 40 >> 8), open * 200 >> 8, ALWAYS);
+}
+static void world_gate(uint8_t *px, int32_t shut) {      // two old trees close around him, and open when he is not alone any more
+  if (!shut || !at.night) return;
+  const int32_t out = 22 + ((256 - shut) * 116 >> 8), light = 230 - (at.open >> 1);
+  strip(px, &wood_gate, out, 0, light, 0, 100); strip(px, &wood_gate, 336 - W - out, 0, light, 222, 336);
+}
+static void world_ground(uint8_t *px) {
+  for (uint32_t i = 0; i < THINGS; ++i) {
+    const Thing *o = &world_things[i]; const int32_t x = (int32_t)o->x - at.camx;
+    if (x > -26 && x < W + 26) place(px, o->art, 0, x, (int32_t)o->y - at.camy + 1, at.light);
+  }
+  tiles_at(px, at.camx, at.camy, at.light);
+}
+static void world_shadow(uint8_t *px, int32_t x) {       // somebody else is running, too. Only a shadow, for now
+  const int32_t i = least(most(at.camx + x, 0), WORLD_W * 16 - 2) >> 1;
+  fox(px, &she_flees, (uint32_t)(beat >> 4) & 7u, x, (int32_t)(world_path[i] & 255u) - at.camy + 3, 110);
+}
+static void world_kouzy(uint8_t *px) {
+  const Sync *s = music; const int32_t b = beat, wx = at.wx, fx = at.fx, fy = at.fy, moving = at.moving, steps = wx * 8 / 26; const uint32_t how = at.how;   // eight frames are two steps
+  if (CLEARING && b >= B(165) && b < B(187.5)) clarinet(px, s, b, fx, fy + 2);
+  else if (!moving && act(px, KOUZY, fx, fy + 2, b, 256)) {}
+  else if (b >= B(191.5)) play(px, s, b, fx, fy + 2);  // together
+  else if (b >= B(187.5)) place(px, &kouzy_front, (uint32_t)(b >> 6) & 3u, fx, fy + 2, 256);
+  else if (moving && at.pose) {
+    place(px, b >= B(108) ? &kouzy_scare : wx < 23 * 16 || how == WALK ? &kouzy_hop : &kouzy_jump, (uint32_t)at.pose - 1u, fx, fy + 3, 256);   // small jumps with a small smile, and none in the dark wood
+  }
+  else if (moving && how == TROT && at.rise) on_a_slope(px, KOUZY, at.rise < 0, (uint32_t)(wx / 5), fx, fy);
+  else if (moving && how) fox(px, how == TROT ? &trots : how == RUN ? &runs : &flees, (uint32_t)(wx / (how == TROT ? 4 : 9)) & 7u, fx, fy + 3, 256);
+  else if (moving && b < B(60)) sightseeing(px, (uint32_t)steps & 7u, (uint32_t)(b >> 8) & 7u, fx, fy + 2);   // a new world!
+  else if (moving) place(px, b < B(108) ? &kouzy_stroll : b < B(160) ? &kouzy_creep : &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
+  else if (WOOD) place(px, &kouzy_look, looks_around(b), fx, fy + 2, 256);
+  else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
+}
+static void world_cutiedot(uint8_t *px, int32_t x, int32_t still) {   // and there she is
+  const int32_t b = beat, y = at.fy; x += aside(b);
+  mirror = 1;                                           // she looks at him
+  if (!still) fox(px, &she_trots, (uint32_t)(b >> 5) & 7u, x, y + 4, 256);
+  else flute(px, music, b, x, y + 2);
+  mirror = 0;
+  if (b >= B(176) && b < B(181)) fly_notes(px, music, 0, x + 4, y - 30, -1);
+}
+// Close to us: dark plants, and four times somebody looks out from behind one, when the flute plays. Only his halo gives light.
+// `trees`: the beats at which a plant stands right of Kouzy, and which. `looks`: when somebody looks out, and from which tree.
+static void world_plants(uint8_t *px) {
+  static const uint32_t trees[][2] FLASH = {{(uint32_t)B(100), 1}, {(uint32_t)B(124), 0}, {(uint32_t)B(133), 3}, {(uint32_t)B(140), 0}, {(uint32_t)B(148), 5}, {(uint32_t)B(152), 0}, {(uint32_t)B(156), 7}};
+  static const uint32_t looks[][3] FLASH = {{(uint32_t)B(118.8), 1, 1}, {(uint32_t)B(126.3), 1, 2}, {(uint32_t)B(136), 3, 3}, {(uint32_t)B(142.3), 3, 6}};   // a rabbit, a squirrel, a mouse, and somebody with eyes
+  const int32_t b = beat, camx = at.camx;
+  for (uint32_t k = 0; k < 7u; ++k) {
+    int32_t unused; const int32_t x = 74 - ((at.wx - walked((int32_t)trees[k][0], &unused)) * 3 >> 1);
+    if (x < -40 || x > W + 40) continue;
+    for (uint32_t i = 0; i < 4u; ++i) if (looks[i][1] == k) {
+      const int32_t from = (int32_t)looks[i][0], up = smooth(least((b - from) * 2, (from + B(2.8) - b) * 2));
+      if (up > 0) place(px, &hider, looks[i][2], x + 4 + (up * 28 >> 8), 46, 256);
+    }
+    place(px, &near, trees[k][1], x, 50, 256);
+  }
+  if (WOOD) {                                           // leaves above and flowers below go by
+    for (int32_t x = 150 - (camx * 3 / 2) % 170, n = (camx * 3 / 2) / 170; x < W + 40; x += 170, ++n) place(px, &near, n & 1 ? 4u : 2u, x, 44, 230);
+    strip(px, &wood_floor, camx * 5 / 4, 37, 150, ALWAYS);
+  }
+}
+static void eyes(uint8_t *px, int32_t many) {
+  const int32_t b = beat;
+  for (int32_t i = 0; i < many; ++i) {
+    const uint32_t h = hash((uint32_t)i, (uint32_t)(b >> 10)); const int32_t x = (int32_t)(h & 127u), y = 6 + (int32_t)(h >> 8 & 15u), on = (b & 1023) > 160 && (b & 1023) < 860 && ((h >> 12) + (uint32_t)(b >> 6)) % 13u != 0u;
+    if (on) { box(px, x, y, x + 2, y + 1, 255); box(px, x + 4, y, x + 6, y + 1, 255); }
+  }
+}
+static void world_lamp(uint8_t *px) {
+  if (!CLEARING) { if (at.night) lamp(px, at.fx + 12, at.fy - 28, 84 + fades(music->voice_since[14], 300) / 24, 256 - (at.night * 150 >> 8)); }
+  else if (at.open < 256) lamp(px, at.fx + 6, at.fy - 16, 72 + at.open / 2, 70 + (at.open * 186 >> 8));
+  if (CLEARING || at.night > 128) glow(px, at.fx, at.fy - 40, 9, 90);
+}
+static void paws(uint8_t *px) {                          // little paws, left and right, with the plucked strings
+  const int32_t b = beat;
+  for (int32_t k = 0; k < 6; ++k) {
+    const int32_t when = (b - B(2) / 3) & ~255, old_beat = when - k * 256 + B(2) / 3, age = b - old_beat;
+    if (old_beat < B(160.5) || age < 0) continue;
+    const int32_t n = old_beat >> 8, side = n & 1;
+    place(px, &paw, 0, side ? 104 - (n * 5 & 15) : 12 + (n * 7 & 15), 44 - (n * 3 & 3), 256 - age / 5);
+  }
+}
+// The night before the game: he comes on four legs. x is on the way, `from` is what stands at the left edge.
+static void night_fox(uint8_t *px, int32_t x, int32_t from) {
+  const int32_t foot = 44 - mound(x), rise = mound(x + 7) - mound(x - 7);
+  if (rise > 2 || rise < -2) on_a_slope(px, KOUZY, rise < 0, (uint32_t)(x + 32) / 5u, x - from, foot);
+  else fox(px, &trots, (uint32_t)(x + 32) / 4u & 7u, x - from, foot + 3, 256);
+}
+// Along the orchestra and back; whoever speaks gets the camera, and the two in front step out of the way.
+static void orchestra(uint8_t *px, int32_t calm) {
+  const Sync *s = music; const int32_t b = beat;
   static const Art *const friends[] FLASH = {&friend_violin, &friend_cello, &friend_harp, &friend_horn, &friend_trumpet, &friend_bass, &friend_drum, &friend_cymbal};
   static const uint32_t voices[] FLASH = {0x0432u, 0x0056u, 0x00CDu, 0x0089u, 0x00ABu, 0x0077u, 0x00EEu, 0x00FFu};
-  const int32_t end = fade(b, B(240), B(252)), hit = fades(s->voice_since[15], 260);
-  sky(px, 10, 40, H);
-  rays(px, 64, 40, (uint32_t)b * 20u, 10, 34 + hit / 8);
-  strip(px, &trees_pink, 250 + (b >> 7), 2, 50, ALWAYS);
-  // Along the orchestra and back; whoever speaks gets the camera, and the two in front step out of the way.
   const Say *say = saying(b); int32_t solo = 0, spot = 0;
   if (say && say->who >= VIXEN) {
     static const uint32_t seat[] FLASH = {0, 1, 5, 3, 4, 2, 6, 7};
@@ -622,8 +606,8 @@ static void everyone(uint8_t *px, const Sync *s, int32_t b) {
     solo = smooth(least(before ? 256 : start, after ? 256 : stop)); spot = here;
     if (before) { const int32_t there = (int32_t)seat[before->who - VIXEN] * 41 + 20 - 44; spot = there + ((here - there) * smooth(start) >> 8); }   // straight on to the next one
   }
-  int32_t pan = 100 + (sn((uint32_t)(b - B(192)) / 14u + 768u) * (100 - (end * 80 >> 8)) >> 14);
-  pan += (spot - pan) * solo >> 8;
+  int32_t pan = 100 + (sn((uint32_t)(b - B(192)) / 14u + 768u) * (100 - (calm * 80 >> 8)) >> 14);
+  pan += (spot - pan) * solo >> 8; hall.pan = pan; hall.solo = solo;
   for (int32_t i = 0; i < 8; ++i) {
     const uint32_t v = voices[i]; int32_t loud = 0, since = 9999;
     for (uint32_t k = 0; k < 12u; k += 4u) { const uint32_t n = v >> k & 15u; if (k == 8u && !n) break; loud = most(loud, s->voice_loud[n]); since = least(since, s->voice_since[n]); }
@@ -631,84 +615,120 @@ static void everyone(uint8_t *px, const Sync *s, int32_t b) {
     const Art *a = friends[i];
     if (x > -21 && x < W + 21) place(px, a, a->frames > 1u && since < 240 ? 1u : 0u, x, 39 + (solo * 6 >> 8) - up, 160 + (solo * 90 >> 8) + loud / 8);
   }
-  strip(px, &ground, 200 + pan / 2, 24 + (solo * 6 >> 8), 150, ALWAYS);
-  const int32_t beat = (b >> 6) & 3;                    // hop, on every beat
-  const int32_t hop = size_of(sn((uint32_t)b * 2u)) * 3 >> 14;
-  const int32_t wild = b >= B(250) && b < B(255), low = 49 + (solo * 52 >> 8);       // LOUDER!!!
+}
+static void duo(uint8_t *px) {                           // the two in front: they dance, act, and play
+  const Sync *s = music; const int32_t b = beat, over = aside(b), step = (b >> 6) & 3;   // hop, on every beat
+  const int32_t hop = size_of(sn((uint32_t)b * 2u)) * 3 >> 14, wild = b >= B(250) && b < B(255), low = 49 + (hall.solo * 52 >> 8);       // LOUDER!!!
   if (wild) {
     const int32_t high = size_of(sn((uint32_t)b * 2u)) * 7 >> 14;
     place(px, &kouzy_poses, 11, 42, 48 - high, 256); mirror = 1; place(px, &cutiedot_poses, 11, 86, 48 - (7 - high), 256); mirror = 0;
-  } else {
-    const int32_t both = b >= B(255);                   // at the very end
-    if ((b >= B(210) && b < B(217)) || both) play(px, s, b, 46 + over, low);   // and he while she tells the story
-    else if (!act(px, KOUZY, 46 + over, low, b, 256)) place(px, &kouzy_front, (uint32_t)beat, 46 + over, low - hop, 256);
-    mirror = 1;
-    if (both || (b >= B(205) && b < B(210)) || (b >= B(223.5) && b < B(234))) her_play(px, s, b, 83 + over, low);   // so THAT was the noise
-    else if (!act(px, CUTIEDOT, 83 + over, low, b, 256)) place(px, &cutiedot_front, (uint32_t)((beat + 2) & 3), 83 + over, low - (3 - hop), 256);
-    mirror = 0;
+    return;
   }
-  for (int32_t i = 0; i < 26; ++i) {                    // confetti
-    const uint32_t h = hash((uint32_t)i, 91u); const int32_t y = (int32_t)(s->ms / (14u + (h & 7u)) + (h >> 6)) % 60 - 6, x = (int32_t)(h >> 12 & 127u) + (sn(s->ms / 2u + h) >> 12);
-    if ((s->ms / 90u + h) & 3u) { add(px, x, y, 200); add(px, x + 1, y, 160); }
-  }
-  if (s->voice_since[15] < 700u && s->voice_loud[15] > 40u) {
-    const uint32_t h = hash((s->ms - s->voice_since[15]) / 60u, 17u); const int32_t part = s->voice_since[15] * 256 / 700, zoom = 100 + part * 2;
-    stretch(px, &effects, BURST_FX, 12 + (int32_t)(h % 104u), 14 + (20 * zoom >> 9), zoom, zoom, least((256 - part) * 2, 256));
+  const int32_t both = b >= B(255);                     // at the very end
+  if ((b >= B(210) && b < B(217)) || both) play(px, s, b, 46 + over, low);   // and he while she tells the story
+  else if (!act(px, KOUZY, 46 + over, low, b, 256)) place(px, &kouzy_front, (uint32_t)step, 46 + over, low - hop, 256);
+  mirror = 1;
+  if (both || (b >= B(205) && b < B(210)) || (b >= B(223.5) && b < B(234))) her_play(px, s, b, 83 + over, low);   // so THAT was the noise
+  else if (!act(px, CUTIEDOT, 83 + over, low, b, 256)) place(px, &cutiedot_front, (uint32_t)((step + 2) & 3), 83 + over, low - (3 - hop), 256);
+  mirror = 0;
+}
+static void confetti(uint8_t *px, int32_t many) {
+  const uint32_t ms = music->ms;
+  for (int32_t i = 0; i < many; ++i) {
+    const uint32_t h = hash((uint32_t)i, 91u); const int32_t y = (int32_t)(ms / (14u + (h & 7u)) + (h >> 6)) % 60 - 6, x = (int32_t)(h >> 12 & 127u) + (sn(ms / 2u + h) >> 12);
+    if ((ms / 90u + h) & 3u) { add(px, x, y, 200); add(px, x + 1, y, 160); }
   }
 }
-
-// ---- Good night ------------------------------------------------------------------------------
+static void bursts(uint8_t *px) {                        // with every cymbal
+  const Sync *s = music;
+  if (s->voice_since[15] >= 700u || s->voice_loud[15] <= 40u) return;
+  const uint32_t h = hash((s->ms - s->voice_since[15]) / 60u, 17u); const int32_t part = s->voice_since[15] * 256 / 700, zoom = 100 + part * 2;
+  stretch(px, &effects, BURST_FX, 12 + (int32_t)(h % 104u), 14 + (20 * zoom >> 9), zoom, zoom, least((256 - part) * 2, 256));
+}
+static void moonlight(uint8_t *px, int32_t mid, int32_t top) {   // on the water
+  for (int32_t i = 0; i < 9; ++i) {
+    const int32_t y = top + i * 2, w = 2 + i + (sn(music->ms / 2u + (uint32_t)i * 300u) >> 13);
+    for (int32_t x = -w; x <= w; ++x) add(px, mid + x + (sn(music->ms / 3u + (uint32_t)i * 200u) >> 13), y, 90);
+  }
+}
 static int32_t slope(int32_t x) { return 33 + x * 11 / 64; }
-static void seaside(uint8_t *px, const Sync *s, int32_t b) {
-  const int32_t over = aside(b), t = (int32_t)(s->ms >> 8);
-  strip(px, &dusk_sky, 30, 0, 200, ALWAYS); box(px, 0, 36, W, H, 60);
-  heavens_above(px, b, 0);
-  strip(px, &dusk_clouds, 271 + t / 3, 4, 110, ALWAYS);
-  strip(px, &dusk_peaks, 268, -4, 170, ALWAYS);
-  strip(px, &sea, 134 + (sn(s->ms / 9u) >> 13), 25, 220, ALWAYS);
-  for (int32_t i = 0; i < 9; ++i) {                     // moonlight on the water
-    const int32_t y = 27 + i * 2, w = 2 + i + (sn(s->ms / 2u + (uint32_t)i * 300u) >> 13);
-    for (int32_t x = -w; x <= w; ++x) add(px, 106 + x + (sn(s->ms / 3u + (uint32_t)i * 200u) >> 13), y, 90);
-  }
-  strip(px, &hill, 44, 25, 256, ALWAYS);
-  twinkles(px, s, 5, 20, 220);
-  const int32_t come = between(b, B(255.5), B(263.5));
-  if (come < 256) {                                     // they come along the hill, and sit down
-    const int32_t x = -36 + (come * 86 >> 8); const uint32_t step = (uint32_t)(b >> 6);
-    on_a_slope(px, KOUZY, 1, step >> 1, x + over, slope(x) + 1); on_a_slope(px, CUTIEDOT, 1, (step + 3u) >> 1, x + 38 + over, slope(x + 38) + 1);
-  } else place(px, &together, b < B(269) ? 0u : b < B(273) ? 1u : b < B(275.7) ? 2u : 3u, 64 + over, 48, 256);   // Kou... zy.
+static void down_the_hill(uint8_t *px, int32_t x) {      // the two of them
+  const uint32_t step = (uint32_t)(beat >> 6); const int32_t over = aside(beat);
+  on_a_slope(px, KOUZY, 1, step >> 1, x + over, slope(x) + 1); on_a_slope(px, CUTIEDOT, 1, (step + 3u) >> 1, x + 38 + over, slope(x + 38) + 1);
 }
-static void asleep(uint8_t *px, const Sync *s, int32_t b) {
-  const int32_t over = aside(b);
-  strip(px, &sky_night, 90, 0, 170, ALWAYS);
-  heavens_above(px, b, over / 2);
-  strip(px, &trees_pink, 60, 8, 70, ALWAYS);
-  strip(px, &ground, 238, 20, 130, ALWAYS);
-  const int32_t breath = sn(s->ms / 4u) > 0 ? 1 : 0, other = sn(s->ms / 4u + 400u) > 0 ? 1 : 0;
-  place(px, &kouzy_asleep, 0, 42 + over, 45 + breath, 220); place(px, &cutiedot_asleep, 0, 85 + over, 45 + other, 220);
-  for (int32_t i = 0; i < 4; ++i) {                     // z
-    const int32_t age = (int32_t)((s->ms + (uint32_t)i * 700u) % 2800u), x = over + (i & 1 ? 104 : 58) + (sn((uint32_t)age / 2u) >> 12), y = 14 - age / 220;
+static void asleep(uint8_t *px) {                        // z
+  for (int32_t i = 0; i < 4; ++i) {
+    const int32_t age = (int32_t)((music->ms + (uint32_t)i * 700u) % 2800u), x = aside(beat) + (i & 1 ? 104 : 58) + (sn((uint32_t)age / 2u) >> 12), y = 14 - age / 220;
     if (y > -8) text(px, "z", x, y, 1, 220 - age / 16);
   }
-  twinkles(px, s, 4, 20, 200);
-  theatre(px, 256 - between(b, B(285.4), B(287.6)), 256 - fade(b, B(284.2), B(286.8)));   // and we are back in our seats
+}
+void demo_layer(uint8_t *px, const FoxSprite *q) {
+  const Sync *s = music; const int32_t b = beat, x = whole_(q->x), y = whole_(q->y), r = q->turn / 16, n = q->frame, light = q->visible + (q->visible >> 7);
+  if ((q->what >= WORLD_LIGHT_LAYER && q->what <= WORLD_LAMP_LAYER) || q->what == PETALS_LAYER) where();
+  switch (q->what) {
+    case HEAVENS_LAYER: heavens_above(px, b, q->mirror ? aside(b) / 2 : 0); break;
+    case GRADIENT_LAYER: sky(px, x, y, H); break;
+    case BOX_LAYER: box(px, 0, y, W, H, (uint32_t)light); break;
+    case DIM_LAYER: dim(px, share(q->x)); break;
+    case FLASH_LAYER: flash(px, share(q->x)); break;
+    case GLOW_LAYER: glow(px, x, y, r, light); break;
+    case RAYS_LAYER: rays(px, x, y, (uint32_t)(b * r), (uint32_t)n, light + (q->mirror ? fades(s->voice_since[15], 260) / 8 : 0)); break;
+    case RING_LAYER: ring(px, x, y, n < 16 ? s->voice_since[n] : (int32_t)(s->ms % 700u) + 100); break;
+    case MIST_LAYER: mist(px, s, share(q->x)); break;
+    case TWINKLES_LAYER: twinkles(px, s, (uint32_t)n, most(y, 1), light); break;
+    case PETALS_LAYER: petals(px, s, q->mirror ? at.camx : 0, n * share(q->x) >> 8); break;
+    case THEATRE_LAYER: theatre(px, share(q->x), share(q->y)); break;
+    case CONFETTI_LAYER: confetti(px, n); break;
+    case BURSTS_LAYER: bursts(px); break;
+    case MOONLIGHT_LAYER: moonlight(px, x, y); break;
+    case SEA_LAYER: strip(px, &sea, 134 + (sn(s->ms / 9u) >> 13), y, light, ALWAYS); break;
+    case ASLEEP_LAYER: asleep(px); break;
+    case EYES_LAYER: eyes(px, n); break;
+    case PAWS_LAYER: paws(px); break;
+    case CLARINET_LAYER: close_up(px, s, b); break;
+    case VOICE_NOTES_LAYER: fly_notes(px, s, (uint32_t)n & 15u, x, y, r); break;
+    case NIGHT_GROUND_LAYER: night_ground(px, x, y, light); break;
+    case NIGHT_FOX_LAYER: night_fox(px, x, y); break;
+    case ACTS_LAYER: if (!act(px, n ? CUTIEDOT : KOUZY, x, y, b, light)) { if (n) place(px, &cutiedot_front, (uint32_t)(b >> 7) & 7u, x, y, light); else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, x, y, light); } break;
+    case HILL_LAYER: down_the_hill(px, x); break;
+    case ORCHESTRA_LAYER: orchestra(px, share(q->x)); break;
+    case STAGE_FLOOR_LAYER: strip(px, &ground, 200 + hall.pan / 2, 24 + (hall.solo * 6 >> 8), light, ALWAYS); break;
+    case DUO_LAYER: duo(px); break;
+    case WORLD_LIGHT_LAYER: world_light(share(q->x), share(q->y), r * 256 / 100); break;
+    case WORLD_SKY_LAYER: world_sky(px); break;
+    case WORLD_HILLS_LAYER: world_hills(px); break;
+    case WORLD_GATE_LAYER: world_gate(px, share(q->x)); break;
+    case WORLD_GROUND_LAYER: world_ground(px); break;
+    case WORLD_SHADOW_LAYER: world_shadow(px, x); break;
+    case WORLD_KOUZY_LAYER: world_kouzy(px); break;
+    case WORLD_CUTIEDOT_LAYER: world_cutiedot(px, x, n || q->mirror); break;
+    case WORLD_NOTES_LAYER: fly_notes(px, s, (uint32_t)n & 15u, q->mirror ? at.fx + x : x, y, r); break;
+    case WORLD_PLANTS_LAYER: world_plants(px); break;
+    case WORLD_LAMP_LAYER: world_lamp(px); break;
+    default: break;
+  }
+  demo_poll();
+}
+// A picture of art/: its middle and its foot, or again and again to both sides. Its light is how visible it is.
+void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
+  int32_t x = whole_(q->x), y = whole_(q->y), f = q->frame; const int32_t light = q->visible + (q->visible >> 7), size = q->size;
+  if (q->repeats & 2u) f += (beat * q->letters / 100) >> 8;   // so many pictures a beat, on the beat
+  if (q->repeats & 4u) x += aside(beat);                // makes room for a portrait
+  if (q->repeats & 8u) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
+  const uint32_t frame = (uint32_t)f % a->frames;
+  if (q->repeats & 1u) {
+    if (size > 253 && size < 259) strip(px, a, (int32_t)a->w / 2 - x, y - (int32_t)a->h, light, ALWAYS);
+    else { const int32_t wide = most((int32_t)a->w * size >> 8, 8); for (x = x - ((x + wide / 2) / wide + 1) * wide; x < W + wide / 2; x += wide) if (x > -wide / 2) stretch(px, a, frame, x, y, size + 1, size + 1, light); }
+  } else if (size == 256) { mirror = q->mirror; place(px, a, frame, x, y, light); mirror = 0; }
+  else stretch(px, a, frame, x, y, size, size, light);
+  demo_poll();
 }
 
 // ---- All of it -------------------------------------------------------------------------------
-static const uint32_t starts[] FLASH = {0, 32, 48, 192, 256, 278, 1000};
-static const Change ways[] = {{NONE, 0}, {BLEND, 3}, {IRIS, 2}, {STAR, 3}, {BLEND, 4}, {PAW, 4}};   // kind, beats
-#define STUDIO 16u                                      // from here on: scenes out of the Fox studio, in the order of `shows`
-void studio_picture(uint8_t *px, uint32_t ms, int32_t b, uint32_t which);   // made by studio/build.mjs
-static void scene(uint8_t *px, const Sync *s, int32_t b, uint32_t part) {
-  if (part >= STUDIO) { studio_picture(px, s->ms, b, part - STUDIO); demo_poll(); return; }
-  switch (part) {
-    case 0: opening(px, s, b); break;
-    case 1: gates(px, s, b); break;
-    case 2: world(px, s, b); break;
-    case 3: everyone(px, s, b); break;
-    case 4: seaside(px, s, b); break;
-    default: asleep(px, s, b);
-  }
+void studio_picture(uint8_t *px, const Sync *s, int32_t b, uint32_t which);   // made by studio/build.mjs
+static void scene(uint8_t *px, const Sync *s, int32_t b, uint32_t which) {
+  music = s; beat = b; hall.pan = 100; hall.solo = 0; world_light(256, 0, 0);
+  if (which < SHOWS) studio_picture(px, s, b, which); else fill(px, 0);   // SHOWS: nothing
   demo_poll();
 }
 // From one scene to the next. Two scenes are too much work for one picture, so every picture draws only one of them anew and takes the
@@ -729,23 +749,14 @@ static void change_scene(uint8_t *px, const Sync *s, int32_t b, uint32_t was_, u
   change(px, kind, p, 0);
 }
 static int32_t off(const Sync *s) { return s->row256 >= 0xFFFFFF00u; }   // before the song, and between two times
-static uint32_t hand(int32_t b, int32_t *since) {         // which of the scenes in this file, and since when
-  uint32_t part = 0;
-  while (b >= (int32_t)starts[part + 1u] * 256) ++part;
-  *since = (int32_t)starts[part] * 256; return part;
-}
 void demo_picture(uint8_t *px, const Sync *s) {
   if (off(s)) { fill(px, 0); return; }
   const int32_t b = beat_now(s);
-  int32_t since; const uint32_t part = hand(b, &since);
-  uint32_t now = part, before = part ? part - 1u : 0u, kind = ways[part].kind; int32_t in = b - since, long_ = ways[part].rows * 256;
-  for (int32_t i = 0; i < (int32_t)SHOWS; ++i) {        // or something out of the Fox studio
-    const Show *w = &shows[i]; const uint32_t me = STUDIO + (uint32_t)i;
-    if (b >= w->from && b < w->to) {                    // on now. Before it: another one, or a scene from here
-      int32_t unused;
-      before = i && shows[i - 1].to == w->from ? me - 1u : hand(most(w->from - 1, 0), &unused); now = me; in = b - w->from; kind = (uint32_t)w->how; long_ = w->beats; break;
-    }
-    if (b >= w->to && b < w->to + w->beats) { before = me; now = part; in = b - w->to; kind = (uint32_t)w->how; long_ = w->beats; }   // just over
+  uint32_t now = SHOWS, before = SHOWS, kind = NONE; int32_t in = 0, long_ = 0;
+  for (uint32_t i = 0; i < SHOWS; ++i) {                // which scene is on, and which one was before it
+    const Show *w = &shows[i]; if (b < w->from) break;
+    before = i && shows[i - 1u].to == w->from ? i - 1u : SHOWS; now = i; in = b - w->from; kind = (uint32_t)w->how; long_ = w->beats;
+    if (b >= w->to) { before = i; now = SHOWS; in = b - w->to; }   // it is over, and nothing comes
   }
   if (kind != NONE && in < long_) change_scene(px, s, b, before, now, kind, in * 256 / long_);
   else { ahead = 0; scene(px, s, b, now); }
@@ -820,3 +831,9 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
     x += (int32_t)(glyph[1] >> 24);
   }
 }
+#ifdef LIVE
+// ---- For the Fox studio: the same scene, layer by layer, with what the studio draws in between -------------------------------
+int32_t demo_beat(const Sync *s) { return beat_now(s); }
+void demo_begin(uint8_t *px, const Sync *s) { music = s; beat = beat_now(s); at.for_ = 0; hall.pan = 100; hall.solo = 0; world_light(256, 0, 0); fill(px, 0); }
+void demo_story(uint8_t *px, const Sync *s) { const int32_t b = beat_now(s); script(px, b); shout(px, s, b); portrait(px, b); if (b < B(2)) dim(px, b / 2); }   // what the story puts on top
+#endif

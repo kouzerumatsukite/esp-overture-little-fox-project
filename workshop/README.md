@@ -15,23 +15,23 @@ These need gcc and ffmpeg as well.
 
 Checked in the emulator (espemu main, `36cf93e`), 181 seconds:
 - 33 pictures a second in all 65 reports, no gap in the sound
-- 1 of about 18000 grey planes slightly late; the slowest picture takes 22.5 of 30 ms (from the opening to the gates), and the chip is about half busy, 81 % at most
+- 2 of about 18000 grey planes slightly late; the slowest picture takes 23.2 of 30 ms (from the opening to the gates), and the chip is about half busy (54 %), 83 % at most
 - on a simulated panel at 102, 105 and 112 Hz every row of every plane is lit exactly once
 
 **No real board has run any of this yet.** The emulator's timing is good but not proof, above all for the greys.
 
 ## Jobs that somebody can take
 
-1. **Pack the art further.** Pictures are cut to their edges, which took the program from 940 to 768 KB of the 960 (812 now) that the ESP8266 can see at once. What is left inside the edges: storing solid dots in 4 bits and skipping empty runs would save about 240 KB more (counted, not built).
+1. **Pack the art further.** Pictures are cut to their edges, which took the program from 940 to 768 KB of the 960 (820 now) that the ESP8266 can see at once. What is left inside the edges: storing solid dots in 4 bits and skipping empty runs would save about 240 KB more (counted, not built).
    Where: `words`/`emit` in `overture/gen.py`; `blit`, `piece`, `stretch` and `strip` in `overture/scenes.c`.
    Watch out for: `mirror`, zoom, strips that wrap around, and flash that can only be read in whole 32-bit words.
-   Done when: `v.raw` from `look.sh` has the same md5 as before (`6980cac8cf5ceee151fe730b34a7ab9e`) and `chip.sh` is not slower.
+   Done when: `v.raw` from `look.sh` has the same md5 as before (`fa6120d5d46879ce98af99685f1b8c3a`) and `chip.sh` is not slower.
 2. **More foxes in parts.** Trots, runs and slopes took 99 KB as whole pictures and take 25 KB as parts: see `cut/kit.py`, and `piece` and `fox` in `overture/scenes.c`. Next would be the upright walks and the jumps: check first whether two sheets have the same poses.
    **Kouzy's rule: every different expression is kept.** Share legs, tails and heads with the same face, but never replace one face by another, and do not forget small things like drops of sweat.
 3. **The slowest picture**, where day turns into night (beats 98-111): both skies are drawn on top of each other there.
 4. **Real hardware.** SDA GPIO13 (D7), SCL GPIO12 (D6), sound GPIO3 (RX). Tap FLASH for 4, 8 or 16 shades, hold it for slower planes. Which looks best, and does it flicker?
 5. **Unused parts of the sheets:** roots, stony earth, the new grass edges and the log bridge from `forest-tiles-day`.
-6. **Story and map** need no C at all: `overture/story.txt` and `overture/world.txt`, explained at their tops. Mistakes are reported with their line number.
+6. **Story and map** need no C at all: the story and the scenes in the [Fox studio](../studio) (tab Show), and `overture/world.txt`, explained at its top. Mistakes are reported with their line number.
 7. **Missing art:** CutieDot has no jump pictures, and on slopes she has one face, turned from her level head. If new sheets have the same poses as Kouzy's, only her heads have to be stored.
 
 Jobs 1-3 touch the same drawing code, so one person should take them. 4-7 can go on at the same time.

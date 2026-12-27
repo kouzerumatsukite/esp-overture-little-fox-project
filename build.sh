@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Build the demo for the ESP8266: ./build.sh   ->  build/overture-demo.bin, flash it at 0x0
+# ./build.sh FILE.fox.json takes a project that you exported from the Fox studio first.
 # PC=1 builds build/overture/host instead: host VIDEO SOUND PLANES. The pictures come from overture/gen.py (python3 with numpy, opencv, cairocffi).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; name=overture; src="$here/player"; engine="$here/engine"; demo="$here/overture"
+[ $# -eq 0 ] || cp "$1" "$here/overture/studio/overture.fox.json"
 top="${OUT_DIR:-$here/build}"; out="$top/$name"; mkdir -p "$out"
 node -e 'import(process.argv[2]).then(({theSong})=>require("fs").writeFileSync(process.argv[1],JSON.stringify(theSong())))' "$out/song.json" "$here/music/song-to-c.mjs"
 SIDES=1 node "$here/music/song-to-c.mjs" "$out" "$out/song.json"
-[ -f "$out/art.c" ] && [ -z "$(find "$demo" "$here/build.sh" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.json' -print -quit)" ] || PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
-node "$here/studio/build.mjs" "$out"                     # the scenes of the Fox studio that story.txt asks for
+[ -f "$out/arts.json" ] && [ -z "$(find "$demo" "$here/build.sh" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name 'chip-load.json' -type f -print -quit)" ] || PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
+node "$here/studio/build.mjs" "$out"                     # the story and its scenes: overture/studio/overture.fox.json
 if [ "${PC:-0}" = 1 ]; then
-  gcc -O2 -g -Wall -Wextra ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -o "$out/host" "$engine"/{host,sync,quant}.c -I"$here/studio/code" "$demo/scenes.c" "$out"/{art,songs,studio}.c "$src"/{player,font}.c
+  gcc -O2 -g -Wall -Wextra ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -o "$out/host" "$engine"/{host,sync,quant}.c -I"$here/studio/code" "$demo/scenes.c" "$out"/{art,songs,story,studio}.c "$src"/{player,font}.c
   exit
 fi
 cc="${XTENSA_CC:-xtensa-lx106-elf-gcc}"
@@ -17,10 +19,10 @@ flags=(-O2 -std=gnu11 -Wall -Wextra -mlongcalls -mtext-section-literals -ffreest
   -ffunction-sections -fdata-sections -I"$demo" -I"$engine" -I"$src" -I"$out" -I"$here/studio/code"
   -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-100}" -DFLASH_MHZ="${FLASH_MHZ:-80}" -DOLED=1 ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
 objects=()
-for f in "$src"/{boot,audio,encode,oled,oled_port,font,player}.c "$engine"/{main,sync,quant,grey}.c "$demo/scenes.c" "$out"/{art,songs,studio}.c; do
+for f in "$src"/{boot,audio,encode,oled,oled_port,font,player}.c "$engine"/{main,sync,quant,grey}.c "$demo/scenes.c" "$out"/{art,songs,story,studio}.c; do
   o="$out/$(basename "$f" .c).o"; "$cc" "${flags[@]}" -c "$f" -o "$o"; objects+=("$o"); done
 # The player's memory map, and the instruction RAM that is left over for whole words.
-sed 's/^  \.irom0\.text/  .spare (NOLOAD) : ALIGN(4) { *(.spare) } >iram : bss\n&/' "$src/player.ld" > "$out/demo.ld"
+sed 's/^  \.irom0\.text/  .spare (NOLOAD) : ALIGN(4) { *(.spare) } >iram : bss\n&/; s/\*(\.irom\.text\.data)/*(.irom.text.data .irom.text.data.*)/' "$src/player.ld" > "$out/demo.ld"
 "$cc" -nostdlib -mlongcalls -Wl,--gc-sections -Wl,-Map="$out/demo.map" -T "$src/rom_addresses.ld" -T "$out/demo.ld" "${objects[@]}" -lgcc -o "$out/demo.elf"
 esptool=esptool; command -v esptool >/dev/null || esptool=esptool.py
 if [[ "$("$esptool" version 2>/dev/null)" =~ v?5\.[0-9] ]]; then image=(--flash-mode dio --flash-freq 40m --flash-size 4MB)
