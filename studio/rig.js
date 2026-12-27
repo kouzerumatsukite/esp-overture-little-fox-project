@@ -7,7 +7,12 @@ function corners(q){const l=look(q.img,q.b,pivot(R,q.img));return l?[-l.ox,-l.oy
 function handles(){const ps=R.frames[cur].p,q=ps[sel];if(!q||!pic(q.img))return null;const m=mul([view.s,0,0,view.s,view.x,view.y],world(R,ps,sel)),[x0,y0,x1,y1]=corners(q),mx=(x0+x1)/2,my=(y0+y1)/2,t=to(m,mx,y0),b=to(m,mx,y1),l=Math.hypot(t[0]-b[0],t[1]-b[1])||1,c=to(m,mx,my);
  let u=[(t[0]-c[0]),(t[1]-c[1])];const n=Math.hypot(...u)||1;u=[u[0]/n,u[1]/n];return{m,box:[to(m,x0,y0),to(m,x1,y0),to(m,x1,y1),to(m,x0,y1)],n:t,s:b,w:to(m,x0,my),e:to(m,x1,my),turn:[t[0]+u[0]*30,t[1]+u[1]*30],pv:to(m,0,0)}}
 function paint(){const c=view.c,{W,H,D}=view;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);const b=base();c.setTransform(...b);c.fillStyle='#220d2a';c.fillRect(0,0,CW,CH);c.strokeStyle='#3d1f49';c.lineWidth=1/view.s;c.beginPath();const g=CW/47*4;for(let x=g;x<CW;x+=g){c.moveTo(x,0);c.lineTo(x,CH)}for(let y=g;y<CH;y+=g){c.moveTo(0,y);c.lineTo(CW,y)}c.globalAlpha=.45;c.stroke();c.globalAlpha=1;c.strokeStyle='#6b3a7a';c.strokeRect(0,0,CW,CH);
- const ps=pose();if(onion&&!playing&&R.frames.length>1){const n=R.frames.length,o=[R.frames[(cur+n-1)%n]];if(n>2)o.push(R.frames[(cur+1)%n]);for(const f of o)draw(c,R,f.p,b,.2)}
+ const ps=pose();
+ if(onion&&!playing&&R.frames.length>1){
+  const n=R.frames.length,prev=cur?cur-1:R.loop?n-1:-1,next=cur<n-1?cur+1:R.loop?0:-1;
+  if(prev>=0)draw(c,R,R.frames[prev].p,b,.2);
+  if(next>=0&&next!==prev)draw(c,R,R.frames[next].p,b,.2);
+ }
  draw(c,R,ps,b);if(!R.layers.length&&!playing){c.setTransform(D,0,0,D,0,0);c.fillStyle='#c9afc9';c.font='16px Figtree,sans-serif';c.textAlign='center';c.fillText('Tap a part on the shelf to put it here',W/2,H/2);c.textAlign='left'}
  if(!playing){const h=handles();if(h){c.setTransform(D,0,0,D,0,0);c.strokeStyle='#3fd6cf';c.lineWidth=1.5;c.beginPath();h.box.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath();c.moveTo(...h.n);c.lineTo(...h.turn);c.stroke();
   const sq=(p,f)=>{c.fillStyle=f;c.fillRect(p[0]-5,p[1]-5,10,10);c.strokeStyle='#13061a';c.strokeRect(p[0]-5,p[1]-5,10,10)},ro=(p,r,f)=>{c.beginPath();c.arc(p[0],p[1],r,0,7);c.fillStyle=f;c.fill();c.strokeStyle='#13061a';c.stroke()};
@@ -23,7 +28,7 @@ let grab=null;
 function hit(p){const ps=R.frames[cur].p,[x,y]=view.at(p);for(const q of parts(R,ps).reverse()){const l=q.l,d=px(l),[a,b]=to(inv(q.m),x,y),u=Math.floor(a+l.ox),w=Math.floor(b+l.oy);for(let j=-3;j<4;j+=3)for(let k=-3;k<4;k+=3)if(u+k>=0&&w+j>=0&&u+k<l.w&&w+j<l.h&&d[((w+j)*l.w+u+k)*4+3]>40)return q.id}return null}
 const targets=()=>all?R.frames.filter(f=>f.p[sel]):[R.frames[cur]],g1=(v,step)=>snap?Math.round(v/step)*step:r1(v),turnable=(h,p,r)=>[h.turn,h.pv,...h.box,h.n,h.e,h.s,h.w].some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<r);
 const view=stage(cv,{area:()=>[0,0,CW,CH],tick,cancel(){if(grab){grab=null;revert();before=null;ui()}},
- down(p,e){if(playing)stop();const h=handles(),near=(q,r=e.pointerType==='touch'?22:12)=>q&&Math.hypot(q[0]-p[0],q[1]-p[1])<r;let k=null;
+ down(p,e){if(playing)pauseRig();const h=handles(),near=(q,r=e.pointerType==='touch'?22:12)=>q&&Math.hypot(q[0]-p[0],q[1]-p[1])<r;let k=null;
   if(h){if(near(h.turn))k='turn';else if(near(h.pv,e.pointerType==='touch'?16:9))k='pv';else if(h.box.some(q=>near(q)))k='both';else if(near(h.n)||near(h.s))k='high';else if(near(h.e)||near(h.w))k='wide'}
   if(!k){const id=hit(p);if(!id)return false;if(sel!==id){sel=id;ui()}k='move'}
   hold();const f=R.frames[cur].p;grab={k,p,up:above(R,f,sel),was:targets().map(t=>({i:R.frames.indexOf(t),q:clone(t.p[sel])})),pv:clone(pivot(R,f[sel].img)),q:clone(f[sel]),w:world(R,f,sel)};return true},
@@ -61,9 +66,31 @@ const shiftf=d=>{const t=cur+d;if(t<0||t>=R.frames.length)return;stop();change((
 $('fps').onchange=e=>change(()=>R.fps=clamp(Math.round(+e.target.value)||10,1,50));$('loop').onchange=e=>change(()=>R.loop=e.target.checked);$('ease').onchange=e=>change(()=>R.ease=e.target.value);
 $('bake').onclick=()=>{stop();change(()=>{const q=steps(R),here=q.findIndex(s=>s[0]===cur);R.frames=q.map(s=>{const p=clone(s[2]);for(const k in p)for(const v of['x','y','r','b'])p[k][v]=r1(p[k][v]||0);return{p,tween:0}});cur=here})};
 function stop(){playing=false;$('play').textContent='Play';view.ask()}
-function play(){seq=steps(R);if(seq.length<2){say('Add a second frame first');return}at=Math.max(0,seq.findIndex(s=>s[0]===cur));playing=true;last=performance.now();$('play').textContent='Stop';view.ask()}
-$('play').onclick=()=>playing?stop():play();
-function tick(t){if(!R)return;if(playing){const d=1000/R.fps;if(t-last>=d){last=t-last>d*4?t:last+d;at++;if(at>=seq.length){if(R.loop)at=0;else{at=seq.length-1;stop()}}}}paint();if(playing)view.ask()}
+function play(){
+ seq=steps(R);
+ if(seq.length<2){say('Add a second frame first');return}
+ at=!R.loop&&cur===R.frames.length-1?0:Math.max(0,seq.findIndex(s=>s[0]===cur));
+ playing=true;last=performance.now();$('play').textContent='Stop';view.ask()
+}
+function pauseRig(){
+ // An in-between belongs to the key on its left. Never bake it just to pause.
+ cur=seq[at][0];stop();rigUi()
+}
+$('play').onclick=()=>playing?pauseRig():play();
+$('rigRate').onchange=()=>{if(playing)last=performance.now()};
+function tick(t){
+ if(!R)return;
+ if(playing){
+  const d=1000/(R.fps*Number($('rigRate').value));
+  if(t-last>=d){
+   last=t-last>d*4?t:last+d;
+   if(at+1<seq.length)at++;
+   else if(R.loop)at=0;
+   else pauseRig()
+  }
+ }
+ paint();if(playing)view.ask()
+}
 const start=q=>{const n=adoptRig(q);n.id=uid();change(()=>{J.rigs.push(n);here.rig=n.id})};
 const choose=()=>chooser($('rigpick'),'rig',{cur:()=>R,groups:()=>({Rigs:J.rigs}),open:id=>{here.rig=id;relink();ui()},make(){const b=$('newlist');b.textContent='';for(const s of [{...freshRig(),empty:true},...window.RIG_STARTS]){const x=el('button',{onclick:()=>{$('dnew').close();start(s)}},s.empty?el('span',{className:'none'}):rigThumb(adoptRig(s))(),el('span',{textContent:s.empty?'Empty stage':s.name}));b.append(x)}$('dnew').showModal()},copy(){const n=clone(R);n.id=uid();n.name+=' copy';J.rigs.push(n);here.rig=n.id},del(){J.rigs=J.rigs.filter(q=>q!==R);whole(J)},can:()=>!state().replace(JSON.stringify(R),'').includes(R.id)});
 function rigUi(){$('scope').textContent=all?'All frames':'This frame';$('scope').className=all?'on':'';$('onion').className=onion?'on':'';$('snap').className=snap?'on':'';$('fps').value=R.fps;$('loop').checked=R.loop;$('ease').value=R.ease;$('fdel').disabled=R.frames.length<2;$('bake').disabled=!R.frames.some(f=>f.tween);$('fleft').disabled=cur===0;$('fright').disabled=cur===R.frames.length-1;
@@ -72,7 +99,11 @@ $('scope').onclick=()=>{all=!all;ui();say(all?'Changes now go to every frame':'C
 
 let was=null;Tabs.rig={ui:rigUi,relink(){if(was!==R.id){was=R.id;cur=0;stop();sel=(R.layers.find(l=>l.id==='head')||R.layers.at(-1)||{}).id||null;view.fit=true;if(view.W>1)view.refit()}cur=clamp(cur,0,R.frames.length-1);if(!R.layers.some(l=>l.id===sel))sel=null},enter(){bitsUi();view.ask()},leave(){stop();swapping=false},mark:()=>'',open:g=>g==='Kouzy'||g.startsWith('My '),put:(id,e)=>{if(e.shiftKey&&sel)swapping=true;put(id)},
  shelf:()=>({...picGroups(['My parts']),...(mapGroup(true).length?{'My metatiles':mapGroup(true)}:{}),...picGroups(foxes()),...picGroups(['My tiles',...SCENERY]),...(mapGroup(false).length?{'My maps':mapGroup(false)}:{})}),
- size,colour,keys(e,k){if(0);else if(k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();playing?stop():play()}else if(k===','||k==='.'){stop();cur=(cur+(k===','?-1:1)+R.frames.length)%R.frames.length;ui()}
+ size,colour,keys(e,k){if(0);else if(k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();playing?pauseRig():play()}else if(k===','||k==='.'){
+  if(playing)cur=seq[at][0];
+  stop();const n=R.frames.length,to=cur+(k===','?-1:1);
+  cur=R.loop?(to+n)%n:clamp(to,0,n-1);ui()
+ }
  else if(k.startsWith('arrow')&&sel&&R.frames[cur].p[sel]){e.preventDefault();const n=(e.shiftKey?10:1)*(snap?CW/47:1),dx=k==='arrowleft'?-n:k==='arrowright'?n:0,dy=(k==='arrowup'?-n:k==='arrowdown'?n:0)/(snap?2:1);change(()=>{const u=inv(above(R,R.frames[cur].p,sel)),v=[u[0]*dx+u[2]*dy,u[1]*dx+u[3]*dy];for(const f of targets()){f.p[sel].x=r1(f.p[sel].x+v[0]);f.p[sel].y=r1(f.p[sel].y+v[1])}})}
  else if((k==='delete'||k==='backspace')&&sel){e.preventDefault();const i=R.layers.findIndex(l=>l.id===sel);$('layers').children[R.layers.length-1-i].lastChild.click()}}};
 }

@@ -197,6 +197,7 @@ body[data-tab=show]{grid-template-columns:0 minmax(0,1fr) 440px}[data-tab=show] 
   </div><div id="showbox"><canvas id="showline" aria-label="Timeline of the show. Drag a line to another beat."></canvas></div></section>
 <section class="time" data-in="rig" aria-label="Frames"><div class="bar" id="bar">
     <button id="play" class="main">Play</button>
+    <label title="Slow down this preview without changing the exported speed">Preview speed<select id="rigRate"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select></label>
     <button id="fnew">Add frame</button><button id="fdel">Delete</button>
     <button class="icon" id="fleft" aria-label="Move frame earlier" title="Move frame earlier">←</button><button class="icon" id="fright" aria-label="Move frame later" title="Move frame later">→</button>
     <label>Speed<input type="number" id="fps" min="1" max="50"></label>

@@ -19,6 +19,14 @@ The preview shows the real picture of the screen: OLED (1, 2, 3 or 4 bits, so 2 
 - Import also takes single rigs (`.rig.json`), maps (`.map.json`), `world.txt` and pictures. Those are added to what is open. One undo takes any import back.
 - [`projects/`](projects) and [`rigs/`](rigs) are listed in the Open window. To share something, export it and [upload it here](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/upload/main/studio/projects).
 
+## Preview a jump
+
+Under **Open**, choose **cutiedot jumps**, **cutiedot walks uphill** or **cutiedot walks downhill**. You can also import the matching file from `rigs/`. All three reuse the built-in CutieDot parts. The jump plays once at 15 frames per second. The two eight-frame walks loop at 9 and 11 frames per second on slopes that rise or fall one dot every two dots across.
+
+In **Rig**, set **Preview speed** to ½× or ¼× to inspect paw contact. This setting only affects playback in the editor. **Speed** still sets the exported frame rate. Stop selects the current key frame. A calculated in-between belongs to the preceding key.
+
+With **Loop** off, the last key stays on screen. Press Play there to replay from the beginning. Onion skin and the comma and period keys respect the ends of the animation. With **Loop** on, both ends join as before.
+
 ## The Overture
 
 The demo is a project like any other, `overture/studio/overture.fox.json`, and the page opens with it. It holds the **story** (who says what, effects, the walk, and which scene is on) and the **scenes**. In the scene studio their time is in beats, and besides rigs, maps and pictures they have two more kinds of elements:
