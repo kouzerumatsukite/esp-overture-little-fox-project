@@ -626,6 +626,23 @@ static void scene(uint8_t *px, const Sync *s, int32_t b, uint32_t part) {
   }
   demo_poll();
 }
+// From one scene to the next. Two scenes are too much work for one picture, so every picture draws only one of them anew and takes the
+// other from memory. The more there is to see of a scene, the more often it is its turn: three times out of four, down to once.
+static uint32_t fresh[W * H / 4] SPARE, ahead;          // the new scene as it was drawn last; ahead = its number, 0 = nothing there
+static void copy(uint32_t *to, const uint32_t *from) { for (uint32_t i = 0; i < W * H / 4u; ++i) to[i] = from[i]; }
+static void change_scene(uint8_t *px, const Sync *s, int32_t b, uint32_t part, uint32_t kind, int32_t p) {
+  static int32_t turn;
+  uint32_t *const words = (uint32_t *)(void *)px;
+  const uint32_t first = ahead != part;
+  turn = first ? 0 : turn + 64 + p / 2;
+  if (first || turn < 256) {                            // the old one
+    scene(px, s, b, part - 1u); copy(old, words); demo_poll();
+    if (first && p < 16) { ahead = part; turn = 256; return; }   // there is nothing to see of the new one yet. It is next
+    if (!first) { copy(words, fresh); change(px, kind, p, 0); return; }
+  } else turn -= 256;
+  scene(px, s, b, part); copy(fresh, words); ahead = part; demo_poll();
+  change(px, kind, p, 0);
+}
 static int32_t off(const Sync *s) { return s->row256 >= 0xFFFFFF00u; }   // before the song, and between two times
 void demo_picture(uint8_t *px, const Sync *s) {
   if (off(s)) { fill(px, 0); return; }
@@ -634,14 +651,8 @@ void demo_picture(uint8_t *px, const Sync *s) {
   while (b >= (int32_t)starts[part + 1u] * 256) ++part;
   const int32_t in = b - (int32_t)starts[part] * 256;
   const uint32_t kind = ways[part].kind; const int32_t long_ = ways[part].rows;
-  if (in < long_ * 256) {
-    scene(px, s, b, part - 1u);
-    const uint32_t *from = (const uint32_t *)(const void *)px;
-    for (uint32_t i = 0; i < W * H / 4u; ++i) old[i] = from[i];
-    demo_poll();
-    scene(px, s, b, part);
-    change(px, kind, in / long_, 0);
-  } else scene(px, s, b, part);
+  if (in < long_ * 256) change_scene(px, s, b, part, kind, in / long_);
+  else { ahead = 0; scene(px, s, b, part); }
   script(px, b);
   shout(px, s, b);
   portrait(px, b);
