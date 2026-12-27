@@ -11,28 +11,53 @@ How the demo is wired, built and changed is in the [main README](../README.md). 
 
 These need gcc and ffmpeg as well.
 
-## State
+## Reproduce a rendering check
 
-Checked in the emulator (espemu main, `36cf93e`), 181 seconds:
-- 33 pictures a second in all 65 reports, no gap in the sound
-- 2 of about 18000 grey planes slightly late; the slowest picture takes 23.2 of 30 ms (from the opening to the gates), and the chip is about half busy (54 %), 83 % at most
-- on a simulated panel at 102, 105 and 112 Hz every row of every plane is lit exactly once
+Run `./workshop/test/compare-art.sh` from the project root with the dependencies for a PC build. It uses a temporary directory, changes the packing mode in that directory, then removes the files. Allow about 600 MiB of temporary space for the stock show. GCC needs AddressSanitizer and UndefinedBehaviorSanitizer.
+
+The test compares every dot of each art strip in both formats, checks clipping and mirrored drawing against a point sampler, and scrolls through a wrap. It also compares the entire rendered video and sound byte for byte for all three shade settings. The two layouts share the same renderer, so check the reference picture digest too when changing drawing code.
+
+| Stock show from `03088c3` | Frames | MD5 of host video |
+|---|---:|---|
+| 4 shades | 8,890 | `32a2076d1b39a9446e2569953eca90e3` |
+| 8 shades | 8,890 | `46d50c15883238cfa100468e01e9d7d3` |
+| 16 shades | 8,890 | `1e654437d17238712ecb6c0b853ad3e8` |
+
+To reproduce the last line, run `./workshop/test/look.sh 54 140 185 286` and `md5sum workshop/test/out/v.raw`. A changed story or new drawing can legitimately change the digest.
+
+### Sprite storage
+
+`overture/pack_rows.py` chooses a layout for each sheet after cropping and sharing duplicate frames. It trims zero bytes from both ends of each row and stores repeated byte sequences just once. The high bit of the frame offset marks a row directory. Each row takes one aligned 32-bit read for its byte offset (16 bits), left margin (8 bits) and length (8 bits). Positions are relative to the existing crop box. The low and high nibbles of every stored pixel retain their light and coverage values.
+
+The rectangular format remains available for wide images, data beyond the 16-bit offset limit and any sheet where the directory would cancel the saving. Parts keep their original layout. No scanline buffer or heap allocation is needed. The renderer skips the empty edges and splits scrolling strips at each wrap. The Studio sampler uses the same decoder when rebuilt.
+
+## Test build · 28 December 2026, 03:01 WITA
+
+Both builds ran for 181 simulated seconds on espemu `36cf93e` with the workshop panel patch, Xtensa GCC 12.2, esptool 5.7 and the stock 8 shades. All 65 reports on each build showed 33 pictures/s with no sound gaps.
+
+| Measurement | Original `03088c3` | Packed and clipped |
+|---|---:|---:|
+| Flash image, bytes | 919,320 | 821,992 |
+| Slowest picture, ms | 20.892 | 20.002 |
+| Releases over 200 µs late | 2 | 9 |
+| 99th percentile release interval, ms | 10.059 | 10.168 |
+
+Treat this as a test build until the display timing is checked on hardware. At 102 Hz the simulated row counts on the first two planes varied by up to two exposures over the observation window. At 105 and 112 Hz the spread was at most one exposure. The panel model reported 0.00% rows with another plane's picture at all three rates. This cannot establish flicker on glass. The extra misses cluster around 112–136 seconds, worth checking before a release. The published binary and prebuilt WebAssembly bundle are unchanged.
+
+## Earlier board report
 
 **One real board has run it so far** (28 December 2026, a yellow and blue SSD1306): the greys are there, and in a film of 56 s the sound stays with the song to within 10 ms. How much it flickers for the eye, and other displays, are still to be looked at.
 
 ## Jobs that somebody can take
 
-1. **Pack the art further.** Pictures are cut to their edges, which took the program from 940 to 768 KB of the 960 (820 now) that the ESP8266 can see at once. What is left inside the edges: storing solid dots in 4 bits and skipping empty runs would save about 240 KB more (counted, not built).
-   Where: `words`/`emit` in `overture/gen.py`; `blit`, `piece`, `stretch` and `strip` in `overture/scenes.c`.
-   Watch out for: `mirror`, zoom, strips that wrap around, and flash that can only be read in whole 32-bit words.
-   Done when: `v.raw` from `look.sh` has the same md5 as before (`1e654437d17238712ecb6c0b853ad3e8`) and `chip.sh` is not slower.
+1. **Pack the art further.** Opaque pixels could use four bits. Measure the CPU cost against the current byte-addressable rows, especially during the day-to-night transition. Keep the host output identical and check the chip timing.
 2. **More foxes in parts.** Trots, runs and slopes took 99 KB as whole pictures and take 25 KB as parts: see `cut/kit.py`, and `piece` and `fox` in `overture/scenes.c`. Next would be the upright walks and the jumps: check first whether two sheets have the same poses.
    **Kouzy's rule: every different expression is kept.** Share legs, tails and heads with the same face, but never replace one face by another, and do not forget small things like drops of sweat.
 3. **The slowest picture**, where day turns into night (beats 98-111): both skies are drawn on top of each other there.
 4. **Real hardware.** SDA GPIO13 (D7), SCL GPIO12 (D6), sound GPIO3 (RX). Tap FLASH for 4, 8 or 16 shades, hold it for slower planes. Which looks best, and does it flicker?
 5. **Unused parts of the sheets:** roots, stony earth, the new grass edges and the log bridge from `forest-tiles-day`.
 6. **Story and map** need no C at all: the story and the scenes in the [Fox studio](../studio) (tab Show), and `overture/world.txt`, explained at its top. Mistakes are reported with their line number.
-7. **Missing art:** CutieDot has no jump pictures, and on slopes she has one face, turned from her level head. If new sheets have the same poses as Kouzy's, only her heads have to be stored.
+7. **Missing art:** CutieDot has editable jump and slope rigs in the studio. The stock story still uses her existing slope parts and does not play her jump. Distinct expressions on the slopes would help. If new sheets have the same poses as Kouzy's, only her heads have to be stored.
 
 Jobs 1-3 touch the same drawing code, so one person should take them. 4-7 can go on at the same time.
 
