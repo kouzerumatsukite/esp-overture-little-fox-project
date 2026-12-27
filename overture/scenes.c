@@ -380,6 +380,12 @@ static uint32_t looks_around(int32_t b) {
   while (b >= (int32_t)steps[i][0]) ++i;
   return steps[i][1];
 }
+// Two pictures in one: his legs walk, and his head looks around in its own time.
+static void sightseeing(uint8_t *px, uint32_t step, uint32_t look, int32_t mid, int32_t bottom) {
+  const int32_t top = bottom - (int32_t)kouzy_stroll.h, before = ceiling;
+  ceiling = most(top + 27, 0); place(px, &kouzy_stroll, step, mid, bottom, 256); ceiling = before;
+  place(px, &kouzy_sights, look, mid, bottom, 256);
+}
 static void petals(uint8_t *px, const Sync *s, int32_t scroll, int32_t many) {
   for (int32_t i = 0; i < many; ++i) {
     const uint32_t h = hash((uint32_t)i, 5u); const int32_t fall = (int32_t)(s->ms / (24u + (h & 15u)) + (h >> 8)) & 63;
@@ -437,7 +443,8 @@ static void world(uint8_t *px, const Sync *s, int32_t b) {
   }
   else if (moving && how == TROT && rise) on_a_slope(px, KOUZY, rise < 0, (uint32_t)(wx / 5), fx, fy);
   else if (moving && how) fox(px, how == TROT ? &trots : how == RUN ? &runs : &flees, (uint32_t)(wx / (how == TROT ? 4 : 9)) & 7u, fx, fy + 3, 256);
-  else if (moving) place(px, b >= B(108) && b < B(160) ? &kouzy_creep : &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
+  else if (moving && b < B(60)) sightseeing(px, (uint32_t)steps & 7u, (uint32_t)(b >> 8) & 7u, fx, fy + 2);   // a new world!
+  else if (moving) place(px, b < B(108) ? &kouzy_stroll : b < B(160) ? &kouzy_creep : &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
   else if (wood) place(px, &kouzy_look, looks_around(b), fx, fy + 2, 256);
   else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
   if (b >= B(174)) {                                    // and there she is
@@ -521,14 +528,37 @@ static void mist(uint8_t *px, const Sync *s, int32_t thick) {
     }
   }
 }
+// The night before the game: soft hills, and he is still on four legs. x is on the way, 64 is where he hears the voice.
+static int32_t mound(int32_t x) {                        // how high the ground is
+  if (x > 4 && x < 80) return 0;
+  const int32_t k = (x + 88 * 4 + 8) % 88;               // one hill he comes from, and more where he goes
+  return ((16384 - cs((uint32_t)(k * 1024 / 88))) * 11 + 16384) >> 15;
+}
+static void night_ground(uint8_t *px, int32_t way_, int32_t y, int32_t light) {
+  for (int32_t j = y - 11; j < H; ++j) {
+    int32_t is = -99; Row row = {0};
+    for (int32_t i = 0; i < W; ++i) {
+      const int32_t deep = least(j - y + mound(way_ + i), (int32_t)ground.h - 1);
+      if (deep < 0) continue;
+      if (deep != is) { row = row_of(&ground, 0, deep); is = deep; }
+      const uint32_t c = dot_of(&row, (int32_t)((uint32_t)(way_ + i + 200) % ground.w));
+      if (c > 15u) dab(&px[j * W + i], c, light);
+    }
+    demo_poll();
+  }
+}
 static void opening(uint8_t *px, const Sync *s, int32_t b) {
   fill(px, 0);
   strip(px, &sky_night, 150 + (int32_t)(s->ms >> 9), 0, 220, ALWAYS);
   heavens_above(px, b, 0);
-  strip(px, &wood_mid, (int32_t)(s->ms >> 8), 17, 160, ALWAYS);
-  strip(px, &ground, 200, 24, 130, ALWAYS);
-  const int32_t here = fade(b, B(8), B(12));
-  if (here && !act(px, KOUZY, 64, 46, b, 256)) place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, 64, 46, 256);
+  const int32_t come = most(least(b - B(7.5), B(4)), 0) * 96 / B(4), go_ = most(b - B(19.4), 0) * 23 >> 8, at = come - 32 + go_, way_ = go_ + (smooth(least(go_ * 5, 256)) * 18 >> 8);   // he comes, listens, and follows the music
+  strip(px, &wood_mid, (int32_t)(s->ms >> 8) + way_ / 2, 17, 160, ALWAYS);
+  night_ground(px, way_, 24, 130);
+  const int32_t here = fade(b, B(8), B(12)), x = at - way_, trotting = (come && come < 96) || go_, foot = 44 - mound(at), rise = mound(at + 7) - mound(at - 7);
+  if (b < B(7.5)) {}
+  else if (trotting && (rise > 2 || rise < -2)) on_a_slope(px, KOUZY, rise < 0, (uint32_t)(at + 32) / 5u, x, foot);
+  else if (trotting) fox(px, &trots, (uint32_t)(at + 32) / 4u & 7u, x, foot + 3, 256);
+  else if (!act(px, KOUZY, 64, 46, b, 256)) place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, 64, 46, 256);
   mist(px, s, 200 - (here * 90 >> 8) - (fade(b, B(20), B(26)) * 60 >> 8));
   if (b > B(1)) ring(px, 6, 16, s->voice_since[0]);
   if (b > B(6)) ring(px, 122, 20, s->voice_since[1]);

@@ -53,7 +53,7 @@ sky 48-104 sun 104 22 66 8 256 256
 sky 52-84 cloud 140 14 -20 10 256 210
 sky 74-108 bigcloud 150 16 10 12 300 190
 sky 96-111 sunset 92 14 88 24 300 220
-walk 46 2 trot
+walk 46 2 walk
 say 50-56       kouzy    laughing   Flowers! Hills! | This game is so pretty!
 walk 58.5 13
 say 58.7-65.5   kouzy    curious    A sign. "Music: that way." | How helpful.

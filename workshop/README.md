@@ -15,17 +15,17 @@ These need gcc and ffmpeg as well.
 
 Checked in the emulator (espemu main, `36cf93e`), 181 seconds:
 - 33 pictures a second in all 65 reports, no gap in the sound
-- 2 of about 18000 grey planes slightly late; the slowest picture takes 19.6 of 30 ms (at a scene change), and the chip is about half busy, 73 % at most
+- 2 of about 18000 grey planes slightly late; the slowest picture takes 22.5 of 30 ms (from the opening to the gates), and the chip is about half busy, 81 % at most
 - on a simulated panel at 102, 105 and 112 Hz every row of every plane is lit exactly once
 
 **No real board has run any of this yet.** The emulator's timing is good but not proof, above all for the greys.
 
 ## Jobs that somebody can take
 
-1. **Pack the art further.** Pictures are cut to their edges, which took the program from 940 to 768 KB of the 960 that the ESP8266 can see at once. What is left inside the edges: storing solid dots in 4 bits and skipping empty runs would save about 240 KB more (counted, not built).
+1. **Pack the art further.** Pictures are cut to their edges, which took the program from 940 to 768 KB of the 960 (790 now) that the ESP8266 can see at once. What is left inside the edges: storing solid dots in 4 bits and skipping empty runs would save about 240 KB more (counted, not built).
    Where: `words`/`emit` in `overture/gen.py`; `blit`, `piece`, `stretch` and `strip` in `overture/scenes.c`.
    Watch out for: `mirror`, zoom, strips that wrap around, and flash that can only be read in whole 32-bit words.
-   Done when: `v.raw` from `look.sh` has the same md5 as before (`b2a4a247f69ae03766753f3d5b427bc6`) and `chip.sh` is not slower.
+   Done when: `v.raw` from `look.sh` has the same md5 as before (`c5d68855678eb000edf691a2f5e2c44f`) and `chip.sh` is not slower.
 2. **More foxes in parts.** Trots, runs and slopes took 99 KB as whole pictures and take 25 KB as parts: see `cut/kit.py`, and `piece` and `fox` in `overture/scenes.c`. Next would be the upright walks and the jumps: check first whether two sheets have the same poses.
    **Kouzy's rule: every different expression is kept.** Share legs, tails and heads with the same face, but never replace one face by another, and do not forget small things like drops of sweat.
 3. **The slowest picture**, where day turns into night (beats 98-111): both skies are drawn on top of each other there.
