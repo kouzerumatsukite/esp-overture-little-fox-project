@@ -39,6 +39,6 @@ const thumbs={};L.thumb=n=>()=>{const i=L.art(n),[,w,h,f]=L.arts[i],c=newCanvas(
 L.solid=(n,f,k,y)=>{const a=L.arts[L.art(n)];return!!a&&x.live_dot(L.art(n),((f%a[3])+a[3])%a[3],k,y)>63};
 // ---- Playing. The sound is the clock, if there is one ----
 L.play=ms=>{L.stop();from=ms;clock=performance.now();if(!L.sound)return;try{ctx=ctx||new AudioContext();ctx.resume();let b=buffer;if(!b){b=ctx.createBuffer(1,wave.length,Math.round(RATE));b.copyToChannel(wave,0);if(L.done>=TOTAL)buffer=b}node=ctx.createBufferSource();node.buffer=b;node.connect(ctx.destination);at0=ctx.currentTime;node.start(0,Math.max(0,ms/1000))}catch(e){node=null}};
-L.stop=()=>{if(node){try{node.stop()}catch(e){}node.disconnect()}node=clock=null};L.time=()=>node&&ctx.state==='running'?from+Math.max(0,ctx.currentTime-at0-(ctx.outputLatency||0))*1000:from+(clock?performance.now()-clock:0);L.playing=()=>!!clock;
+L.stop=()=>{if(node){try{node.stop()}catch(e){}node.disconnect()}node=clock=null};L.time=()=>node&&ctx.state==='running'?from+Math.max(0,ctx.currentTime-at0-(ctx.outputLatency||0))*1000:from+(clock?performance.now()-clock:0);L.playing=()=>!!clock;L.heardNow=()=>!!node&&ctx.state==='running';
 L.setSound=on=>{L.sound=on;try{localStorage.setItem('fox-studio-sound',on?'on':'off')}catch(e){}if(clock)L.play(L.time())};
 return L})();
