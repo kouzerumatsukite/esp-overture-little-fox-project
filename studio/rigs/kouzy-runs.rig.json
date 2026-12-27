@@ -1,0 +1,444 @@
+{
+ "id": "kouzy-runs",
+ "name": "Kouzy runs",
+ "fps": 14,
+ "loop": true,
+ "ease": "soft",
+ "layers": [
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "tail",
+   "name": "Tail"
+  },
+  {
+   "smooth": true,
+   "parent": null,
+   "id": "body",
+   "name": "Body"
+  },
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "scarf",
+   "name": "Scarf"
+  },
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "head",
+   "name": "Head"
+  },
+  {
+   "smooth": true,
+   "parent": "head",
+   "id": "halo",
+   "name": "Halo"
+  }
+ ],
+ "frames": [
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-1"
+    },
+    "tail": {
+     "x": -80,
+     "y": -31,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-tail"
+    },
+    "scarf": {
+     "x": 40,
+     "y": -24,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-scarf"
+    },
+    "head": {
+     "x": 44,
+     "y": -39,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-head-happy"
+    },
+    "halo": {
+     "x": 27,
+     "y": -188,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-halo-happy"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-2"
+    },
+    "tail": {
+     "x": -78,
+     "y": -33,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-tail"
+    },
+    "scarf": {
+     "x": 40,
+     "y": -33,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -34,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-head-happy"
+    },
+    "halo": {
+     "x": 23,
+     "y": -190,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-halo-happy"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-3"
+    },
+    "tail": {
+     "x": -75,
+     "y": -37,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-tail"
+    },
+    "scarf": {
+     "x": 43,
+     "y": -16,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-scarf"
+    },
+    "head": {
+     "x": 43,
+     "y": -23,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-head-happy"
+    },
+    "halo": {
+     "x": 23,
+     "y": -187,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-halo-happy"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-4"
+    },
+    "tail": {
+     "x": -67,
+     "y": -38,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-tail"
+    },
+    "scarf": {
+     "x": 45,
+     "y": -18,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -32,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-head-happy"
+    },
+    "halo": {
+     "x": 24,
+     "y": -186,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-halo-happy"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-5"
+    },
+    "tail": {
+     "x": -72,
+     "y": -36,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-tail"
+    },
+    "scarf": {
+     "x": 48,
+     "y": -25,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-scarf"
+    },
+    "head": {
+     "x": 48,
+     "y": -36,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-head-happy"
+    },
+    "halo": {
+     "x": 21,
+     "y": -184,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-halo-happy"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-6"
+    },
+    "tail": {
+     "x": -67,
+     "y": -41,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-tail"
+    },
+    "scarf": {
+     "x": 48,
+     "y": -38,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -55,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-head-happy"
+    },
+    "halo": {
+     "x": 23,
+     "y": -183,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-halo-happy"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-7"
+    },
+    "tail": {
+     "x": -75,
+     "y": -48,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-tail"
+    },
+    "scarf": {
+     "x": 49,
+     "y": -47,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-scarf"
+    },
+    "head": {
+     "x": 48,
+     "y": -64,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-head-happy"
+    },
+    "halo": {
+     "x": 20,
+     "y": -175,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-halo-happy"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-8"
+    },
+    "tail": {
+     "x": -77,
+     "y": -47,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-tail"
+    },
+    "scarf": {
+     "x": 44,
+     "y": -37,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-scarf"
+    },
+    "head": {
+     "x": 48,
+     "y": -49,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-head-happy"
+    },
+    "halo": {
+     "x": 19,
+     "y": -185,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-run-halo-happy"
+    }
+   },
+   "tween": 0
+  }
+ ],
+ "pivots": {},
+ "maps": [],
+ "own": []
+}

@@ -1,0 +1,244 @@
+{
+ "id": "kouzy-walks-downhill",
+ "name": "Kouzy walks downhill",
+ "fps": 7,
+ "loop": true,
+ "ease": "soft",
+ "layers": [
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "tail",
+   "name": "Tail"
+  },
+  {
+   "smooth": true,
+   "parent": null,
+   "id": "body",
+   "name": "Body"
+  },
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "scarf",
+   "name": "Scarf"
+  },
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "head",
+   "name": "Head"
+  },
+  {
+   "smooth": true,
+   "parent": "head",
+   "id": "halo",
+   "name": "Halo"
+  }
+ ],
+ "frames": [
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-1"
+    },
+    "tail": {
+     "x": -107,
+     "y": -105,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-tail"
+    },
+    "scarf": {
+     "x": 45,
+     "y": -50,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -50,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-head-1"
+    },
+    "halo": {
+     "x": 22,
+     "y": -201.5,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-2"
+    },
+    "tail": {
+     "x": -105,
+     "y": -104,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-tail"
+    },
+    "scarf": {
+     "x": 49,
+     "y": -50,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-scarf"
+    },
+    "head": {
+     "x": 49,
+     "y": -50,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-head-2"
+    },
+    "halo": {
+     "x": 21,
+     "y": -199.5,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-3"
+    },
+    "tail": {
+     "x": -108,
+     "y": -97,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-tail"
+    },
+    "scarf": {
+     "x": 52,
+     "y": -47,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-scarf"
+    },
+    "head": {
+     "x": 52,
+     "y": -47,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-head-3"
+    },
+    "halo": {
+     "x": 21,
+     "y": -201.5,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-halo"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-4"
+    },
+    "tail": {
+     "x": -108,
+     "y": -95,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-tail"
+    },
+    "scarf": {
+     "x": 52,
+     "y": -38,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-scarf"
+    },
+    "head": {
+     "x": 52,
+     "y": -38,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-head-4"
+    },
+    "halo": {
+     "x": 22,
+     "y": -204.5,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "kouzy-down-halo"
+    }
+   },
+   "tween": 0
+  }
+ ],
+ "pivots": {},
+ "maps": [],
+ "own": []
+}

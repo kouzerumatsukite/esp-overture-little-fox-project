@@ -1,7 +1,7 @@
 # Fills the rig studio: cuts the parts out of the sheets in full colour, and writes them with some rigs to start from into parts.js.
 import base64,io,json,os,sys
 from PIL import Image
-here=os.path.dirname(os.path.abspath(__file__)); os.chdir(here+'/../cut'); sys.dont_write_bytecode=True
+here=os.path.dirname(os.path.abspath(__file__)); os.chdir(here+'/../workshop/cut'); sys.dont_write_bytecode=True
 KIT=open('kit.py').read(); exec(KIT[:KIT.index("p,a,bodies=walk('kouzy-trot'")]); exec(KIT[KIT.index('# ---- The runs'):KIT.index('RUN=3')])
 parts=[]; rigs=[]
 def add(id,who,name,a,mask,joint):                      # joint: the point it turns around, in the cell of the sheet

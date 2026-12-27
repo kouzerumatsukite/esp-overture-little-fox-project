@@ -1,0 +1,142 @@
+// Plays a scene of the Fox studio on a small chip: keys, triggers with arguments, a camera, and foxes that stand on the ground.
+// Whole numbers only, no memory of its own, no display library: it tells your function what to draw, where, how big and which frame.
+//
+//   #include "fox_scene.h"
+//   #include "walk.h"                       // exported from the scene studio: "This scene for code (C)"
+//   FoxPlayer play;
+//   fox_begin(&play, &walk, millis());
+//   fox_fire(&play, WALK_HELLO, millis(), NULL);                                  // with its own values
+//   FoxArgs a = fox_args(); a.has = FOX_X | FOX_START; a.x = 90; a.start = 3;     // or with yours
+//   fox_fire(&play, WALK_HELLO, millis(), &a);
+//   fox_draw(&play, millis(), my_sprite, NULL);                                   // once a picture
+//
+// MIT licence, as the rest of this repository.
+#ifndef FOX_SCENE_H
+#define FOX_SCENE_H
+#include <stdint.h>
+#include <stddef.h>
+#ifndef FOX_MAX_TRIGGERS
+#define FOX_MAX_TRIGGERS 16
+#endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+enum { FOX_RIG, FOX_MAP, FOX_PICTURE, FOX_TEXT };                                   // kinds
+enum { FOX_SOFT, FOX_EVEN, FOX_IN, FOX_OUT, FOX_OVER, FOX_JUMP };                   // movement to the next key
+enum { FOX_X = 1, FOX_Y = 2, FOX_START = 4, FOX_SPEED = 8, FOX_SIZE = 16, FOX_TURN = 32, FOX_VISIBLE = 64, FOX_MIRROR = 128 };
+typedef struct { uint16_t has; int16_t x, y, start, speed, size, turn, visible, mirror; } FoxArgs;   // dots, frames, percent, degrees
+typedef struct { uint32_t t; int32_t x, y; uint16_t s; int16_t r, what; uint8_t o, ease, mirror; } FoxKey;   // ms, 1/256 dot, 256 = whole size, 1/16 degree
+typedef struct { const FoxKey *key; const char *name, *text; int16_t what, on, trigger, depth; uint16_t keys, speed, start, letters; uint8_t kind, repeats, leans; } FoxItem;
+typedef struct { int32_t left, right; int16_t lean; } FoxColumn;                    // where the ground starts, 1/256 dot, and 1/16 degree
+typedef struct { const FoxColumn *column; uint16_t w; int32_t bottom; } FoxGround;
+typedef struct { const char *name; uint16_t frames, fps; uint8_t loop; uint16_t feet; } FoxRig;   // feet: how far down they are in its picture, 256 = at the bottom
+typedef struct { const char *name; uint32_t hold; FoxArgs is; } FoxTrigger;         // is.has: what it accepts
+typedef struct {
+  uint16_t w, h; int32_t zoom; uint32_t ms; uint8_t loops, items, triggers, rigs, cams, follow_up; int16_t follow;
+  const FoxItem *item; const FoxTrigger *trigger; const FoxRig *rig; const FoxGround *ground; const FoxKey *cam;
+} FoxScene;
+typedef struct { const FoxScene *scene; uint32_t from; struct { uint32_t at; FoxArgs a; uint8_t on; } fired[FOX_MAX_TRIGGERS]; } FoxPlayer;
+typedef struct {
+  int32_t x, y;                       // 1/256 pixel of the screen: the feet of a fox (rig[what].feet), the foot of a picture or text, the top left corner of a map
+  int32_t size;                       // 256 = the size it was drawn for (47 pixels for a fox)
+  int16_t turn, what, frame, letters; // 1/16 degree; number of the rig, map or picture; frame of the rig; letters to show, -1 = all
+  uint8_t item, kind, visible, mirror, repeats;   // visible: 255 = solid. repeats: again and again to the left and right
+  const char *text;
+} FoxSprite;
+typedef void (*FoxDraw)(const FoxSprite *, void *);
+
+static inline FoxArgs fox_args(void) { FoxArgs a = {0, 0, 0, 0, 100, 100, 0, 100, 0}; return a; }
+static inline void fox_begin(FoxPlayer *p, const FoxScene *s, uint32_t now) { p->scene = s; p->from = now; for (int i = 0; i < FOX_MAX_TRIGGERS; i++) p->fired[i].on = 0; }
+static inline void fox_hush(FoxPlayer *p, uint8_t trigger) { if (trigger < FOX_MAX_TRIGGERS) p->fired[trigger].on = 0; }   // hide what it shows
+static inline void fox_fire(FoxPlayer *p, uint8_t trigger, uint32_t now, const FoxArgs *with) {
+  if (trigger >= p->scene->triggers || trigger >= FOX_MAX_TRIGGERS) return;
+  FoxArgs a = p->scene->trigger[trigger].is; const uint16_t m = with ? a.has & with->has : 0;     // only what the trigger accepts
+  if (m & FOX_X) a.x = with->x;
+  if (m & FOX_Y) a.y = with->y;
+  if (m & FOX_START) a.start = with->start;
+  if (m & FOX_SPEED) a.speed = with->speed;
+  if (m & FOX_SIZE) a.size = with->size;
+  if (m & FOX_TURN) a.turn = with->turn;
+  if (m & FOX_VISIBLE) a.visible = with->visible;
+  if (m & FOX_MIRROR) a.mirror = with->mirror;
+  p->fired[trigger].a = a; p->fired[trigger].at = now; p->fired[trigger].on = 1;
+}
+
+// ---- Inside ----
+typedef struct { int32_t x, y, s, r, o; uint32_t at; int16_t what, start; uint8_t mirror; uint16_t key; } FoxNow_;
+static inline int32_t fox_ease_(uint8_t e, int32_t t) {              // 0 to 4096
+  const int32_t q = t - 4096, qq = (q * q) >> 12;
+  switch (e) {
+    case FOX_EVEN: return t;
+    case FOX_IN: return (t * t) >> 12;
+    case FOX_OUT: return (t * (8192 - t)) >> 12;
+    case FOX_OVER: return 4096 + ((((qq * q) / 4096) * 2765) / 1024) + ((qq * 1741) / 1024);
+    case FOX_JUMP: return 0;
+    default: return (((t * t) >> 12) * (12288 - 2 * t)) >> 12;
+  }
+}
+static inline int32_t fox_mix_(int32_t a, int32_t b, int32_t u) { return a + (int32_t)(((int64_t)(b - a) * u) / 4096); }
+static inline FoxNow_ fox_key_(const FoxKey *k, uint16_t n, uint32_t t) {
+  uint16_t i = 0; while (i + 1 < n && k[i + 1].t <= t) i++;
+  FoxNow_ q = {k[i].x, k[i].y, k[i].s, k[i].r, k[i].o, t, k[i].what, 0, k[i].mirror, i};
+  if (i + 1 < n && t > k[i].t) {
+    const FoxKey *a = k + i, *b = a + 1; const int32_t u = fox_ease_(a->ease, (int32_t)(((uint64_t)(t - a->t) << 12) / (b->t - a->t)));
+    q.x = fox_mix_(a->x, b->x, u); q.y = fox_mix_(a->y, b->y, u); q.s = fox_mix_(a->s, b->s, u); q.r = fox_mix_(a->r, b->r, u); q.o = fox_mix_(a->o, b->o, u);
+    if (q.o < 0) q.o = 0;
+    if (q.o > 255) q.o = 255;
+  }
+  return q;
+}
+static inline int fox_now_(const FoxPlayer *p, const FoxItem *it, uint32_t t, uint32_t now, FoxNow_ *q) {
+  if (it->trigger < 0) { *q = fox_key_(it->key, it->keys, t); return 1; }
+  if (it->trigger >= FOX_MAX_TRIGGERS || !p->fired[it->trigger].on) return 0;
+  const FoxArgs *a = &p->fired[it->trigger].a; const uint32_t hold = p->scene->trigger[it->trigger].hold;
+  const uint32_t l = (uint32_t)((uint64_t)(now - p->fired[it->trigger].at) * (a->speed < 1 ? 1 : a->speed) / 100);
+  if (hold && l >= hold) return 0;
+  *q = fox_key_(it->key, it->keys, l); q->start = a->start;
+  if (a->has & FOX_X) q->x += a->x * 256 - it->key->x;
+  if (a->has & FOX_Y) q->y += a->y * 256 - it->key->y;
+  q->s = (int32_t)((int64_t)q->s * (a->size < 1 ? 1 : a->size) / 100); q->r += a->turn * 16; q->o = q->o * a->visible / 100;
+  if (q->o > 255) q->o = 255;
+  if (a->mirror) q->mirror = !q->mirror;
+  return 1;
+}
+static inline FoxNow_ fox_calm_(const FoxPlayer *p, const FoxItem *it, uint32_t t, uint32_t now) { FoxNow_ q; if (!fox_now_(p, it, t, now, &q)) q = fox_key_(it->key, it->keys, 0); return q; }
+static inline int32_t fox_ground_(const FoxGround *g, int32_t x, int16_t *lean) {
+  int32_t c = x >> 12; if (c < 0) c = 0; if (c >= g->w) c = g->w - 1;
+  const FoxColumn *q = g->column + c; int32_t f = x - c * 4096; if (f < 0) f = 0; if (f > 4096) f = 4096;
+  if (q->left == INT32_MAX) { *lean = 0; return g->bottom; }
+  *lean = q->lean; return fox_mix_(q->left, q->right, f);
+}
+static inline int32_t fox_floor_(const FoxPlayer *p, const FoxItem *it, int32_t x, uint32_t t, uint32_t now, int16_t *lean) {
+  const FoxItem *m = p->scene->item + it->on; const FoxNow_ o = fox_calm_(p, m, t, now);
+  return o.y + (int32_t)((int64_t)fox_ground_(p->scene->ground + m->what, (int32_t)((int64_t)(x - o.x) * 256 / (o.s ? o.s : 1)), lean) * o.s / 256);
+}
+static inline uint32_t fox_time(const FoxPlayer *p, uint32_t now) { const uint32_t t = now - p->from, n = p->scene->ms; return p->scene->loops ? t % n : t < n ? t : n; }
+static inline void fox_draw(const FoxPlayer *p, uint32_t now, FoxDraw draw, void *user) {
+  const FoxScene *s = p->scene; const uint32_t t = fox_time(p, now); FoxNow_ c = fox_key_(s->cam, s->cams, t); int16_t lean;
+  const int32_t cx = (int32_t)((int64_t)s->w * 32768 / s->zoom), cy = (int32_t)((int64_t)s->h * 32768 / s->zoom);     // the middle, in 1/256 dot
+  if (s->follow >= 0) {
+    const FoxItem *f = s->item + s->follow; const FoxNow_ q = fox_calm_(p, f, t, now); c.x += q.x - cx;
+    if (s->follow_up) { int32_t y = q.y; if (f->on >= 0) { int64_t sum = 0; for (int i = -4; i < 5; i++) sum += fox_floor_(p, f, q.x + i * 7 * 256, t, now, &lean); y = (int32_t)(sum / 9); } c.y += y - 2 * cy + 2560; }
+  }
+  for (uint8_t i = 0; i < s->items; i++) {
+    const FoxItem *it = s->item + i; FoxNow_ q; if (!fox_now_(p, it, t, now, &q) || q.o <= 0) continue;
+    if (it->on >= 0) { q.y += fox_floor_(p, it, q.x, t, now, &lean); if (it->leans) q.r += lean; }
+    const int32_t d = it->depth, z = 256 + (c.s - 256) * (d < 256 ? d : 256) / 256;
+    FoxSprite o; o.item = i; o.kind = it->kind; o.repeats = it->repeats; o.text = it->text; o.what = it->kind == FOX_RIG ? q.what : it->what; o.frame = 0; o.letters = -1;
+    o.x = (int32_t)(((int64_t)(q.x - cx - (int64_t)c.x * d / 256) * z / 256 + cx) * s->zoom / 256);
+    o.y = (int32_t)(((int64_t)(q.y - cy - (int64_t)c.y * d / 256) * z / 256 + cy) * s->zoom / 256);
+    o.size = (int32_t)((int64_t)q.s * z / 256 * s->zoom / 256); o.turn = (int16_t)q.r; o.visible = (uint8_t)q.o; o.mirror = q.mirror;
+    if (it->kind == FOX_RIG) {
+      const FoxRig *r = s->rig + q.what; uint16_t k = q.key; while (k && it->key[k - 1].what == q.what) k--;
+      const uint32_t n = (uint32_t)((uint64_t)(q.at - (q.at < it->key[k].t ? q.at : it->key[k].t)) * r->fps * it->speed / 100000) + it->start + q.start;
+      o.frame = (int16_t)(r->loop ? n % r->frames : n < r->frames ? n : r->frames - 1u);
+    } else if (it->kind == FOX_TEXT && it->letters) o.letters = (int16_t)((uint64_t)q.at * it->letters / 1000 > 32000 ? 32000 : (uint64_t)q.at * it->letters / 1000);
+    draw(&o, user);
+  }
+}
+#ifdef __cplusplus
+}
+#endif
+#endif

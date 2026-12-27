@@ -51,7 +51,7 @@ The orchestra: a fox plays the violin, a rabbit the cello, a badger the bass, a 
 
 ## Help with it
 
-Want to animate a fox without any code? Open [`workshop/rig/index.html`](workshop/rig) in a browser: a small studio with all the parts, where you can drag, turn and scale them and make your own movements.
+Want to animate a fox without any code? Open [`studio/index.html`](studio) in a browser. The **Fox studio** has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
 
 [`workshop/README.md`](workshop/README.md) has the state of things, open jobs for coders, writers and artists, and the tools for testing.
 
@@ -64,6 +64,7 @@ Want to animate a fox without any code? Open [`workshop/rig/index.html`](worksho
 | `player/` | Start-up code and the sound player, from the tracker |
 | `music/` | The song and what packs it, from the tracker |
 | `sheets/` | Kouzy's original sheets |
+| `studio/` | The Fox studio, a page for rigs, maps and scenes |
 | `workshop/` | Notes and tools |
 
 ## Licence

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Fox studio</title>
+<meta name="claude:search" content="A small animation studio for pixel art, with three parts. The rig studio poses body parts, hangs them on each other, bends them, and fills in frames between. The tile studio paints maps out of tiles and reusable metatiles. The scene studio puts rigs, maps, pictures and words on a timeline with keys and a camera, and previews them as a tiny OLED display would draw them, with antialias and bilinear switches. Projects open and save as JSON files. Dark purple with gold and teal.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1d0b23;--deep:#13061a;--panel:#2a1332;--raise:#3a1d45;--line:#54305f;--ink:#fdeed6;--soft:#c9afc9;--gold:#ffb347;--teal:#3fd6cf;--red:#ff7d7d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Figtree,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto/236px minmax(0,1fr) 284px;grid-template-areas:"top top top" "shelf stage side" "shelf time side";overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{min-height:36px;border:1px solid var(--line);background:var(--raise);border-radius:8px;padding:0 11px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--gold)}button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--gold);border-color:var(--gold);color:#2a1332;font-weight:600}
+button.main{background:var(--teal);border-color:var(--teal);color:#0c2626;font-weight:700}
+input[type=number],input[type=text],input[type=search],textarea{width:100%;min-height:36px;border:1px solid var(--line);background:var(--deep);border-radius:8px;padding:0 9px}
+textarea{padding:7px 9px;resize:vertical;min-height:62px;color:var(--ink)}input[type=color]{width:100%;height:36px;padding:3px;border:1px solid var(--line);background:var(--deep);border-radius:8px;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--gold)}input[type=checkbox]{width:18px;height:18px;accent-color:var(--gold);flex:none}
+:focus-visible{outline:2px solid var(--teal);outline-offset:1px}a{color:var(--teal)}
+h2{font:600 15px/1.2 Figtree,system-ui,sans-serif;margin:0}
+label.row{display:flex;gap:8px;align-items:center;min-height:34px}
+[hidden]{display:none!important}
+.icon{width:36px;padding:0;display:inline-grid;place-items:center}.icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wrap{display:flex;gap:6px;flex-wrap:wrap}.wrap button{flex:1 1 auto}.hint{color:var(--soft);font-size:14px;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body data-tab="rig">
+
+<style>
+#top{grid-area:top;display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--deep);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#top h1{font:600 24px/1 "Pixelify Sans",Figtree,sans-serif;margin:0 4px 0 0;color:var(--gold)}
+#tabs{display:flex;background:var(--panel);border-radius:10px;padding:3px;gap:3px}#tabs button{border:0;background:none;min-height:34px;font-weight:600}#tabs [aria-selected=true]{background:var(--gold);color:#2a1332}
+#name{width:180px;flex:0 1 180px}.gap{flex:1}
+#note{color:var(--soft);font-size:14px;min-width:60px}
+body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .side{display:none}
+</style>
+<header id="top">
+  <h1>Fox studio</h1>
+  <div id="tabs" role="tablist" aria-label="Studios"><button role="tab" data-t="rig">Rig</button><button role="tab" data-t="tiles">Tiles</button><button role="tab" data-t="scene">Scene</button></div>
+  <input type="text" id="name" aria-label="Name of the project" maxlength="60">
+  <button id="open">Open</button><button id="import" title="Open a project, a rig file or pictures from this device. You can also drop them anywhere.">Import</button><button id="export">Export</button><button id="save" class="main">Save</button><button id="wide" title="Hide the shelf and the side panel">Wide stage</button>
+  <input type="file" id="infile" multiple accept=".json,.txt,application/json,text/plain,image/*" hidden>
+  <button class="icon" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button class="icon" id="redo" aria-label="Redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <span id="note" role="status"></span><span class="gap"></span>
+  <claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share>
+</header>
+
+<style>
+#shelf{grid-area:shelf;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#shelf>div:first-child{padding:10px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.two button{padding:0 6px}
+#parts{overflow-y:auto;padding:4px 10px 14px;flex:1}
+#parts summary{cursor:pointer;padding:9px 0 7px;color:var(--gold);font-weight:600;font-size:14px}#parts summary small{color:var(--soft);font-weight:400;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}[data-tab=tiles] .grid{grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:6px}
+.part{height:auto;min-height:96px;padding:6px 4px;display:grid;grid-template-rows:62px auto;gap:4px;place-items:center;background:var(--deep);font-size:13px;line-height:1.2;color:var(--soft)}
+[data-tab=tiles] .part{min-height:64px;grid-template-rows:52px;padding:4px}[data-tab=tiles] .part span{display:none}
+.part img,.part canvas{max-width:80px;max-height:60px;image-rendering:pixelated;pointer-events:none}[data-tab=tiles] .part img,[data-tab=tiles] .part canvas{max-width:50px;max-height:50px}.part.on{background:var(--gold);color:#2a1332}
+.none{width:60px;height:60px;border:2px dashed var(--line);border-radius:8px;display:grid;place-items:center;font-size:22px;color:var(--ink)}
+.mine{position:relative;display:grid}.mine>button:last-child{position:absolute;right:2px;top:2px;min-height:28px;width:28px;padding:0}
+#swapnote{background:var(--gold);color:#2a1332;padding:8px 10px;border-radius:8px;font-weight:600;display:flex;gap:8px;align-items:center;justify-content:space-between}
+#swapnote button{min-height:30px;background:#2a1332;color:var(--ink)}
+</style>
+<section id="shelf" aria-label="Shelf">
+  <div>
+    <div id="swapnote" data-in="rig"><span></span><button id="swapstop">Cancel</button></div>
+    <input type="search" id="find" placeholder="Find something" aria-label="Find something on the shelf">
+    <div class="two"><button id="cutter">Cut a sheet</button><button id="addpng">Add PNG</button></div>
+    <button id="slicer" data-in="tiles">Cut a tileset</button>
+    <input type="file" id="files" accept="image/png,image/webp,image/gif,image/jpeg" multiple hidden>
+  </div>
+  <div id="parts"></div>
+</section>
+
+<style>
+.stage{grid-area:stage;position:relative;overflow:hidden;background:#17081d}
+.stage>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}#tileview{cursor:crosshair}
+.tools{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;right:var(--box,10px);pointer-events:none;align-items:center}.tools>*{pointer-events:auto}
+.set{display:flex;gap:3px;background:var(--deep);border-radius:10px;padding:3px;flex-wrap:wrap}.set button{min-height:32px;border-color:transparent}
+.glass{position:absolute;right:10px;top:10px;max-width:calc(100% - 20px);background:#000;border:3px solid #3a1d45;border-radius:8px;padding:4px;display:grid;gap:4px;justify-items:center}.glass .roll{overflow:auto;max-width:100%;max-height:min(60vh,440px)}
+.glass canvas{display:block;image-rendering:pixelated}.glass select{min-height:32px;width:100%;padding:0 4px;font-size:14px}.boxbar{display:flex;gap:4px;align-items:center}.boxbar b{min-width:48px;text-align:center;font-size:14px}.boxbar .icon{width:32px;min-height:32px}
+.zooms{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}.info{position:absolute;left:10px;bottom:12px;font-size:14px;color:var(--soft);background:rgba(19,6,26,.8);padding:4px 9px;border-radius:7px;pointer-events:none;font-variant-numeric:tabular-nums}
+</style>
+<main class="stage" id="rigstage" data-in="rig">
+  <canvas id="rigview" aria-label="Stage. Drag parts to move them, use the handles to turn and scale."></canvas>
+  <div class="tools"><button id="scope" title="What your changes apply to">This frame</button><button id="onion" class="on" title="Show the frames before and after">Onion skin</button><button id="snap" title="Only positions that the small display can show">Snap to dots</button></div>
+  <div class="glass" id="glass"><div class="roll"><canvas id="oled" width="48" height="47"></canvas></div><select id="glasslook" aria-label="Screen of the small preview"><option value="0">OLED, 47 px</option><option value="47">TFT, 47 px</option><option value="94" >TFT, 94 px</option><option value="141">TFT, 141 px</option></select></div><div class="zooms"></div>
+</main>
+<main class="stage" id="tilestage" data-in="tiles">
+  <canvas id="tileview" aria-label="Map. Draw with the chosen tile."></canvas>
+  <div class="tools"><div class="set" id="tilekit" role="group" aria-label="Tools"></div><div class="set"><button id="tflip" title="Mirror what you draw (X)">Mirror</button><button id="tmix" title="Use all looks of grass, earth and stone at random">Mix looks</button><button id="tgrid" title="Show the grid (G)">Grid</button></div></div>
+  <div class="info" id="tilepos"></div><div class="zooms"></div>
+</main>
+<main class="stage" id="scenestage" data-in="scene">
+  <canvas id="sceneview" aria-label="Scene. Drag things to move them."></canvas>
+  <div class="tools"><select id="olook" aria-label="Look of the preview"><option value="dots">All colours</option><option value="tft">TFT, 16 bits</option><option value="tftd">TFT, 16 bits, dithered</option><option value="tft8">TFT, 8 bits, dithered</option><option value="oled">OLED, 8 shades</option><option value="mono">OLED, on and off only</option></select>
+   <div class="set" role="group" aria-label="How the preview draws"><button id="oaa" title="Soft edges: every dot is the average of what lies under it">Antialias</button><button id="obi" title="Mix neighbouring pixels when a picture is turned or scaled. Off: take the nearest one">Bilinear</button><button id="oart" title="Show the stage in the full size of the drawings. The preview still shows the screen">Full art on stage</button><button id="owhole" title="Things move in whole pixels only">Whole pixels</button></div><select id="ofine" aria-label="How finely the chip keeps the pictures" title="The chip turns and scales pictures that are already small. This is how small"><option value="1">Sprites 1×</option><option value="2">Sprites 2×</option><option value="3">Sprites 3×</option><option value="0">Sprites in full size</option></select></div>
+  <div class="glass" id="scenebox"><div class="roll"><canvas id="screen" width="128" height="48"></canvas></div></div><div class="info" id="clock"></div><div class="zooms"></div>
+</main>
+
+<style>
+.side{grid-area:side;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:14px}
+.side section{display:grid;gap:8px}.pickbox{display:grid;gap:6px}.pickbox select{width:100%;font-weight:600}
+.lay{list-style:none;margin:0;padding:0;display:grid;gap:4px}.lay li{display:grid;grid-template-columns:minmax(0,1fr) 32px 32px 32px;gap:3px}.lay li.cam{grid-template-columns:1fr}.lay li.three{grid-template-columns:minmax(0,1fr) 54px 34px}.arg{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:center}
+.lay button{min-height:34px;padding:0 6px}.lay button:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lay small{color:var(--soft);font-size:13px}.lay .on small{color:inherit}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nums label,.pick label,label.pick{display:grid;gap:3px;font-size:14px;color:var(--soft)}.nums input,.pick select,.pick input,.pick textarea{color:var(--ink)}
+.pick select{width:100%}
+</style>
+<aside class="side" data-in="rig" aria-label="Rig">
+  <section><h2>Rig</h2><div class="pickbox" id="rigpick"></div></section>
+  <section><h2>Parts on stage</h2><ul id="layers" class="lay"></ul></section>
+  <section id="fields">
+    <h2 id="who"></h2>
+    <div class="nums">
+      <label>Across<input type="number" id="fx" step="1"></label><label>Down<input type="number" id="fy" step="1"></label>
+      <label>Width %<input type="number" id="fsx" step="1"></label><label>Height %<input type="number" id="fsy" step="1"></label>
+      <label>Turn °<input type="number" id="fr" step="1"></label><label>Visible %<input type="number" id="fo" step="5" min="0" max="100"></label>
+      <label>Bend °<input type="number" id="fb" step="5" min="-300" max="300"></label><label>&nbsp;<input type="range" id="bend" min="-180" max="180" step="1" aria-label="Bend"></label>
+    </div>
+    <div class="wrap"><button id="swap">Change picture</button><button id="flip">Mirror</button><button id="reset">Reset</button></div>
+    <div class="pick"><label>Hangs on<select id="parent"></select></label></div>
+    <label class="row"><input type="checkbox" id="smooth"> Calculate in-betweens for this part</label>
+    <div class="wrap"><button id="toall">Copy this placement to all frames</button></div>
+  </section>
+  <p class="hint" id="nosel">Tap a part on the stage to move it. The gold dot is the point it turns and bends around, and you can drag that, too.</p>
+</aside>
+<aside class="side" data-in="tiles" aria-label="Map">
+  <section><h2>Map</h2><div class="pickbox" id="mappick"></div><p class="hint" id="maphint"></p>
+    <div class="nums"><label>Tiles across<input type="number" id="mw" min="1" max="512"></label><label>Tiles down<input type="number" id="mh" min="1" max="128"></label></div>
+    <div class="pick"><label>New rows go<select id="rowsat"><option value="top">on top</option><option value="bottom">below</option></select></label></div></section>
+  <section><h2>Layers</h2><ul id="maplayers" class="lay"></ul><div class="two"><input type="text" id="layname" aria-label="Name of this layer" maxlength="30"><button id="layadd">Add layer</button></div></section>
+  <section id="selbox"><h2>Selection</h2><div class="wrap"><button id="selmeta" class="main">Make a metatile</button><button id="selcopy">Draw with it</button><button id="selapart">Take apart</button><button id="selclear">Clear</button></div></section>
+  <p class="hint">A metatile is a group of tiles with a name. Change it once and every map that holds it changes. Choose Select, drag over some tiles, and make one. Foxes can wear them as parts in the rig studio.</p>
+  <section><div class="wrap"><button id="worldout">Export as world.txt</button></div><p class="hint">That is the map file of the demo. Import can read one, too.</p></section>
+</aside>
+<aside class="side" data-in="scene" aria-label="Scene">
+  <section><h2>Scene</h2><div class="pickbox" id="scenepick"></div>
+    <label class="pick">Screen<select id="ssizes"></select></label><div class="nums"><label>Width<input type="number" id="sw" min="16" max="800"></label><label>Height<input type="number" id="sh" min="16" max="800"></label><label title="2 shows everything twice as big, for bigger screens">Pixels for a dot<input type="number" id="sz" min="0.25" max="8" step="0.5"></label><label>Background<input type="color" id="sbg"></label></div><p class="hint" id="swire"></p></section>
+  <section><h2>In this scene</h2><ul id="items" class="lay"></ul></section>
+  <section><h2>Triggers</h2><ul id="trigs" class="lay"></ul><button id="trigadd">Add a trigger</button></section>
+  <section id="trigfields" hidden></section>
+  <section id="sfields"><h2 id="swho"></h2>
+    <label class="pick">Name<input type="text" id="sname" maxlength="60"></label>
+    <label class="pick">Words<textarea id="stext" maxlength="400"></textarea></label>
+    <label class="pick">Shows<select id="swhen"></select></label>
+    <label class="pick">Rig that plays from here<select id="sact"></select></label>
+    <div class="nums"><label>Across<input type="number" id="sx" step="1"></label><label>Down<input type="number" id="sy" step="1"></label><label>Size %<input type="number" id="ss" step="5"></label><label>Turn °<input type="number" id="sr" step="5"></label><label>Visible %<input type="number" id="so" step="10" min="0" max="100"></label>
+      <label>Speed %<input type="number" id="sspeed" step="10" min="0"></label><label>First frame<input type="number" id="sstart" step="1" min="0"></label><label>Letters a second<input type="number" id="stype" step="1" min="0"></label><label>Letter size<input type="number" id="ssize" step="1" min="4"></label><label>Colour<input type="color" id="scol"></label>
+      <label title="1 moves with the camera like the ground, 0 stays on the screen, between is far away">Distance (1 near, 0 fixed)<input type="number" id="sdepth" step="0.05" min="0" max="3"></label></div>
+    <label class="pick">Movement to the next key<select id="sease"><option value="soft">Soft</option><option value="even">Even</option><option value="in">Starts slowly</option><option value="out">Ends slowly</option><option value="over">Swings over</option><option value="jump">Jumps</option></select></label>
+    <label class="pick">Stands on<select id="son"></select></label>
+    <label class="row"><input type="checkbox" id="slean"> Leans on slopes</label><label class="row"><input type="checkbox" id="srep"> Repeats sideways</label>
+    <label class="pick">Camera follows<select id="camfollow"></select></label><label class="row"><input type="checkbox" id="camup"> Up and down, too</label>
+    <div class="wrap"><button id="smir">Mirror</button><button id="sedit"></button></div>
+  </section>
+  <p class="hint" id="snosel">Put a fox on the stage, move the gold line on the timeline, then drag the fox somewhere else: it walks there.</p>
+</aside>
+
+<style>
+.time{grid-area:time;background:var(--deep);border-top:1px solid var(--line);padding:8px 10px;display:grid;gap:8px}
+#play,#splay{min-width:78px}.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bar label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--soft)}.bar input[type=number]{width:62px;color:var(--ink)}
+#strip{display:flex;gap:4px;overflow-x:auto;padding:2px 2px 8px;align-items:center}
+.frame{flex:none;width:80px;height:92px;min-height:0;padding:3px;display:grid;grid-template-rows:68px 1fr;place-items:center;background:var(--panel);font-size:13px}
+.frame canvas{width:70px;height:68px}.frame.on{background:var(--gold)}.frame.on canvas{background:var(--deep);border-radius:5px}
+.tween{flex:none;display:grid;justify-items:center;gap:1px;width:44px;font-size:13px;color:var(--soft)}
+.tween button{min-height:28px;width:34px;padding:0}.tween b{color:var(--teal);font-size:14px}
+#linebox{overflow-y:auto;max-height:200px}#line{display:block;width:100%;touch-action:pan-y;cursor:pointer}
+</style>
+<section class="time" data-in="rig" aria-label="Frames"><div class="bar" id="bar">
+    <button id="play" class="main">Play</button>
+    <button id="fnew">Add frame</button><button id="fdel">Delete</button>
+    <button class="icon" id="fleft" aria-label="Move frame earlier" title="Move frame earlier">←</button><button class="icon" id="fright" aria-label="Move frame later" title="Move frame later">→</button>
+    <label>Speed<input type="number" id="fps" min="1" max="50"></label>
+    <label><input type="checkbox" id="loop"> Loop</label>
+    <label>Movement<select id="ease"><option value="soft">Soft</option><option value="even">Even</option><option value="in">Starts slowly</option><option value="out">Ends slowly</option><option value="over">Swings over</option></select></label>
+    <button id="bake" title="Turn the calculated in-betweens into frames you can edit">Make in-betweens real</button>
+  </div><div id="strip"></div></section>
+<section class="time" data-in="scene" aria-label="Timeline"><div class="bar">
+    <button id="splay" class="main">Play</button><button id="sback">To the start</button><button id="skey" title="Add a key at the gold line (K)">Add key</button><button id="skeydel">Delete key</button><button id="srec" title="On: moving something makes a key at the gold line. Off: it moves the whole motion">Moves make keys</button>
+    <label>Seconds<input type="number" id="slen" min="0.2" max="120" step="0.5"></label><label><input type="checkbox" id="sloop"> Loop</label>
+  </div><div id="linebox"><canvas id="line" aria-label="Timeline with the keys of everything in the scene"></canvas></div></section>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:18px;width:min(880px,94vw);max-height:92vh;overflow:auto}
+dialog::backdrop{background:rgba(10,2,14,.72)}
+dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold);margin-bottom:12px}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.list{display:grid;gap:6px;margin:12px 0 0}.list>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}.list>div>button:first-child{text-align:left;min-height:44px}
+.list h3{margin:8px 0 0;font-size:15px}.list small{color:var(--soft)}
+#sheet,#slview{display:block;width:100%;background:#000;border-radius:8px;touch-action:none;cursor:crosshair;image-rendering:pixelated}#slview{cursor:default;touch-action:auto}
+#sheetbox,#slbox{overflow:auto;max-height:54vh;border:1px solid var(--line);border-radius:8px}
+.cuts{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;margin-top:12px}
+#cutview{width:170px;height:150px;background:repeating-conic-gradient(#3a1d45 0 25%,#2a1332 0 50%) 0 0/16px 16px;border-radius:8px}
+#exports{display:grid;gap:8px}#exports button{display:grid;text-align:left;padding:9px 12px;gap:2px;height:auto}#exports small{color:var(--soft);font-size:14px}
+#newlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}#newlist button{display:grid;place-items:center;gap:6px;padding:10px;height:auto;font-size:14px}
+.four{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.four label{display:grid;gap:3px;font-size:14px;color:var(--soft)}.four input,.four select{color:var(--ink)}
+#drop{position:fixed;inset:0;display:grid;place-items:center;background:rgba(19,6,26,.86);border:4px dashed var(--teal);font:600 28px "Pixelify Sans",Figtree,sans-serif;color:var(--teal);z-index:5;pointer-events:none;text-align:center}
+@media(max-width:1000px){html,body{height:auto}body{grid-template:auto min(56vh,520px) auto auto/minmax(0,1fr) minmax(0,1fr);grid-template-areas:"top top" "stage stage" "time time" "shelf side";overflow:auto}#shelf{border-right:0;border-top:1px solid var(--line);max-height:760px}.side{border-top:1px solid var(--line)}
+ button,select,input[type=number],input[type=text],input[type=search]{min-height:42px;font-size:16px}.lay li{grid-template-columns:minmax(0,1fr) 38px 38px 38px}.lay li.three{grid-template-columns:minmax(0,1fr) 60px 42px}.icon{width:42px}.set button{min-height:40px}}
+@media(max-width:560px){body{grid-template:auto 410px auto auto auto/minmax(0,1fr);grid-template-areas:"top" "stage" "time" "shelf" "side"}#shelf{max-height:460px}.side{border-left:0}.cuts{grid-template-columns:1fr}#bar label:last-of-type{flex:1 1 100%}#name{flex:1 1 130px}#top{gap:6px;padding:8px}.set button{padding:0 8px;font-size:15px}.tools{gap:4px}.info{font-size:13px;bottom:62px}#scenestage .tools{top:auto;bottom:8px;flex-wrap:nowrap;overflow-x:auto;right:10px}#scenestage .tools>*{flex:none}#scenestage .set{flex-wrap:nowrap}#scenestage .zooms{bottom:62px}}
+</style>
+<div id="drop" hidden>Drop it here to open it</div>
+<dialog id="dopen"><div class="head"><h2>Open</h2><button data-close>Close</button></div>
+  <div class="wrap"><button id="openfile" class="main">Import from this device</button><button id="blank">New empty project</button><button id="walk">The little walk, to play with</button></div><div id="rigs" class="list"></div></dialog>
+<dialog id="dnew"><div class="head"><h2>New rig</h2><button data-close>Close</button></div><div id="newlist"></div></dialog>
+<dialog id="dexport"><div class="head"><h2>Export</h2><button data-close>Close</button></div><div id="exports">
+  <button data-x="project" class="big"><b>The whole project</b><small>One JSON file with all rigs, maps, scenes and your own pictures. Import it in any browser and go on.</small></button>
+  <button data-x="rig" data-in="rig"><b>This rig</b><small>JSON with every placement and the pictures it needs. Import adds it to a project.</small></button>
+  <button data-x="strip" data-in="rig"><b>Strip for the demo</b><small>PNG in the small size, grey, with all in-betweens side by side. Goes into overture/art, and the number of frames into FRAMES.</small></button>
+  <button data-x="tftstrip" data-in="rig"><b>Colour strip for a TFT</b><small>PNG with all frames side by side, in the size of the small preview, 94 pixels if that shows the OLED.</small></button>
+  <button data-x="c565" data-in="rig"><b>C array for a TFT</b><small>All frames as RGB565 numbers in a .h file, for ILI9341, ST7789 and friends. Same size as the strip.</small></button>
+  <button data-x="gif" data-in="rig"><b>Animated GIF</b><small>Full colour, to show it to friends.</small></button>
+  <button data-x="big" data-in="rig"><b>Big strip</b><small>PNG in full colour and full size, all frames side by side.</small></button>
+  <button data-x="map" data-in="tiles"><b>This map</b><small>JSON with its metatiles and your own tiles. Import adds it to a project.</small></button>
+  <button data-x="mappng" data-in="tiles"><b>Picture of this map</b><small>PNG in full colour, 48 pixels a tile.</small></button>
+  <button data-x="scenec" data-in="scene"><b>This scene for code (C)</b><small>A .h file with all elements, keys and triggers. With studio/code/fox_scene.h your program can play it and fire the triggers with arguments.</small></button>
+  <button data-x="scenegif" data-in="scene"><b>Animated GIF</b><small>The scene as the preview shows it now, made bigger for small screens.</small></button>
+  <button data-x="scenepng" data-in="scene"><b>Picture of this moment</b><small>PNG, in the real size of the screen.</small></button></div></dialog>
+<dialog id="dslice"><div class="head"><h2>Cut a tileset into tiles</h2><button data-close>Close</button></div>
+  <div class="wrap"><button id="slpick">Choose a picture</button></div><input type="file" id="slfile" accept="image/*" hidden>
+  <div class="four"><label>Tile width<input type="number" id="slw" value="16" min="4"></label><label>Tile height<input type="number" id="slh" value="16" min="4"></label><label>Edge<input type="number" id="slm" value="0" min="0"></label><label>Gap<input type="number" id="slg" value="0" min="0"></label><label>They are<select id="slkind"><option value="tile">Tiles that fill a cell</option><option value="thing">Things that stand in it</option></select></label><label>Name<input type="text" id="slname" maxlength="30"></label></div>
+  <div id="slbox"><canvas id="slview" width="900" height="260"></canvas></div><label class="row"><input type="checkbox" id="slsolid" checked> Foxes can stand on them</label>
+  <p class="hint" id="slhint">Choose a picture first. Sizes are in its own pixels.</p><div class="wrap" style="margin-top:8px"><button id="sladd" class="main" disabled>Put them on the shelf</button></div></dialog>
+<dialog id="dcut"><div class="head"><h2>Cut parts out of a sheet</h2><button data-close>Close</button></div>
+  <div class="wrap" style="margin-bottom:10px"><button id="sheetpick">Choose a picture</button><button id="lasso" class="on">Draw around it</button><button id="box">Box</button><button id="hand">Move the sheet</button><button id="sheetzoom">Zoom in</button></div><input type="file" id="sheetfile" accept="image/*" hidden>
+  <div id="sheetbox"><canvas id="sheet" width="1200" height="420"></canvas></div>
+  <div class="cuts"><canvas id="cutview" width="170" height="150"></canvas><div><label class="row"><span style="flex:none">Take the background away</span><input type="range" id="tol" min="0" max="90" value="20" aria-label="How much of the background goes away"></label>
+  <input type="text" id="cutname" placeholder="Name, such as Sleepy head" aria-label="Name of the part" maxlength="40"><div class="wrap" style="margin-top:8px"><button id="cutadd" class="main" disabled>Put it on the shelf</button></div>
+  <p class="hint" id="cuthint" style="margin-top:8px">Choose a picture, then draw around one part.</p></div></div></dialog>
+
+<script src="parts.js"></script><script src="tiles-data.js"></script>
+<script src="common.js"></script><script src="rig.js"></script><script src="tiles.js"></script><script src="scene.js"></script><script src="files.js"></script>
+</body></html>

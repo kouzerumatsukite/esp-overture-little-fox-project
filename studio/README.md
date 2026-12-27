@@ -1,0 +1,48 @@
+# Fox studio
+
+Open [`index.html`](index.html) in a browser. Nothing to install, and it works without a server.
+
+![The scene studio with a 320 × 240 screen](../docs/studio.png)
+
+| Tab | |
+|---|---|
+| **Rig** | Pose body parts, hang them on each other, turn, scale and **bend** them, arrange frames, and let it calculate in-betweens. Metatiles from the tile studio can be parts, too. |
+| **Tiles** | Paint maps out of tiles and things, small or up to 512 × 128 tiles. Select some tiles and make a **metatile**: change it once, and every map that holds it changes. Reads and writes the demo's `world.txt`. |
+| **Scene** | Put rigs, maps, pictures and words together, with keys on a timeline, distances, a camera that follows, and triggers. |
+
+The preview shows the real picture of the screen: OLED (8 shades, or on and off only) or TFT (16 or 8 bits), at 100 % or bigger, with **Antialias**, **Bilinear** and how small the chip keeps its sprites. It can be hidden, and "Wide stage" hides the panels as well. Screens from 128 × 48 to 480 × 320 are in the list, others can be typed in.
+
+## Files
+
+- **Export → The whole project** gives one `.fox.json` with everything in it, your own pictures as well. **Import** opens it in any other browser. You can also drop files anywhere on the page.
+- Import also takes single rigs (`.rig.json`), maps (`.map.json`), `world.txt` and pictures. Those are added to what is open. One undo takes any import back.
+- [`projects/`](projects) and [`rigs/`](rigs) are listed in the Open window. To share something, export it and [upload it here](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/upload/main/studio/projects).
+
+## Triggers, for code
+
+An element can wait for a trigger instead of playing from the beginning. A trigger has a name, can hide its elements again after some time, and accepts the arguments you tick: position, first frame, speed, size, turn, visibility, mirror. Flags on the timeline fire it for trying out, each with its own values, and "Fire" works while the scene plays.
+
+**Export → This scene for code (C)** writes a header with all keys and triggers, and [`code/fox_scene.h`](code/fox_scene.h) plays it on the chip. It has no memory of its own and uses whole numbers only. It tells your function what to draw, where, how big, how far turned and which frame, and the drawing is up to you.
+
+```c
+#include "fox_scene.h"
+#include "a_walk_in_the_forest.h"
+FoxPlayer play;
+
+void sprite(const FoxSprite *s, void *user) { /* draw s->what, frame s->frame, at s->x / 256, s->y / 256 */ }
+
+fox_begin(&play, &a_walk_in_the_forest, millis());
+
+FoxArgs a = fox_args(); a.has = FOX_X | FOX_START; a.x = 90; a.start = 3;
+fox_fire(&play, A_WALK_IN_THE_FOREST_HELLO, millis(), &a);    // NULL instead of &a: its own values
+
+fox_draw(&play, millis(), sprite, NULL);                      // once a picture
+```
+
+What a trigger does not accept is ignored. A rig's frames can be exported as a colour strip or as an RGB565 array.
+
+## How it is made
+
+`common.js` (pictures, bending, maps, project, undo), `rig.js`, `tiles.js`, `scene.js`, `files.js` (import, export, sheet cutter, start). `make-parts.py` and `make-tiles.py` cut `parts.js` and `tiles-data.js` out of the sheets in `../sheets`. `make-list.py` writes `files.json`, the list for when GitHub cannot be asked.
+
+Tested in Chrome with mouse and touch. The C player was compared with the studio at 65 moments of a scene with triggers, zoom, slopes and every kind of movement: 494 sprites, all with the same frame. It has not run on a real board yet.

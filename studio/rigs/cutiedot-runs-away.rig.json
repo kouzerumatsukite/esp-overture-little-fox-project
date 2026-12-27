@@ -1,0 +1,444 @@
+{
+ "id": "cutiedot-runs-away",
+ "name": "CutieDot runs away",
+ "fps": 14,
+ "loop": true,
+ "ease": "soft",
+ "layers": [
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "tail",
+   "name": "Tail"
+  },
+  {
+   "smooth": true,
+   "parent": null,
+   "id": "body",
+   "name": "Body"
+  },
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "scarf",
+   "name": "Scarf"
+  },
+  {
+   "smooth": true,
+   "parent": "body",
+   "id": "head",
+   "name": "Head"
+  },
+  {
+   "smooth": true,
+   "parent": "head",
+   "id": "halo",
+   "name": "Halo"
+  }
+ ],
+ "frames": [
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-1"
+    },
+    "tail": {
+     "x": -85,
+     "y": -34,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 39,
+     "y": -28,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -40,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-head-scared"
+    },
+    "halo": {
+     "x": 27,
+     "y": -184,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-halo-scared"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-2"
+    },
+    "tail": {
+     "x": -77,
+     "y": -34,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 40,
+     "y": -30,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 46,
+     "y": -34,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-head-scared"
+    },
+    "halo": {
+     "x": 23,
+     "y": -186,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-halo-scared"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-3"
+    },
+    "tail": {
+     "x": -74,
+     "y": -33,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 42,
+     "y": -13,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 44,
+     "y": -23,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-head-scared"
+    },
+    "halo": {
+     "x": 21,
+     "y": -181,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-halo-scared"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-4"
+    },
+    "tail": {
+     "x": -67,
+     "y": -38,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 45,
+     "y": -18,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 45,
+     "y": -32,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-head-scared"
+    },
+    "halo": {
+     "x": 24,
+     "y": -186,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-halo-scared"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-5"
+    },
+    "tail": {
+     "x": -73,
+     "y": -34,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 47,
+     "y": -25,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 47,
+     "y": -38,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-head-scared"
+    },
+    "halo": {
+     "x": 22,
+     "y": -183,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-halo-scared"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-6"
+    },
+    "tail": {
+     "x": -69,
+     "y": -40,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 47,
+     "y": -37,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 46,
+     "y": -58,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-head-scared"
+    },
+    "halo": {
+     "x": 22,
+     "y": -181,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-halo-scared"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-7"
+    },
+    "tail": {
+     "x": -74,
+     "y": -50,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 48,
+     "y": -49,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 49,
+     "y": -65,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-head-scared"
+    },
+    "halo": {
+     "x": 16,
+     "y": -170,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-halo-scared"
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "body": {
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-8"
+    },
+    "tail": {
+     "x": -77,
+     "y": -45,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-tail"
+    },
+    "scarf": {
+     "x": 42,
+     "y": -36,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-scarf"
+    },
+    "head": {
+     "x": 47,
+     "y": -51,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-head-scared"
+    },
+    "halo": {
+     "x": 21,
+     "y": -184,
+     "r": 0,
+     "sx": 1,
+     "sy": 1,
+     "o": 1,
+     "img": "cutiedot-run-halo-scared"
+    }
+   },
+   "tween": 0
+  }
+ ],
+ "pivots": {},
+ "maps": [],
+ "own": []
+}
