@@ -2,6 +2,8 @@
 
 The beginning of a game that does not exist yet, for an **ESP8266** and a small **OLED**. Three minutes, sixteen voices of music, one small golden fox who follows a tune into a dark wood.
 
+**[▶ Play it in your browser](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/)**, with the original art, and change anything you like in the Fox studio.
+
 ![Stills from the demo](docs/stills.png)
 
 - **Real greys** on an ordinary black and white SSD1306: 8 shades, 33 pictures a second
@@ -54,7 +56,7 @@ The orchestra: a fox plays the violin, a rabbit the cello, a badger the bass, a 
 
 ## Help with it
 
-Want to animate a fox without any code, or change the demo itself? Open [`studio/index.html`](studio) in a browser. The **Fox studio** plays and edits the whole demo, and has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
+Want to animate a fox without any code, or change the demo itself? Open the [Fox studio](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/) in your browser, or [`studio/index.html`](studio) from a copy of this repository. The **Fox studio** plays and edits the whole demo, and has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
 
 [`workshop/README.md`](workshop/README.md) has the state of things, open jobs for coders, writers and artists, and the tools for testing.
 
