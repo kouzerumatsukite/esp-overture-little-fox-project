@@ -36,7 +36,7 @@ A piezo buzzer can go straight on the sound pin, a bare speaker or headphones ca
 
     ./build.sh          # makes build/overture-demo.bin
 
-Needs `xtensa-lx106-elf-gcc`, esptool, node, and python3 with numpy, opencv-python and cairocffi. `GREY_BITS=2|3|4` sets the shades at the start. `GREY_SPI_DIV=10` is the speed of the OLED: if the picture has wrong dots, try 16 or 20.
+Needs `xtensa-lx106-elf-gcc`, esptool, node, and python3 with numpy, opencv-python and cairocffi. `GREY_BITS=2|3|4` sets the shades at the start. `GREY_SPI_DIV=10` is the speed of the OLED: if the picture has wrong dots, try 16 or 20. `VOLUME=250` makes it louder, for a small buzzer; the usual is 100.
 
 `PC=1 ./build.sh` makes `build/overture/host` instead, which draws the same pictures into a file.
 
