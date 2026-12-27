@@ -61,8 +61,8 @@ OUT int32_t live_beat(uint32_t i) { return demo_beat(moment(i)); }
 OUT void live_begin(uint32_t i) { demo_begin(px, moment(i)); }
 OUT void live_story(uint32_t i) { demo_story(px, moment(i)); demo_scroller(rows, moment(i)); }
 // art < 0: a layer drawn by code. flags as in FoxSprite.repeats
-OUT void live_item(int32_t art, int32_t what, int32_t x, int32_t y, int32_t size, int32_t turn, int32_t visible, int32_t frame, int32_t flags, int32_t speed, int32_t mirror, int32_t way) {
-  FoxSprite q; q.way = way; q.x = x; q.y = y; q.size = size; q.turn = (int16_t)turn; q.what = (int16_t)what; q.frame = (int16_t)frame; q.letters = (int16_t)speed; q.item = 0;
+OUT void live_item(int32_t art, int32_t what, int32_t x, int32_t y, int32_t size, int32_t turn, int32_t visible, int32_t frame, int32_t flags, int32_t speed, int32_t mirror, int32_t way, int32_t cam_x, int32_t cam_y, int32_t cam_z, int32_t cam_s) {
+  FoxSprite q; q.way = way; q.cam_x = cam_x; q.cam_y = cam_y; q.cam_z = cam_z; q.cam_s = cam_s; q.x = x; q.y = y; q.size = size; q.turn = (int16_t)turn; q.what = (int16_t)what; q.frame = (int16_t)frame; q.letters = (int16_t)speed; q.item = 0;
   q.kind = art < 0 ? FOX_LAYER : FOX_ART; q.visible = (uint8_t)visible; q.mirror = (uint8_t)mirror; q.repeats = (uint8_t)flags; q.text = 0;
   if (art < 0) demo_layer(px, &q); else demo_art(px, all_arts[art], &q);
 }

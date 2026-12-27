@@ -51,6 +51,7 @@ typedef struct {
   uint8_t item, kind, visible, mirror, repeats;   // visible: 255 = solid. repeats: again and again to the left and right
   const char *text;
   int32_t way;                        // where it is without the camera, 1/256 dot
+  int32_t cam_x, cam_y, cam_z, cam_s; // and the camera: 1/256 dot, 1024 = all the way to distance 1, 256 = no zoom
 } FoxSprite;
 typedef void (*FoxDraw)(const FoxSprite *, void *);
 
@@ -147,7 +148,7 @@ static inline void fox_draw(const FoxPlayer *p, uint32_t now, FoxDraw draw, void
     const int32_t d = it->depth, left = 262144 + (q.z - c.z) * d; if (left < 26214) continue;
     if (left < 91750) q.o = (int32_t)((int64_t)q.o * (left - 26214) / 65536);
     const int32_t z = (int32_t)((int64_t)(256 + (c.s - 256) * (d < 256 ? d : 256) / 256) * 262144 / left);
-    FoxSprite o; o.way = q.x; o.item = i; o.kind = it->kind; o.repeats = it->repeats; o.text = it->text; o.what = it->kind == FOX_RIG ? q.what : it->what; o.frame = 0; o.letters = -1;
+    FoxSprite o; o.way = q.x; o.cam_x = c.x; o.cam_y = c.y; o.cam_z = c.z; o.cam_s = c.s; o.item = i; o.kind = it->kind; o.repeats = it->repeats; o.text = it->text; o.what = it->kind == FOX_RIG ? q.what : it->what; o.frame = 0; o.letters = -1;
     o.x = (int32_t)(((int64_t)(q.x - cx - (int64_t)c.x * d / 256) * z / 256 + cx) * s->zoom / 256);
     o.y = (int32_t)(((int64_t)(q.y - cy - (int64_t)c.y * d / 256) * z / 256 + cy) * s->zoom / 256);
     o.size = (int32_t)((int64_t)q.s * z / 256 * s->zoom / 256); o.turn = (int16_t)q.r; o.visible = (uint8_t)q.o; o.mirror = q.mirror;

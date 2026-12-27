@@ -25,7 +25,7 @@ Checked in the emulator (espemu main, `36cf93e`), 181 seconds:
 1. **Pack the art further.** Pictures are cut to their edges, which took the program from 940 to 768 KB of the 960 (820 now) that the ESP8266 can see at once. What is left inside the edges: storing solid dots in 4 bits and skipping empty runs would save about 240 KB more (counted, not built).
    Where: `words`/`emit` in `overture/gen.py`; `blit`, `piece`, `stretch` and `strip` in `overture/scenes.c`.
    Watch out for: `mirror`, zoom, strips that wrap around, and flash that can only be read in whole 32-bit words.
-   Done when: `v.raw` from `look.sh` has the same md5 as before (`9981cb87107d8e9ed84411fd87d88b75`) and `chip.sh` is not slower.
+   Done when: `v.raw` from `look.sh` has the same md5 as before (`56eef62bd20c682db4e7e9f76a9925d6`) and `chip.sh` is not slower.
 2. **More foxes in parts.** Trots, runs and slopes took 99 KB as whole pictures and take 25 KB as parts: see `cut/kit.py`, and `piece` and `fox` in `overture/scenes.c`. Next would be the upright walks and the jumps: check first whether two sheets have the same poses.
    **Kouzy's rule: every different expression is kept.** Share legs, tails and heads with the same face, but never replace one face by another, and do not forget small things like drops of sweat.
 3. **The slowest picture**, where day turns into night (beats 98-111): both skies are drawn on top of each other there.

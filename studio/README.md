@@ -43,9 +43,9 @@ A scene has one camera, with keys for **across**, **down** and **into the pictur
 - **How far away** (Moves with the camera): 1 is where the foxes are. 0.5 is twice as far away and moves half as much, 2 is close to us and moves twice as much, and 0 goes with the camera and never moves, like a title. Pictures of the demo get their usual distance when you put them on the stage.
 - **Into the picture %** on the camera flies forwards. At 50 % half of the way to the foxes is left: they are twice as big, mountains only a little bigger, and close plants already fly past and are gone. At 100 % we are where the foxes were. Below 0 the camera goes back.
 - Things can have it, too: a fox with 100 % has walked away from us, as far as we were from him, and is half as big. Look at Kouzy in the scene `gates`.
-- Layers that code draws follow the camera, if they have a place (glow, rays, rings, sea, night hills). Foxes that are put together from parts by code (`night-fox`, `hill`, `acts`) move with it but cannot get bigger, and the scene `world` has a camera of its own.
+- Layers that code draws follow the camera, too, if they are somewhere (not the title, petals or twinkles). The adventure (`world`) already walks along with Kouzy by itself, and the orchestra goes from one friend to the next; the camera comes on top of that. To get closer to him, put a key on the camera with 30 % into the picture, and about -12 across, so that he stays where he is.
 
-The chip does the same sum: `left` in [`code/fox_scene.h`](code/fox_scene.h).
+The chip does the same sum: `left` in [`code/fox_scene.h`](code/fox_scene.h). In C, a layer calls `look(q, distance)` and then draws as if there was no camera; `blit()`, `piece()`, `alive()` and `strip()` do the rest.
 
 ## Another song
 
