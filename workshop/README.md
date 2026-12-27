@@ -18,7 +18,7 @@ Checked in the emulator (espemu main, `36cf93e`), 181 seconds:
 - 2 of about 18000 grey planes slightly late; the slowest picture takes 23.2 of 30 ms (from the opening to the gates), and the chip is about half busy (54 %), 83 % at most
 - on a simulated panel at 102, 105 and 112 Hz every row of every plane is lit exactly once
 
-**No real board has run any of this yet.** The emulator's timing is good but not proof, above all for the greys.
+**One real board has run it so far** (28 December 2026, a yellow and blue SSD1306): the greys are there, and in a film of 56 s the sound stays with the song to within 10 ms. How much it flickers for the eye, and other displays, are still to be looked at.
 
 ## Jobs that somebody can take
 
