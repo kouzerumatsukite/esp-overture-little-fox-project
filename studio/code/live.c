@@ -67,7 +67,6 @@ OUT void live_item(int32_t art, int32_t what, int32_t x, int32_t y, int32_t size
   if (art < 0) demo_layer(px, &q); else demo_art(px, all_arts[art], &q);
 }
 OUT uint32_t live_dot(uint32_t art, uint32_t frame, int32_t x, int32_t y) {   // cover in the high half, light in the low half
-  const Art *a = all_arts[art]; const uint32_t *b = &a->boxes[frame * 3u]; const uint32_t u = (uint32_t)(x - (int32_t)(b[1] & 0xFFFFu)), v = (uint32_t)(y - (int32_t)(b[2] & 0xFFFFu)), w = b[1] >> 16;
-  if (u >= w || v >= b[2] >> 16) return 0;
-  const uint32_t i = b[0] + v * w + u; return a->data[i >> 2] >> ((i & 3u) * 8u) & 255u;
+  extern uint32_t live_art_dot(const Art *, uint32_t, int32_t, int32_t);
+  return live_art_dot(all_arts[art], frame, x, y);
 }

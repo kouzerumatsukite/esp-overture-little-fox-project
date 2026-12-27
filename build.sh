@@ -7,7 +7,14 @@ here="$(cd "$(dirname "$0")" && pwd)"; name=overture; src="$here/player"; engine
 [ $# -eq 0 ] || cp "$1" "$here/overture/studio/overture.fox.json"
 top="${OUT_DIR:-$here/build}"; out="$top/$name"; mkdir -p "$out"
 node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or the song that the project brings
-[ -f "$out/arts.json" ] && [ -z "$(find "$demo" "$here/build.sh" "$out/beats.json" "$out/song.json" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name 'chip-load.json' -type f -print -quit)" ] || PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
+mode="${PACK_ROWS:-1}"
+[[ "$mode" = 0 || "$mode" = 1 ]] || { echo "PACK_ROWS must be 0 or 1" >&2; exit 2; }
+if [[ ! -f "$out/arts.json" || ! -f "$out/art.c" || ! -f "$out/pack-mode" || "$(<"$out/pack-mode")" != "$mode" ]] ||
+   [[ -n "$(find "$demo" "$here/build.sh" "$out/beats.json" "$out/song.json" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name 'chip-load.json' -type f -print -quit)" ]]; then
+  rm -f "$out/pack-mode"
+  PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
+  echo "$mode" > "$out/pack-mode"
+fi
 node "$here/studio/build.mjs" "$out"                     # the story and its scenes: overture/studio/overture.fox.json
 mapfile -t songs <"$out/songs.list"; bank="$out/bank.json"; grep -q "ROOM [1-9]" "$out/cues.h" || bank=   # a bank that nothing uses stays out
 SIDES=1 BANK="$bank" node "$here/music/song-to-c.mjs" "$out" "${songs[@]/#/$out/}"

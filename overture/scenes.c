@@ -14,9 +14,24 @@ static inline void dab(uint8_t *o, uint32_t c, int32_t light) {
 typedef struct { const uint32_t *data; uint32_t at, wide; int32_t from; } Row;
 static inline Row row_of(const Art *a, uint32_t frame, int32_t y) {
   const uint32_t *b = &a->boxes[frame * 3u], across = b[1], down = b[2], wide = across >> 16, r = (uint32_t)(y - (int32_t)(down & 0xFFFFu));
-  return (Row){a->data, b[0] + r * wide, r < down >> 16 ? wide : 0u, (int32_t)(across & 0xFFFFu)};
+  const int32_t left = (int32_t)(across & 0xFFFFu);
+  if (r >= down >> 16) return (Row){0};
+  const uint32_t start = b[0];
+  if (start & 0x80000000u) {
+    const uint32_t entry = a->data[(start & 0x7FFFFFFFu) + r];
+    return (Row){a->data, entry & 65535u, entry >> 24, left + (int32_t)((entry >> 16) & 255u)};
+  }
+  return (Row){a->data, start + r * wide, wide, left};
 }
 static inline uint32_t dot_of(const Row *r, int32_t x) { const uint32_t u = (uint32_t)(x - r->from); return u < r->wide ? byte_at(r->data, r->at + u) : 0u; }
+#ifdef LIVE
+// The studio colour picker and the actual renderer share the same decoder.
+uint32_t live_art_dot(const Art *a, uint32_t frame, int32_t x, int32_t y) {
+  if (frame >= a->frames || (uint32_t)y >= a->h || (uint32_t)x >= a->w) return 0;
+  const Row row = row_of(a, frame, y);
+  return dot_of(&row, x);
+}
+#endif
 // Dot for dot, from its top left corner. Only inside x0 <= x < x1, and not above `ceiling`.
 static int32_t veil = 256;                              // less than 256: stretch() lets the picture behind shine through
 #ifdef LIVE
@@ -64,8 +79,12 @@ static void blit(uint8_t *px, const Art *a, uint32_t frame, int32_t x, int32_t y
   }
   for (int32_t j = most(0, ceiling - y); j < h && y + j < H; ++j) {
     const Row row = row_of(a, frame, j);
-    for (int32_t i = most(0, x0 - x); i < w && x + i < x1; ++i) {
-      const uint32_t c = dot_of(&row, mirror ? w - 1 - i : i);
+    // Clip once per row. A mirrored span starts at the opposite edge.
+    const int32_t n = (int32_t)row.wide, left = mirror ? w - row.from - n : row.from;
+    const int32_t end = least(left + n, x1 - x);
+    for (int32_t i = most(left, x0 - x); i < end; ++i) {
+      const uint32_t u = (uint32_t)(i - left);
+      const uint32_t c = byte_at(row.data, row.at + (mirror ? row.wide - 1u - u : u));
       if (c > 15u) dab(&px[(y + j) * W + x + i], c, light);
     }
     if (j & 1) demo_poll();
@@ -166,11 +185,14 @@ static void strip(uint8_t *px, const Art *a, int32_t scroll, int32_t y, int32_t 
   }
   for (int32_t j = most(0, -y); j < h && y + j < H; ++j) {
     uint8_t *out = &px[(y + j) * W];
-    uint32_t i = (uint32_t)first; const Row row = row_of(a, 0, j);
-    for (int32_t x = from; x < to; ++x) {
-      const uint32_t c = dot_of(&row, (int32_t)i);
-      if (c > 15u) dab(&out[x], c, light);
-      if (++i == (uint32_t)w) i = 0;
+    const Row row = row_of(a, 0, j);
+    // Split at the wrap before drawing. Only visit the visible part of each copy.
+    if (row.wide) for (int32_t base = from - first + row.from; base < to; base += w) {
+      const int32_t end = least(to, base + (int32_t)row.wide);
+      for (int32_t x = most(from, base); x < end; ++x) {
+        const uint32_t c = byte_at(row.data, row.at + (uint32_t)(x - base));
+        if (c > 15u) dab(&out[x], c, light);
+      }
     }
     demo_poll();
   }
@@ -602,7 +624,8 @@ static void where(void) {
   at.camx = wx - 40 - (meet * 5 >> 8) - (b < B(174) ? aside(b) * 3 / 2 : aside(b)); at.camy = least((int32_t)(p >> 8 & 255u), at.foot - 41); at.fx = wx - at.camx; at.fy = at.foot - at.camy;
 }
 static void world_sky(uint8_t *px, const FoxSprite *q) {
-  fill(px, at.night < 256 ? (uint32_t)((int32_t)(hills_day.data[0] & 15u) * 17 * (at.day * (256 - at.night) >> 8) >> 8) : 0);
+  const Row sky = row_of(&hills_day, 0, 0);
+  fill(px, at.night < 256 ? (uint32_t)((int32_t)(dot_of(&sky, 0) & 15u) * 17 * (at.day * (256 - at.night) >> 8) >> 8) : 0);
   look(q, 256 / 6); if (at.night < 256) strip(px, &hills_day, at.camx / 6, (64 - at.camy) / 3 - 4, (at.day * (256 - at.night)) >> 8, ALWAYS);
   look(q, 256 / 12); if (at.night > 0) strip(px, &sky_night, at.camx / 12 + 130, 0, (at.night * (CLEARING ? 130 + (at.open >> 1) : 190)) >> 8, ALWAYS);
 }

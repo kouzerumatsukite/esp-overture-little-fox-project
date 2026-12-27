@@ -42,6 +42,8 @@ Needs `xtensa-lx106-elf-gcc`, esptool, node, and python3 with numpy, opencv-pyth
 
 `PC=1 ./build.sh` makes `build/overture/host` instead, which draws the same pictures into a file.
 
+The build shares identical rows of sprite pixels by default. Use `PACK_ROWS=0 ./build.sh` to compare with the rectangular layout. Run `./workshop/test/compare-art.sh` to check both layouts on the host at 4, 8 and 16 shades. See the [workshop notes](workshop/README.md) for details.
+
 ## Change it
 
 ![The studio plays the whole demo, with the story beside it](docs/studio-show.png)
