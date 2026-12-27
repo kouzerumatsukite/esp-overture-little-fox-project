@@ -39,7 +39,7 @@ body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #shelf,body.wide .si
   <div id="tabs" role="tablist" aria-label="Studios"><button role="tab" data-t="show">Show</button><button role="tab" data-t="rig">Rig</button><button role="tab" data-t="tiles">Tiles</button><button role="tab" data-t="scene">Scene</button></div>
   <input type="text" id="name" aria-label="Name of the project" maxlength="60">
   <button id="open">Open</button><button id="import" title="Open a project, a rig file or pictures from this device. You can also drop them anywhere.">Import</button><button id="export">Export</button><button id="save" class="main">Save</button><button id="wide" title="Hide the shelf and the side panel">Wide stage</button>
-  <input type="file" id="infile" multiple accept=".json,.txt,application/json,text/plain,image/*" hidden>
+  <input type="file" id="infile" multiple accept=".json,.esptm,.txt,application/json,text/plain,image/*" hidden>
   <button class="icon" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3"/></svg></button>
   <button class="icon" id="redo" aria-label="Redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12h3"/></svg></button>
   <span id="note" role="status"></span><span class="gap"></span>
@@ -185,8 +185,8 @@ body[data-tab=show]{grid-template-columns:0 minmax(0,1fr) 440px}[data-tab=show] 
 #linebox{overflow-y:auto;max-height:200px;scrollbar-gutter:stable}#loadbox{overflow-y:hidden;scrollbar-gutter:stable}#load{display:block;width:100%;height:84px;border-radius:6px;touch-action:pan-y;cursor:pointer}#loadsay{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}.bar select{color:var(--ink)}#line{display:block;width:100%;touch-action:pan-y;cursor:pointer}
 </style>
 <section class="time" data-in="show" aria-label="The whole show"><div class="bar">
-    <button id="hplay" class="main">Play</button><button id="hback">To the start</button><button id="hsound" title="The song">Sound</button><button id="hscene">Edit this scene</button>
-    <button class="icon" id="hout" aria-label="Zoom the timeline out" title="Zoom out (also with the wheel)">−</button><button class="icon" id="hin" aria-label="Zoom the timeline in" title="Zoom in (also with the wheel)">+</button><label>Beat<input type="number" id="hbeat" min="0" step="0.5"></label><span id="hsay" class="hint"></span>
+    <button id="hplay" class="main">Play</button><button id="hback">To the start</button><button id="hsound" title="The song">Sound</button><button id="hsong" title="Give this show another song, from the ESP32 Macro Tracker">Song</button><button id="hscene">Edit this scene</button>
+    <button class="icon" id="hout" aria-label="Zoom the timeline out" title="Zoom out (also with the wheel)">−</button><button class="icon" id="hin" aria-label="Zoom the timeline in" title="Zoom in (also with the wheel)">+</button><label>Beat<input type="number" id="hbeat" min="0" step="0.5"></label><canvas id="hvoices" width="132" height="26" role="img" aria-label="How loud the voices of the song are" title="The voices of the song, 0 to 15, for rings and flying notes"></canvas><span id="hsay" class="hint"></span>
   </div><div id="showbox"><canvas id="showline" aria-label="Timeline of the show. Drag a line to another beat."></canvas></div></section>
 <section class="time" data-in="rig" aria-label="Frames"><div class="bar" id="bar">
     <button id="play" class="main">Play</button>
@@ -199,7 +199,7 @@ body[data-tab=show]{grid-template-columns:0 minmax(0,1fr) 440px}[data-tab=show] 
   </div><div id="strip"></div></section>
 <section class="time" data-in="scene" aria-label="Timeline"><div class="bar">
     <button id="splay" class="main">Play</button><button id="sback">To the start</button><button id="skey" title="Add a key at the gold line (K)">Add key</button><button id="skeydel">Delete key</button><button class="icon" id="szoomout" aria-label="Zoom the timeline out" title="Zoom the timeline out (also with the wheel)">−</button><button class="icon" id="szoomin" aria-label="Zoom the timeline in" title="Zoom the timeline in (also with the wheel)">+</button><button id="sstory" title="Show what the story adds: portraits, big letters and effects">Story</button><button id="stoshow" title="See this moment in the whole show">In the show</button><button id="sload" title="How busy the chip is with every picture">CPU graph</button><button id="srec" title="On: moving something makes a key at the gold line. Off: it moves the whole motion">Moves make keys</button>
-    <label>Seconds<input type="number" id="slen" min="0.2" max="120" step="0.5"></label><label><input type="checkbox" id="sloop"> Loop</label>
+    <label>Seconds<input type="number" id="slen" min="0.2" max="900" step="0.5"></label><label><input type="checkbox" id="sloop"> Loop</label>
   </div><div class="bar" id="loadbar"><label>Chip<select id="lchip"><option value="esp8266">ESP8266, 160 MHz</option><option value="slow">ESP8266, 80 MHz (rough)</option><option value="esp32">ESP32, 240 MHz (rough)</option></select></label><label>Pictures a second<input type="number" id="lfps" min="1" max="60"></label><label title="Music, input, your game: milliseconds in every picture">Other work, ms<input type="number" id="lother" min="0" step="1"></label><label title="Off, if the display is fed in the background (DMA)"><input type="checkbox" id="lwaits"> Waits while sending</label><span id="loadsay" role="status"></span></div><div id="loadbox"><canvas id="load" aria-label="How busy the chip is with every picture. The line is 100 percent"></canvas></div><div id="linebox"><canvas id="line" aria-label="Timeline with the keys of everything in the scene"></canvas></div></section>
 
 <style>
@@ -224,6 +224,12 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
 <div id="drop" hidden>Drop it here to open it</div>
 <dialog id="dopen"><div class="head"><h2>Open</h2><button data-close>Close</button></div>
   <div class="wrap"><button id="openfile" class="main">Import from this device</button><button id="blank">New empty project</button><button id="overture">Overture, the whole demo</button><button id="walk">The little walk, to play with</button></div><div id="rigs" class="list"></div></dialog>
+<dialog id="dsong"><div class="head"><h2>Song</h2><button data-close>Close</button></div>
+  <p id="songnow" style="margin:0 0 10px"></p><p id="songbad" role="alert" hidden style="background:#5b1f36;color:#ffe3e3;border-radius:8px;padding:8px 10px;margin:0 0 10px"></p>
+  <div class="wrap"><button id="songpick" class="main">Open an .esptm</button><button id="songback">Back to the Overture</button><button id="songout">Export this song</button></div><input type="file" id="songfile" accept=".esptm,.json,application/json" hidden>
+  <div class="nums" style="margin-top:12px"><label>Rows in a beat<input type="number" id="songrows" min="1" max="64" step="1"></label></div>
+  <p class="hint" style="margin-top:12px">Songs come from the <a href="https://kouzerumatsukite.github.io/esp32-macro-tracker/" target="_blank" rel="noopener">ESP32 Macro Tracker</a>: Export, Project file. You can also drop one anywhere on this page. The story and all scenes count in beats of the song.</p>
+  <div id="songask" hidden><h2 id="songname" style="margin-top:14px"></h2><div class="wrap"><button id="songuse" class="main">New show with this song</button><button id="songswap">Use it in this show</button></div></div></dialog>
 <dialog id="dnew"><div class="head"><h2>New rig</h2><button data-close>Close</button></div><div id="newlist"></div></dialog>
 <dialog id="dexport"><div class="head"><h2>Export</h2><button data-close>Close</button></div><div id="exports">
   <button data-x="project" class="big"><b>The whole project</b><small>One JSON file with all rigs, maps, scenes and your own pictures. Import it in any browser and go on.</small></button>
@@ -252,6 +258,6 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
   <p class="hint" id="cuthint" style="margin-top:8px">Choose a picture, then draw around one part.</p></div></div></dialog>
 
 <script src="parts.js"></script><script src="tiles-data.js"></script>
-<script src="layers.js"></script><script src="story.js"></script><script src="live-data.js"></script><script src="overture-project.js"></script>
+<script src="layers.js"></script><script src="story.js"></script><script src="live-data.js"></script><script src="esptm.js"></script><script src="overture-project.js"></script>
 <script src="common.js"></script><script src="full.js"></script><script src="live.js"></script><script src="rig.js"></script><script src="tiles.js"></script><script src="scene.js"></script><script src="show.js"></script><script src="pack.js"></script><script src="files.js"></script>
 </body></html>

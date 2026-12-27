@@ -6,9 +6,9 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; name=overture; src="$here/player"; engine="$here/engine"; demo="$here/overture"
 [ $# -eq 0 ] || cp "$1" "$here/overture/studio/overture.fox.json"
 top="${OUT_DIR:-$here/build}"; out="$top/$name"; mkdir -p "$out"
-node -e 'import(process.argv[2]).then(({theSong})=>require("fs").writeFileSync(process.argv[1],JSON.stringify(theSong())))' "$out/song.json" "$here/music/song-to-c.mjs"
+node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or the song that the project brings
 SIDES=1 node "$here/music/song-to-c.mjs" "$out" "$out/song.json"
-[ -f "$out/arts.json" ] && [ -z "$(find "$demo" "$here/build.sh" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name 'chip-load.json' -type f -print -quit)" ] || PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
+[ -f "$out/arts.json" ] && [ -z "$(find "$demo" "$here/build.sh" "$out/beats.json" "$out/song.json" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name 'chip-load.json' -type f -print -quit)" ] || PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
 node "$here/studio/build.mjs" "$out"                     # the story and its scenes: overture/studio/overture.fox.json
 if [ "${PC:-0}" = 1 ]; then
   gcc -O2 -g -Wall -Wextra ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -o "$out/host" "$engine"/{host,sync,quant}.c -I"$here/studio/code" "$demo/scenes.c" "$out"/{art,songs,story,studio}.c "$src"/{player,font}.c

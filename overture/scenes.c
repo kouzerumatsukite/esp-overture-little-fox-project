@@ -144,12 +144,19 @@ static void rays(uint8_t *px, int32_t cx, int32_t cy, uint32_t turn, uint32_t ma
 }
 
 // ---- Time ------------------------------------------------------------------------------------
-static inline int32_t beat_at(uint32_t i) { return (int32_t)(beat_ms[i >> 1] >> ((i & 1u) * 16u) & 0xFFFFu) * 4; }
+#ifdef LIVE                                              // in the studio every project can have its own song
+extern const uint32_t *live_beats; extern uint32_t live_beats_many;
+static inline int32_t beat_at(uint32_t i) { return (int32_t)live_beats[i]; }
+#undef BEATS
+#define BEATS live_beats_many
+#else
+static inline int32_t beat_at(uint32_t i) { return (int32_t)(beat_ms[i >> 1] >> ((i & 1u) * 16u) & 0xFFFFu) * BEAT_STEP; }
+#endif
 static int32_t beat_now(const Sync *s) {
   const int32_t at = (int32_t)s->ms;
   uint32_t low = 0, high = BEATS;
   if (at <= beat_at(0)) return 0;
-  if (at >= beat_at(BEATS)) return BEATS * 256 + (at - beat_at(BEATS)) / 4;   // the clock goes on when the music is over
+  if (at >= beat_at(BEATS)) return (int32_t)BEATS * 256 + (at - beat_at(BEATS)) / 4;   // the clock goes on when the music is over
   while (high - low > 1u) { const uint32_t mid = (low + high) / 2u; if (beat_at(mid) <= at) low = mid; else high = mid; }
   return (int32_t)low * 256 + (at - beat_at(low)) * 256 / (beat_at(low + 1u) - beat_at(low));
 }

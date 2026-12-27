@@ -19,7 +19,7 @@ void sync_note(Sync *s, const Player *p) {
     s->voice_loud[i] = v->macro ? v->volume : 0;
     s->voice_since[i] = s->voice_since[i] < 9990u ? (uint16_t)(s->voice_since[i] + 10u) : 9999u;
     if (new_notes && last[i] != v->macro) s->voice_since[i] = 0;
-    const uint32_t kind = v->macro ? macro_kind[v->macro - 1u] : HITS;
+    const uint32_t kind = v->macro && v->macro <= MACRO_KINDS ? macro_kind[v->macro - 1u] : HITS;
     if (kind < HITS) {
       if (v->volume > s->loud[kind]) s->loud[kind] = v->volume;
       if (kind == HIT_LEAD) s->lead = v->pitch;

@@ -6,7 +6,7 @@
 #include "fox_scene.h"
 extern uint32_t hi_on;
 #define OUT __attribute__((visibility("default")))
-#define BLOCKS 18600u
+#define BLOCKS 60600u                                    // ten minutes
 void demo_art(uint8_t *px, const Art *a, const FoxSprite *q); void demo_layer(uint8_t *px, const FoxSprite *q);
 int32_t demo_beat(const Sync *s); void demo_begin(uint8_t *px, const Sync *s); void demo_story(uint8_t *px, const Sync *s);
 const Effect *effect; const Say *story; const Step *walk; const Heaven *heaven; const Shout *shouts; const Show *shows;
@@ -25,7 +25,11 @@ OUT void live_table(uint32_t which, uint32_t at, uint32_t many) {
   switch (which) { case 0: story = p; story_many = many; break; case 1: shouts = p; shouts_many = many; break; case 2: effect = p; effect_many = many; break;
     case 3: walk = p; walk_many = many; break; case 4: heaven = p; heaven_many = many; break; default: shows = p; shows_many = many; }
 }
-OUT void live_start(void) { player_start(&player, &songs[0], 625000, 13, 100); sync_start(&now); have = 0; }
+static Song own; const uint32_t *live_beats; uint32_t live_beats_many;
+OUT uint32_t *live_song(void) { return (uint32_t *)(void *)&own; }   // a song of the tracker, see studio/esptm.js
+OUT void live_beat_table(const uint32_t *p, uint32_t many) { live_beats = p; live_beats_many = many; }
+OUT uint32_t live_voice(uint32_t i, uint32_t v) { const Sync *s = &kept[i < have ? i : have ? have - 1u : 0u]; return s->voice_since[v & 15u] << 8 | s->voice_loud[v & 15u]; }
+OUT void live_start(uint32_t mine) { player_start(&player, mine ? &own : &songs[0], 625000, 13, 100); sync_start(&now); have = 0; }
 OUT const int16_t *live_sound(void) {                     // the next 10 ms
   if (have >= BLOCKS) return 0;
   player_render(&player, mix, AUDIO_BLOCK); sync_note(&now, &player); kept[have++] = now;

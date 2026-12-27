@@ -68,4 +68,4 @@ if (process.argv[1] && resolve(process.argv[1]) === new URL(import.meta.url).pat
 }
 
 // The song of this project. Its many small rows are folded, so that the player has less to read.
-export const theSong = () => ({...foldRows(smallFoxOverture(), {groove: [240]}), name: 'Overture for a Small Fox'});
+export function theSong() { return {...foldRows(smallFoxOverture(), {groove: [240]}), name: 'Overture for a Small Fox'}; }

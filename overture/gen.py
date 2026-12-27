@@ -72,7 +72,7 @@ yy,xx=(np.mgrid[0:64,0:64]-np.array([36,31.5])[:,None,None])/22; q=(xx**2+yy**2-
 table('paw_tile',np.where(cv2.GaussianBlur((q<0).astype(np.float32),(0,0),.8)>.5,25,255)); head.pop()
 y,x=np.mgrid[0:40,0:96]+.5; table('angle_map',(np.arctan2(y,x)/(2*math.pi)*256*256).astype('<u2').view(np.uint8))   # one quarter around the middle, a turn is 65536
 # ---- The beats of the song, from its tempo map (see music/small-fox-overture.mjs): in milliseconds ----
-beats=json.load(open(here+'/beats.json')); table('beat_ms',np.array([round(b/4) for b in beats],'<u2').view(np.uint8)); BEATS=len(beats)-1
+beats=json.load(open(out_dir+'/beats.json')); STEP=4 if beats[-1]<260000 else 16; table('beat_ms',np.array([round(b/STEP) for b in beats],'<u2').view(np.uint8)); BEATS=len(beats)-1
 # ---- The world ----
 rows=[l.rstrip('\n') for l in open(here+'/world.txt') if l.strip() and l[0]!=';']; WD=max(map(len,rows)); HT=len(rows); rows=[r.ljust(WD,'.') for r in rows]
 SOLID='G#Ss/\\123456'; THINGS={'T':'tree','O':'oak','P':'pine','c':'cherry','b':'bush','n':'fern','f':'flower','l':'lily','m':'mushroom','r':'rock','!':'sign','x':'fence','u':'stump','Y':'twisted','R':'boulder','B':'bough','g':'reeds','F':'fireflies','M':'mushrooms','L':'log'}
@@ -121,10 +121,11 @@ out.append('const Part *const all_parts[] FLASH = {'+', '.join(n.replace('-','_'
 json.dump([[n,PARTS[n]] for n in PARTS],open(out_dir+'/parts.json','w'))
 json.dump([[n,art[n][0],art[n][1],FRAMES.get(n,1)] for n in names],open(out_dir+'/arts.json','w'))
 head.append(f'''#define BEATS {BEATS}
+#define BEAT_STEP {STEP}
 #include "story-types.h"
 ''')
 open(out_dir+'/art.h','w').write(''.join(head)); open(out_dir+'/art.c','w').write(re.sub(r'(\w+)(\[\])? FLASH =',r'\1\2 ONE("\1") =','\n'.join(out)))   # every table in a section of its own, so that the linker leaves out what no scene uses
-open(out_dir+'/macros.h','w').write('static const uint32_t macro_kind[] FLASH = {'+', '.join('4' for _ in json.load(open(sys.argv[2]))['macros'])+'};\n')
+open(out_dir+'/macros.h','w').write('#define MACRO_KINDS %uu\n'%len(json.load(open(sys.argv[2]))['macros'])+'static const uint32_t macro_kind[] FLASH = {'+', '.join('4' for _ in json.load(open(sys.argv[2]))['macros'])+'};\n')
 v=[round((i/255)**2*65280) for i in range(256)]
 open(out_dir+'/gamma.h','w').write('// What the eye sees (0 to 255) to light (0 to 65280), two to a word.\nstatic const uint32_t gamma_words[] FLASH = {\n  '+', '.join(f'0x{v[i]|v[i+1]<<16:08x}u' for i in range(0,256,2))+'\n};\n')
 print(f'  {len(names)} pictures, {WD} x {HT} tiles, {len(things)} things, {size/1024:.0f} KB')

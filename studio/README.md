@@ -6,7 +6,7 @@ Open [`index.html`](index.html) in a browser. Nothing to install, and it works w
 
 | Tab | |
 |---|---|
-| **Show** | The whole Overture with its music. The story is text on the right and blocks on the timeline: type, or drag a block to another beat, and see it at once. |
+| **Show** | The whole Overture with its music, or your own show with a song from the tracker. The story is text on the right and blocks on the timeline: type, or drag a block to another beat, and see it at once. |
 | **Rig** | Pose body parts, hang them on each other, turn, scale and **bend** them, arrange frames, and let it calculate in-betweens. Metatiles from the tile studio can be parts, too. |
 | **Tiles** | Paint maps out of tiles and things, small or up to 512 × 128 tiles. Select some tiles and make a **metatile**: change it once, and every map that holds it changes. Reads and writes the demo's `world.txt`. |
 | **Scene** | Put rigs, maps, pictures and words together, with keys on a timeline, distances, a camera that follows, and triggers. Foxes stand on the ground, lean on slopes and glide over every edge, along an easing. Moving and turning can have different easings. |
@@ -35,6 +35,14 @@ Only these need [`make-live.sh`](make-live.sh) (clang and wasm-ld) after `./buil
 The CPU graph of these scenes was measured in the emulator (`overture/chip-load.json`, how busy the chip is in each half beat), so it does not know your changes yet.
 
 Scenes of other projects work as well: `overture/studio/NAME.fox.json`, and `scene 60-84 NAME iris` in the story. They are not in the live picture. Words of the scene studio stay out of the demo, because the story has its own letters.
+
+## Another song
+
+**Song**, in the tab Show, takes an `.esptm` from the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker) (Export, Project file). You can also drop one on the page. It plays with the same player as the chip, up to ten minutes. Then either this show gets the new song, or a new show begins, with a first small scene to go on from.
+
+The story and all scenes count in **beats of the song**: "Rows in a beat" says how many rows of the tracker that is, usually 4. The timeline shows how loud the song is, and the little meters show its voices, 0 to 15, which rings and flying notes can follow.
+
+The song travels inside the project. `./build.sh NAME.fox.json` builds that show for the chip, song and all. [`esptm.js`](esptm.js) is the tracker's own code out of `../music`, bundled by [`make-esptm.mjs`](make-esptm.mjs).
 
 ## Triggers, for code
 
