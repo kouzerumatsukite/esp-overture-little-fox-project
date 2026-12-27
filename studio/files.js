@@ -38,9 +38,10 @@ $('open').onclick=async()=>{const box=$('rigs');$('dopen').showModal();const sec
 $('blank').onclick=()=>{change(()=>{J=freshProject();here.rig=here.map=here.scene=null;relink()});$('dopen').close();say('A new project. Undo brings the last one back')};$('walk').onclick=()=>{change(()=>{J=walk();here.rig=here.map=here.scene=null;relink()});$('dopen').close();setTab('scene')};
 // ---- Export ----
 const file=n=>(n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'fox'),blob=c=>new Promise(o=>c.toBlob(o,'image/png'));
-async function give(name,data){try{if(dl)await dl.save({filename:name,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}say('Exported '+name)}catch(e){say(e&&e.code==='declined'?'Not saved':'This view cannot save files')}}window.give=give;
+async function give(name,data){try{if(dl)await dl.save({filename:name.replace(/\.esptm$/,'.esptm.json').replace(/\.h$/,'.h.txt'),data});else{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}say('Exported '+name)}catch(e){say(e&&e.code==='declined'?'Not saved':'This view cannot save files');return false}return true}window.give=give;
 $('export').onclick=()=>$('dexport').showModal();
 $('exports').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.x;$('dexport').close();
+ if(k==='video')return Tabs.show.video();
  if(k==='project'){const q={...clone(J),own:own()};return J.story?give('overture.fox.json',lined(q)):give(file(J.name)+'.fox.json',JSON.stringify(q))}if(k==='rig')return give(file(R.name)+'.rig.json',JSON.stringify(bundle(R)));if(k==='map')return give(file(M.name)+'.map.json',JSON.stringify(bundle(M)));
  if(k==='mappng'){const p=pic('m:'+M.id);if(!p||p.w>16000)return say('This map is too big for one picture');return give(file(M.name)+'.png',await blob(p.can))}
  if((k==='sceneart'||k==='scenec')&&S.once)return say('This scene belongs to the demo. Export the whole project and run build.sh');

@@ -185,7 +185,7 @@ body[data-tab=show]{grid-template-columns:0 minmax(0,1fr) 440px}[data-tab=show] 
 #linebox{overflow-y:auto;max-height:200px;scrollbar-gutter:stable}#loadbox{overflow-y:hidden;scrollbar-gutter:stable}#load{display:block;width:100%;height:84px;border-radius:6px;touch-action:pan-y;cursor:pointer}#loadsay{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}.bar select{color:var(--ink)}#line{display:block;width:100%;touch-action:pan-y;cursor:pointer}
 </style>
 <section class="time" data-in="show" aria-label="The whole show"><div class="bar">
-    <button id="hplay" class="main">Play</button><button id="hback">To the start</button><button id="hsound" title="The song">Sound</button><button id="hsong" title="Give this show another song, from the ESP32 Macro Tracker">Song</button><button id="hscene">Edit this scene</button>
+    <button id="hplay" class="main">Play</button><button id="hback">To the start</button><button id="hsound" title="The song">Sound</button><button id="hsong" title="Give this show another song, from the ESP32 Macro Tracker">Song</button><button id="hscene">Edit this scene</button><button id="hvideo" title="Make a video of this show">Video</button>
     <button class="icon" id="hout" aria-label="Zoom the timeline out" title="Zoom out (also with the wheel)">−</button><button class="icon" id="hin" aria-label="Zoom the timeline in" title="Zoom in (also with the wheel)">+</button><label>Beat<input type="number" id="hbeat" min="0" step="0.5"></label><canvas id="hvoices" width="132" height="26" role="img" aria-label="How loud the voices of the song are" title="The voices of the song, 0 to 15, for rings and flying notes"></canvas><span id="hsay" class="hint"></span>
   </div><div id="showbox"><canvas id="showline" aria-label="Timeline of the show. Drag a line to another beat."></canvas></div></section>
 <section class="time" data-in="rig" aria-label="Frames"><div class="bar" id="bar">
@@ -224,6 +224,12 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
 <div id="drop" hidden>Drop it here to open it</div>
 <dialog id="dopen"><div class="head"><h2>Open</h2><button data-close>Close</button></div>
   <div class="wrap"><button id="openfile" class="main">Import from this device</button><button id="blank">New empty project</button><button id="overture">Overture, the whole demo</button><button id="walk">The little walk, to play with</button></div><div id="rigs" class="list"></div></dialog>
+<dialog id="dvideo"><div class="head"><h2>Video</h2><button id="vclose">Close</button></div>
+  <div id="vask"><div class="four"><label>Look<select id="vlook"><option value="full">Full art</option><option value="oled">OLED</option><option value="grey">White on black</option></select></label><label>Size<select id="vsize"><option value="720">1280 × 720</option><option value="1080" selected>1920 × 1080</option><option value="1440">2560 × 1440</option></select></label><label>Quality<select id="vgood"><option value=".05">Small file</option><option value=".11" selected>Good</option><option value=".22">Best</option></select></label><label id="vfroml">From beat<input type="number" id="vfrom" min="0" step="1"></label><label id="vtol">To beat<input type="number" id="vto" min="1" step="1"></label></div>
+   <label class="row"><input type="checkbox" id="vloud" checked> Make the sound louder, as far as it goes</label><p class="hint" id="vhint"></p><div class="wrap" style="margin-top:12px"><button id="vgo" class="main">Make the video</button></div></div>
+  <div id="vwork" hidden><progress id="vbar" max="1" value="0" style="width:100%;height:18px;accent-color:var(--gold)"></progress><p id="vsay" role="status" style="font-variant-numeric:tabular-nums"></p><canvas id="vpeek" width="320" height="180" style="display:block;width:100%;max-width:480px;margin:0 auto 12px;background:#000;border-radius:8px"></canvas><div class="wrap"><button id="vstop">Stop</button></div></div>
+  <div id="vdone" hidden><video id="vplay" controls playsinline style="display:block;width:100%;max-height:54vh;background:#000;border-radius:8px"></video><p id="vis"></p><div class="wrap"><button id="vsave" class="main">Save the video</button><button id="vagain">Make another one</button></div></div>
+  <p id="vbad" role="alert" hidden style="background:#5b1f36;color:#ffe3e3;border-radius:8px;padding:8px 10px;margin:12px 0 0"></p></dialog>
 <dialog id="dsong"><div class="head"><h2>Song</h2><button data-close>Close</button></div>
   <p id="songnow" style="margin:0 0 10px"></p><p id="songbad" role="alert" hidden style="background:#5b1f36;color:#ffe3e3;border-radius:8px;padding:8px 10px;margin:0 0 10px"></p>
   <div class="wrap"><button id="songpick" class="main">Open an .esptm</button><button id="songback">Back to the Overture</button><button id="songout">Export this song</button></div><input type="file" id="songfile" accept=".esptm,.json,application/json" hidden>
@@ -233,6 +239,7 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
 <dialog id="dnew"><div class="head"><h2>New rig</h2><button data-close>Close</button></div><div id="newlist"></div></dialog>
 <dialog id="dexport"><div class="head"><h2>Export</h2><button data-close>Close</button></div><div id="exports">
   <button data-x="project" class="big"><b>The whole project</b><small>One JSON file with all rigs, maps, scenes and your own pictures. Import it in any browser and go on.</small></button>
+  <button data-x="video" data-in="show scene" class="big"><b>Video</b><small>MP4 with the music, in full art, as the OLED shows it, or in white. The whole show or a part of it.</small></button>
   <button data-x="rig" data-in="rig"><b>This rig</b><small>JSON with every placement and the pictures it needs. Import adds it to a project.</small></button>
   <button data-x="strip" data-in="rig"><b>Strip for the demo</b><small>PNG in the small size, grey, with all in-betweens side by side. Goes into overture/art, and the number of frames into FRAMES.</small></button>
   <button data-x="tftstrip" data-in="rig"><b>Colour strip for a TFT</b><small>PNG with all frames side by side, in the size of the small preview, 94 pixels if that shows the OLED.</small></button>
@@ -259,5 +266,5 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
 
 <script src="parts.js"></script><script src="tiles-data.js"></script>
 <script src="layers.js"></script><script src="story.js"></script><script src="live-data.js"></script><script src="esptm.js"></script><script src="overture-project.js"></script>
-<script src="common.js"></script><script src="full.js"></script><script src="live.js"></script><script src="rig.js"></script><script src="tiles.js"></script><script src="scene.js"></script><script src="show.js"></script><script src="pack.js"></script><script src="files.js"></script>
+<script src="common.js"></script><script src="full.js"></script><script src="live.js"></script><script src="rig.js"></script><script src="tiles.js"></script><script src="scene.js"></script><script src="video.js"></script><script src="show.js"></script><script src="pack.js"></script><script src="files.js"></script>
 </body></html>

@@ -19,6 +19,7 @@ L.read=(file,rows)=>ESPTM.load(file,rows);                          // throws if
 function song(){const s=J&&J.song||null,key=s?s.id+'|'+s.rows:'';if(key===songKey||!x)return;songKey=key;L.stop();let q=null;L.songBad='';if(s)try{q=packed_[key]||(packed_[key]=L.read(s.file,s.rows))}catch(e){L.songBad=e.message}
  beats=q?q.beats:D.beats;L.beats=beats;L.song=q;L.load=s?[]:D.load;const n=beats.length,all=[...beats.map(b=>Math.round(b)),...(q?q.words:[])],at=space(all.length),u=new Uint32Array(x.memory.buffer,at,all.length);u.set(all);x.live_beat_table(at,n-1);
  if(q)new Uint32Array(x.memory.buffer,x.live_song(),20).set(q.song(w=>at+(n+w)*4));TOTAL=L.total=many();L.done=0;L.peaks=new Uint8Array(TOTAL);buffer=null;wave=new Float32Array(TOTAL*480);x.live_start(q?1:0);src=null;const t=++turn;setTimeout(()=>listen(t))}
+L.sound48=()=>L.done>=TOTAL&&{wave,rate:RATE};
 L.voices=()=>{const o=[];if(x)for(let v=0;v<(L.song?L.song.voices:16);v++){const q=x.live_voice(now,v);o.push([q&255,q>>8])}return o};
 function listen(t){if(t!==turn)return;const end=performance.now()+(node||clock?5:14);while(L.done<TOTAL&&performance.now()<end){const s=new Int16Array(x.memory.buffer,x.live_sound(),480),o=L.done*480;let p=0;for(let i=0;i<480;i++){const v=s[i];wave[o+i]=v/32768;if(v>p)p=v;else if(-v>p)p=-v}L.peaks[L.done++]=Math.min(255,p>>6)}if(L.done<TOTAL)setTimeout(()=>listen(t));else for(const f of L.heard)f()}L.heard=[];
 // ---- The story, into the tables that the C code reads ----

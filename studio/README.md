@@ -44,6 +44,12 @@ The story and all scenes count in **beats of the song**: "Rows in a beat" says h
 
 The song travels inside the project. `./build.sh NAME.fox.json` builds that show for the chip, song and all. [`esptm.js`](esptm.js) is the tracker's own code out of `../music`, bundled by [`make-esptm.mjs`](make-esptm.mjs).
 
+## Videos
+
+**Video**, in the tab Show or under Export, makes an MP4 with the music: the whole show or some beats of it, in full art, as the OLED shows it, or in white on black, up to 2560 x 1440. Scenes without music can be filmed from the scene studio. It is not a screen recording: every picture is drawn and encoded one after the other by the browser itself, so nothing stutters and nothing leaves the computer.
+
+It needs a browser with WebCodecs, such as Chrome, Edge, or a new Firefox or Safari. The sound is AAC where the browser has it, otherwise Opus (Chrome on Linux). Browsers do not let a page film pictures that were opened from a folder, so for full art start `python3 -m http.server` in the main folder and open `localhost:8000/studio`. [`video.js`](video.js) has the encoder and a small MP4 writer.
+
 ## Triggers, for code
 
 An element can wait for a trigger instead of playing from the beginning. A trigger has a name, can hide its elements again after some time, and accepts the arguments you tick: position, first frame, speed, size, turn, visibility, mirror. Flags on the timeline fire it for trying out, each with its own values, and "Fire" works while the scene plays.
