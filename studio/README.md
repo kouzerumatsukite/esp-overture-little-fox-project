@@ -18,13 +18,17 @@ The preview shows the real picture of the screen: OLED (1, 2, 3 or 4 bits, so 2 
 - Import also takes single rigs (`.rig.json`), maps (`.map.json`), `world.txt` and pictures. Those are added to what is open. One undo takes any import back.
 - [`projects/`](projects) and [`rigs/`](rigs) are listed in the Open window. To share something, export it and [upload it here](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/upload/main/studio/projects).
 
+## Into the Overture
+
+Export the whole project into `overture/studio/NAME.fox.json`, and `scene 60-84 NAME iris` in [`overture/story.txt`](../overture/story.txt) plays it in the demo. [`build.mjs`](build.mjs) packs it while the demo is built, with nothing but Node. It uses the same `pack.js` as the Export button. Words stay out, because the story has its own letters. A scene like the little walk takes about 45 KB, code included, and every further one only its pictures.
+
 ## Triggers, for code
 
 An element can wait for a trigger instead of playing from the beginning. A trigger has a name, can hide its elements again after some time, and accepts the arguments you tick: position, first frame, speed, size, turn, visibility, mirror. Flags on the timeline fire it for trying out, each with its own values, and "Fire" works while the scene plays.
 
-**Export → This scene for ESP8266 and ESP32 (C)** writes one header with keys, triggers and pictures. **Only what the scene uses goes in**: rigs that nobody plays, hidden elements, unused parts and tiles stay out, pictures are cut to their edges, and the same picture is kept once. The export says how much that is; the little walk needs 42 KB for an OLED and 158 KB for a 320 × 240 TFT.
+**Export → This scene for ESP8266 and ESP32 (C)** writes one header with keys, triggers and pictures. **Only what the scene uses goes in**: rigs that nobody plays, hidden elements, unused parts and tiles stay out, pictures are cut to their edges, and the same picture is kept once. The export says how much that is; the little walk needs 23 KB for an OLED and 158 KB for a 320 × 240 TFT.
 
-[`code/fox_scene.h`](code/fox_scene.h) plays it, and [`code/fox_art.h`](code/fox_art.h) draws it, a few rows at a time, with turned and scaled parts, in shades for an OLED or RGB565 for a TFT. Both use whole numbers only and no memory of their own.
+[`code/fox_scene.h`](code/fox_scene.h) plays it, and [`code/fox_art.h`](code/fox_art.h) draws it, a few rows at a time, with turned and scaled parts, in shades for an OLED or RGB565 for a TFT. Both use whole numbers only and no memory of their own. On a bare ESP8266, `#define FOX_WIDE` before them makes all tables whole words, so that they can stay in flash, and `FOX_POLL()` is called all the time while it draws.
 
 ```c
 #include "a_walk_in_the_forest.h"

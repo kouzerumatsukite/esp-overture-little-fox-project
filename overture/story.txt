@@ -10,6 +10,11 @@
 ;       The big letters also have … ♥ ♪ ✦ and 🐾
 ; effect BEAT NAME X Y  star glint sparkle sparkles gleam heart note notes shooting rain wisps burst ring halo; X 0-127, Y 0-47
 ; walk BEAT TILE HOW    Kouzy is at this tile of world.txt at this beat, and goes on from there. HOW: walk trot run flee
+; scene FROM-TO NAME [fit] [HOW] [BEATS]   plays a scene of the Fox studio instead of what is here: overture/studio/NAME.fox.json, or NAME/ITS-SCENE for
+;       another one than the first. fit = stretched over these beats, otherwise in its own time, again and again. HOW it comes and goes: blend (else)
+;       iris star paw tiles dissolve mirrors wipe rise fall none, for so many BEATS (else 2). What they say and all effects go on as they are.
+; fire BEAT TRIGGER [x=.. y=.. start=.. speed=.. size=.. turn=.. visible=.. mirror=..]   fires a trigger of the scene that is on. A scene for
+;       which nothing is fired here uses the flags of its own timeline.   Try it: scene 60-84 little-walk iris
 ; sky FROM-TO WHAT X0 Y0 X1 Y1 ZOOM LIGHT   goes from X0 Y0 to X1 Y1 behind everything; 256 = as drawn. WHAT: newmoon halfmoon waxing
 ;       fullmoon waning oldmoon cloudlet cloud bigcloud streaks darkcloud wisp star bluestar redstar constellation comet nightmoon sun
 ;       sunset eclipse cloudymoon saturn aurora

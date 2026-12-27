@@ -40,6 +40,9 @@ function paste(c,l,m,a){c.setTransform(...m);const small=Math.hypot(m[0],m[1])<.
 function draw(c,rig,pose,base=one,alpha=1){for(const p of parts(rig,pose))paste(c,p.l,mul(base,p.m),alpha*p.a);c.setTransform(1,0,0,1,0,0);c.globalAlpha=1}
 function between(rig,a,b,t){const o={};t=eases[rig.ease](t);for(const l of rig.layers){const p=a.p[l.id],q=b.p[l.id];if(!p)continue;if(!q||l.smooth===false){o[l.id]=p;continue}const f=(k,z=0)=>(p[k]||z)+((q[k]||z)-(p[k]||z))*t;o[l.id]={img:p.img,x:f('x'),y:f('y'),r:p.r+turned(p.r,q.r)*t,sx:f('sx'),sy:f('sy'),o:clamp(f('o'),0,1),b:f('b')}}return o}
 function steps(rig){const o=[],n=rig.frames.length;rig.frames.forEach((f,i)=>{o.push([i,0,f.p]);const nx=i+1<n?rig.frames[i+1]:rig.loop&&n>1?rig.frames[0]:null;if(nx)for(let k=1;k<=f.tween;k++)o.push([i,k,between(rig,f,nx,k/(f.tween+1))])});return o}
+const floors={},floorOf=rig=>{                                    // where the feet are: the lowest dot of all its frames
+ const f=floors[rig.id];if(f&&f.rev===rev)return f.y;const sig=JSON.stringify([rig.frames,rig.pivots,rig.layers]);if(f&&f.sig===sig){f.rev=rev;return f.y}let y=-1e9;for(const q of rig.frames)for(const p of parts(rig,q.p)){const d=px(p.l),W=p.l.w,m=p.m,z=m[5]+Math.max(0,m[1])+Math.max(0,m[3]);for(let j=0;j<p.l.h;j++)for(let i=0;i<W;i++)if(d[(j*W+i)*4+3]>=128){const v=m[1]*(i-p.l.ox)+m[3]*(j-p.l.oy)+z;if(v>y)y=v}}
+ y=y>-1e8?r1(y):CH;floors[rig.id]={rev,sig,y};return y},foot=id=>{const p=pic(id);return p?p.map?p.pv:[p.w/2,p.h]:[0,0]};
 // ---- Maps. A cell holds a picture, or a whole metatile that hangs on its top left cell. `use` lists them, a layer holds numbers ----
 const cellId=(m,l,x,y)=>{const v=x>=0&&y>=0&&x<m.w&&y<m.h?l.d[y*m.w+x]:0;return v?m.use[v-1]:''};
 function setCell(m,l,x,y,id){if(x<0||y<0||x>=m.w||y>=m.h)return;let v=0;if(id){v=m.use.indexOf(id)+1;if(!v)v=m.use.push(id)}l.d[y*m.w+x]=v}

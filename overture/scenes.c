@@ -8,17 +8,23 @@ static inline void dab(uint8_t *o, uint32_t c, int32_t light) {
   const int32_t v = (int32_t)(c & 15u) * 17 * light >> 8;
   *o = c >= 0xF0u ? (uint8_t)least(v, 255) : (uint8_t)(*o + (least(v, 255) - *o) * (int32_t)(c >> 4) / 15);
 }
+// One row of a picture. Pictures are cut to their edges, and outside of that there is nothing.
+typedef struct { const uint32_t *data; uint32_t at, wide; int32_t from; } Row;
+static inline Row row_of(const Art *a, uint32_t frame, int32_t y) {
+  const uint32_t *b = &a->boxes[frame * 3u], across = b[1], down = b[2], wide = across >> 16, r = (uint32_t)(y - (int32_t)(down & 0xFFFFu));
+  return (Row){a->data, b[0] + r * wide, r < down >> 16 ? wide : 0u, (int32_t)(across & 0xFFFFu)};
+}
+static inline uint32_t dot_of(const Row *r, int32_t x) { const uint32_t u = (uint32_t)(x - r->from); return u < r->wide ? byte_at(r->data, r->at + u) : 0u; }
 // Dot for dot, from its top left corner. Only inside x0 <= x < x1, and not above `ceiling`.
 static int32_t veil = 256;                              // less than 256: stretch() lets the picture behind shine through
 static int32_t ceiling, mirror;                        // mirror: looks the other way
 static void blit(uint8_t *px, const Art *a, uint32_t frame, int32_t x, int32_t y, int32_t light, int32_t x0, int32_t x1) {
   if (light <= 0) return;
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h;
-  const uint32_t *data = a->data; const uint32_t first = frame * a->w * a->h;
   for (int32_t j = most(0, ceiling - y); j < h && y + j < H; ++j) {
-    const uint32_t line = first + (uint32_t)(j * w);
+    const Row row = row_of(a, frame, j);
     for (int32_t i = most(0, x0 - x); i < w && x + i < x1; ++i) {
-      const uint32_t c = byte_at(data, line + (uint32_t)(mirror ? w - 1 - i : i));
+      const uint32_t c = dot_of(&row, mirror ? w - 1 - i : i);
       if (c > 15u) dab(&px[(y + j) * W + x + i], c, light);
     }
     if (j & 1) demo_poll();
@@ -71,9 +77,9 @@ static void stretch(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int3
   if (dw < 1 || dh < 1 || light <= 0) return;
   const int32_t sx = w * 256 / dw, sy = h * 256 / dh, x = mid - dw / 2, y = bottom - dh;
   for (int32_t j = most(0, -y); j < dh && y + j < H; ++j) {
-    const uint32_t line = (frame * a->h + (uint32_t)least(j * sy >> 8, h - 1)) * a->w;
+    const Row row = row_of(a, frame, least(j * sy >> 8, h - 1));
     for (int32_t i = most(0, -x); i < dw && x + i < W; ++i) {
-      uint32_t c = byte_at(a->data, line + (uint32_t)least(i * sx >> 8, w - 1));
+      uint32_t c = dot_of(&row, least(i * sx >> 8, w - 1));
       if (veil < 256) c = (c & 15u) | ((c >> 4) * (uint32_t)veil >> 8) << 4;
       if (c > 15u) dab(&px[(y + j) * W + x + i], c, light);
     }
@@ -86,9 +92,9 @@ static void strip(uint8_t *px, const Art *a, int32_t scroll, int32_t y, int32_t 
   if (light <= 0 || from >= to) return;
   for (int32_t j = most(0, -y); j < h && y + j < H; ++j) {
     uint8_t *out = &px[(y + j) * W];
-    uint32_t i = (uint32_t)(scroll + from) % (uint32_t)w; const uint32_t line = (uint32_t)(j * w);
+    uint32_t i = (uint32_t)(scroll + from) % (uint32_t)w; const Row row = row_of(a, 0, j);
     for (int32_t x = from; x < to; ++x) {
-      const uint32_t c = byte_at(a->data, line + i);
+      const uint32_t c = dot_of(&row, (int32_t)i);
       if (c > 15u) dab(&out[x], c, light);
       if (++i == (uint32_t)w) i = 0;
     }
@@ -272,16 +278,15 @@ static int32_t lift(int32_t b, uint32_t pace) { return pace && sn((uint32_t)b * 
 static void alive(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t light, int32_t b, uint32_t mood) {
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, left = mid - w / 2, top = bottom - h;
   const uint32_t pace = mood & 255u; const int32_t late = 240 / (int32_t)(pace + 2u), chest = lift(b, pace), head = lift(b - late, pace), halo = lift(b - late * 3, pace), swing = (int32_t)(mood >> 16 & 255u) * sn((uint32_t)b * (mood >> 8 & 255u) / 4u);
-  const uint32_t *data = a->data; const uint32_t first = frame * a->w * a->h;
   for (int32_t j = most(-1, -top); j < h && top + j < H; ++j) {
     const int32_t row = j + (j < HALO_ROWS ? halo : j < NECK ? head : j < WAIST ? chest : 0);
     const int32_t lean = j > TAIL_TOP ? swing * (h - j) / ((h - TAIL_TOP) * 12000) : 0;
     if (row < 0) continue;
-    const uint32_t line = first + (uint32_t)(row * w);
+    const Row line = row_of(a, frame, row);
     for (int32_t i = most(0, -left); i < w && left + i < W; ++i) {
       int32_t x = mirror ? w - 1 - i : i;
       if (lean && x < TAIL_COLUMNS) { x -= lean; if (x < 0) continue; }
-      const uint32_t c = byte_at(data, line + (uint32_t)x);
+      const uint32_t c = dot_of(&line, x);
       if (c > 15u) dab(&px[(top + j) * W + left + i], c, light);
     }
     if (j & 1) demo_poll();
@@ -486,10 +491,10 @@ static void curtain(uint8_t *px, int32_t open, int32_t light) {   // open: 0 to 
   const int32_t gap = open * 68 >> 8, wide = 64 - gap, half = (int32_t)curtains.w / 2;
   if (wide < 2) return;
   for (int32_t y = 0; y < H; ++y) {
-    const uint32_t line = (uint32_t)(y + (int32_t)curtains.h - H - 1) * curtains.w;
+    const Row row = row_of(&curtains, 0, y + (int32_t)curtains.h - H - 1);
     for (int32_t x = 0; x < wide; ++x) {
       const int32_t u = 2 + x * (half - 2) / wide;
-      dab(&px[y * W + x], byte_at(curtains.data, line + (uint32_t)u) | 0xF0u, light); dab(&px[y * W + 127 - x], byte_at(curtains.data, line + curtains.w - 1u - (uint32_t)u) | 0xF0u, light);
+      dab(&px[y * W + x], dot_of(&row, u) | 0xF0u, light); dab(&px[y * W + 127 - x], dot_of(&row, (int32_t)curtains.w - 1 - u) | 0xF0u, light);
     }
     demo_poll();
   }
@@ -646,7 +651,10 @@ static void asleep(uint8_t *px, const Sync *s, int32_t b) {
 // ---- All of it -------------------------------------------------------------------------------
 static const uint32_t starts[] FLASH = {0, 32, 48, 192, 256, 278, 1000};
 static const Change ways[] = {{NONE, 0}, {BLEND, 3}, {IRIS, 2}, {STAR, 3}, {BLEND, 4}, {PAW, 4}};   // kind, beats
+#define STUDIO 16u                                      // from here on: scenes out of the Fox studio, in the order of `shows`
+void studio_picture(uint8_t *px, uint32_t ms, int32_t b, uint32_t which);   // made by studio/build.mjs
 static void scene(uint8_t *px, const Sync *s, int32_t b, uint32_t part) {
+  if (part >= STUDIO) { studio_picture(px, s->ms, b, part - STUDIO); demo_poll(); return; }
   switch (part) {
     case 0: opening(px, s, b); break;
     case 1: gates(px, s, b); break;
@@ -661,29 +669,40 @@ static void scene(uint8_t *px, const Sync *s, int32_t b, uint32_t part) {
 // other from memory. The more there is to see of a scene, the more often it is its turn: three times out of four, down to once.
 static uint32_t fresh[W * H / 4] SPARE, ahead;          // the new scene as it was drawn last; ahead = its number, 0 = nothing there
 static void copy(uint32_t *to, const uint32_t *from) { for (uint32_t i = 0; i < W * H / 4u; ++i) to[i] = from[i]; }
-static void change_scene(uint8_t *px, const Sync *s, int32_t b, uint32_t part, uint32_t kind, int32_t p) {
+static void change_scene(uint8_t *px, const Sync *s, int32_t b, uint32_t was_, uint32_t part, uint32_t kind, int32_t p) {
   static int32_t turn;
   uint32_t *const words = (uint32_t *)(void *)px;
-  const uint32_t first = ahead != part;
+  const uint32_t first = ahead != part + 1u;
   turn = first ? 0 : turn + 64 + p / 2;
   if (first || turn < 256) {                            // the old one
-    scene(px, s, b, part - 1u); copy(old, words); demo_poll();
-    if (first && p < 16) { ahead = part; turn = 256; return; }   // there is nothing to see of the new one yet. It is next
+    scene(px, s, b, was_); copy(old, words); demo_poll();
+    if (first && p < 16) { ahead = part + 1u; turn = 256; return; }   // there is nothing to see of the new one yet. It is next
     if (!first) { copy(words, fresh); change(px, kind, p, 0); return; }
   } else turn -= 256;
-  scene(px, s, b, part); copy(fresh, words); ahead = part; demo_poll();
+  scene(px, s, b, part); copy(fresh, words); ahead = part + 1u; demo_poll();
   change(px, kind, p, 0);
 }
 static int32_t off(const Sync *s) { return s->row256 >= 0xFFFFFF00u; }   // before the song, and between two times
+static uint32_t hand(int32_t b, int32_t *since) {         // which of the scenes in this file, and since when
+  uint32_t part = 0;
+  while (b >= (int32_t)starts[part + 1u] * 256) ++part;
+  *since = (int32_t)starts[part] * 256; return part;
+}
 void demo_picture(uint8_t *px, const Sync *s) {
   if (off(s)) { fill(px, 0); return; }
   const int32_t b = beat_now(s);
-  uint32_t part = 0;
-  while (b >= (int32_t)starts[part + 1u] * 256) ++part;
-  const int32_t in = b - (int32_t)starts[part] * 256;
-  const uint32_t kind = ways[part].kind; const int32_t long_ = ways[part].rows;
-  if (in < long_ * 256) change_scene(px, s, b, part, kind, in / long_);
-  else { ahead = 0; scene(px, s, b, part); }
+  int32_t since; const uint32_t part = hand(b, &since);
+  uint32_t now = part, before = part ? part - 1u : 0u, kind = ways[part].kind; int32_t in = b - since, long_ = ways[part].rows * 256;
+  for (int32_t i = 0; i < (int32_t)SHOWS; ++i) {        // or something out of the Fox studio
+    const Show *w = &shows[i]; const uint32_t me = STUDIO + (uint32_t)i;
+    if (b >= w->from && b < w->to) {                    // on now. Before it: another one, or a scene from here
+      int32_t unused;
+      before = i && shows[i - 1].to == w->from ? me - 1u : hand(most(w->from - 1, 0), &unused); now = me; in = b - w->from; kind = (uint32_t)w->how; long_ = w->beats; break;
+    }
+    if (b >= w->to && b < w->to + w->beats) { before = me; now = part; in = b - w->to; kind = (uint32_t)w->how; long_ = w->beats; }   // just over
+  }
+  if (kind != NONE && in < long_) change_scene(px, s, b, before, now, kind, in * 256 / long_);
+  else { ahead = 0; scene(px, s, b, now); }
   script(px, b);
   shout(px, s, b);
   portrait(px, b);
@@ -716,10 +735,12 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
     wide = most(wide * arrive(say, b) >> 8, 12);
     const int32_t left = on_the_left(say, b) ? 0 : W - wide;
     x = left + 7; edge = left + wide - 5;                // the words stay inside while it grows
+    Row row = {0};
     for (int32_t j = 0; j < 16; ++j) for (int32_t k = 0; k < wide; ++k) {
+      if (!k) { row = row_of(&frame_text, which, j); if (j & 1) demo_poll(); }
       const uint32_t from = (uint32_t)(k < wide / 2 ? k : W - wide + k);
       if ((say->pages & 2u) && from > 114 && from < 124 && j > 2 && j < 14) continue;
-      if ((byte_at(frame_text.data, (which * 16u + (uint32_t)j) * 128u + from) & 15u) > 7u) rows[j][(left + k) >> 5] |= 0x80000000u >> ((left + k) & 31);
+      if ((dot_of(&row, (int32_t)from) & 15u) > 7u) rows[j][(left + k) >> 5] |= 0x80000000u >> ((left + k) & 31);
     }
     if ((say->pages & 2u) && (int32_t)say->to - b < 700 && (b & 128)) for (int32_t j = 0; j < 3; ++j) for (int32_t k = -2 + j; k <= 2 - j; ++k) dot(rows, left + wide - 9 + k, 8 + j, 256);   // there is more
     demo_poll();
@@ -732,9 +753,9 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
       const int32_t wide = (int32_t)byte_at(letter_widths, c - 1u);
       Move m = move_letter(style, n, age, s->ms, style == DROP_TEXT ? 220 : 170);
       if (style != DROP_TEXT) m.y = most(-1, least(m.y, 1));
-      if (c > 1u) for (int32_t j = 1; j < 17; ++j) for (int32_t k = 0; k <= wide; ++k) {
-        const uint32_t p = byte_at(letters.data, ((c - 1u) * letters.h + (uint32_t)j) * letters.w + (uint32_t)k);
-        if (p >= 0x80u && (p & 15u) > 7u) dot(rows, x + k + m.x, y + j - 1 + m.y, m.see * end >> 8);
+      if (c > 1u) for (int32_t j = 1; j < 17; ++j) {
+        const Row row = row_of(&letters, c - 1u, j);
+        for (int32_t k = 0; k <= wide; ++k) { const uint32_t p = dot_of(&row, k); if (p >= 0x80u && (p & 15u) > 7u) dot(rows, x + k + m.x, y + j - 1 + m.y, m.see * end >> 8); }
       }
       x += wide; ++n; demo_poll();
       continue;

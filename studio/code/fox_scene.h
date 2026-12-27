@@ -18,21 +18,29 @@
 #ifndef FOX_MAX_TRIGGERS
 #define FOX_MAX_TRIGGERS 16
 #endif
+#ifdef FOX_WIDE                                            // all tables in whole words, for flash that gives nothing else (ESP8266)
+typedef int32_t fox_u8, fox_u16, fox_i8, fox_i16;          // signed, so that they calculate just like the narrow ones
+#else
+typedef uint8_t fox_u8; typedef uint16_t fox_u16; typedef int8_t fox_i8; typedef int16_t fox_i16;
+#endif
+#ifndef FOX_POLL
+#define FOX_POLL() do {} while (0)                                         // called very often while drawing, for sound or a display that cannot wait
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
 enum { FOX_RIG, FOX_MAP, FOX_PICTURE, FOX_TEXT };                                   // kinds
 enum { FOX_SOFT, FOX_EVEN, FOX_IN, FOX_OUT, FOX_OVER, FOX_JUMP };                   // movement to the next key
 enum { FOX_X = 1, FOX_Y = 2, FOX_START = 4, FOX_SPEED = 8, FOX_SIZE = 16, FOX_TURN = 32, FOX_VISIBLE = 64, FOX_MIRROR = 128 };
-typedef struct { uint16_t has; int16_t x, y, start, speed, size, turn, visible, mirror; } FoxArgs;   // dots, frames, percent, degrees
-typedef struct { uint32_t t; int32_t x, y; uint16_t s; int16_t r, what; uint8_t o, ease, turn, mirror; } FoxKey;   // ms, 1/256 dot, 256 = whole size, 1/16 degree. ease: how it moves to the next key, turn: how it turns there
-typedef struct { const FoxKey *key; const char *name, *text; int16_t what, on, trigger, depth; uint16_t keys, speed, start, letters; uint8_t kind, repeats, leans, glides; int32_t glide; } FoxItem;   // glide: over how much way it passes steps and slopes, 1/256 dot, along the easing `glides`
-typedef struct { int32_t left, right; int16_t lean; } FoxColumn;                    // where the ground starts, 1/256 dot, and 1/16 degree
-typedef struct { const FoxColumn *column; uint16_t w; int32_t bottom; } FoxGround;
-typedef struct { const char *name; uint16_t frames, fps; uint8_t loop; uint16_t feet; } FoxRig;   // feet: how far down they are in its picture, 256 = at the bottom
+typedef struct { fox_u16 has; fox_i16 x, y, start, speed, size, turn, visible, mirror; } FoxArgs;   // dots, frames, percent, degrees
+typedef struct { uint32_t t; int32_t x, y; fox_u16 s; fox_i16 r, what; fox_u8 o, ease, turn, mirror; } FoxKey;   // ms, 1/256 dot, 256 = whole size, 1/16 degree. ease: how it moves to the next key, turn: how it turns there
+typedef struct { const FoxKey *key; const char *name, *text; fox_i16 what, on, trigger, depth; fox_u16 keys, speed, start, letters; fox_u8 kind, repeats, leans, glides; int32_t glide; } FoxItem;   // glide: over how much way it passes steps and slopes, 1/256 dot, along the easing `glides`
+typedef struct { int32_t left, right; fox_i16 lean; } FoxColumn;                    // where the ground starts, 1/256 dot, and 1/16 degree
+typedef struct { const FoxColumn *column; fox_u16 w; int32_t bottom; } FoxGround;
+typedef struct { const char *name; fox_u16 frames, fps; fox_u8 loop; fox_u16 feet; } FoxRig;   // feet: how far down they are in its picture, 256 = at the bottom
 typedef struct { const char *name; uint32_t hold; FoxArgs is; } FoxTrigger;         // is.has: what it accepts
 typedef struct {
-  uint16_t w, h; int32_t zoom; uint32_t ms; uint8_t loops, items, triggers, rigs, cams, follow_up; int16_t follow;
+  fox_u16 w, h; int32_t zoom; uint32_t ms; fox_u8 loops, items, triggers, rigs, cams, follow_up; fox_i16 follow;
   const FoxItem *item; const FoxTrigger *trigger; const FoxRig *rig; const FoxGround *ground; const FoxKey *cam;
 } FoxScene;
 typedef struct { const FoxScene *scene; uint32_t from; struct { uint32_t at; FoxArgs a; uint8_t on; } fired[FOX_MAX_TRIGGERS]; } FoxPlayer;
@@ -78,7 +86,7 @@ static inline int32_t fox_ease_(uint8_t e, int32_t t) {              // 0 to 409
 static inline int32_t fox_mix_(int32_t a, int32_t b, int32_t u) { return a + (int32_t)(((int64_t)(b - a) * u) / 4096); }
 static inline FoxNow_ fox_key_(const FoxKey *k, uint16_t n, uint32_t t) {
   uint16_t i = 0; while (i + 1 < n && k[i + 1].t <= t) i++;
-  FoxNow_ q = {k[i].x, k[i].y, k[i].s, k[i].r, k[i].o, t, k[i].what, 0, k[i].mirror, i};
+  FoxNow_ q = {k[i].x, k[i].y, (int32_t)k[i].s, k[i].r, (int32_t)k[i].o, t, (int16_t)k[i].what, 0, (uint8_t)k[i].mirror, i};
   if (i + 1 < n && t > k[i].t) {
     const FoxKey *a = k + i, *b = a + 1; const int32_t v = (int32_t)(((uint64_t)(t - a->t) << 12) / (b->t - a->t)), u = fox_ease_(a->ease, v);
     q.x = fox_mix_(a->x, b->x, u); q.y = fox_mix_(a->y, b->y, u); q.s = fox_mix_(a->s, b->s, u); q.r = fox_mix_(a->r, b->r, fox_ease_(a->turn, v)); q.o = fox_mix_(a->o, b->o, u);
@@ -103,7 +111,7 @@ static inline int fox_now_(const FoxPlayer *p, const FoxItem *it, uint32_t t, ui
 }
 static inline FoxNow_ fox_calm_(const FoxPlayer *p, const FoxItem *it, uint32_t t, uint32_t now) { FoxNow_ q; if (!fox_now_(p, it, t, now, &q)) q = fox_key_(it->key, it->keys, 0); return q; }
 static inline int32_t fox_ground_(const FoxGround *g, int32_t x, int16_t *lean) {
-  int32_t c = x >> 12; if (c < 0) c = 0; if (c >= g->w) c = g->w - 1;
+  int32_t c = x >> 12; if (c < 0) c = 0; if (c >= (int32_t)g->w) c = (int32_t)g->w - 1;
   const FoxColumn *q = g->column + c; int32_t f = x - c * 4096; if (f < 0) f = 0; if (f > 4096) f = 4096;
   if (q->left == INT32_MAX) { *lean = 0; return g->bottom; }
   *lean = q->lean; return fox_mix_(q->left, q->right, f);

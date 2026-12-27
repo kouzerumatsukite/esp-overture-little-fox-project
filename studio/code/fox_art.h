@@ -24,13 +24,13 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-typedef struct { uint32_t at; uint16_t w, h; int16_t ox, oy; } FoxPic;            // where its bytes start, its size, and its joint
-typedef struct { const uint32_t *cells; const uint16_t *kinds; uint16_t w, h; uint8_t layers, wide, up, down, side; } FoxTiles;
-typedef struct { int16_t pic; int32_t wide; } FoxBig;                             // a single picture, and after how much way it repeats, 1/256 dot
-typedef struct { int16_t pic; uint16_t from, letters; int32_t high, top; } FoxWords;
+typedef struct { uint32_t at; fox_u16 w, h; fox_i16 ox, oy; } FoxPic;            // where its bytes start, its size, and its joint
+typedef struct { const uint32_t *cells; const fox_u16 *kinds; fox_u16 w, h; fox_u8 layers, wide, up, down, side; } FoxTiles;
+typedef struct { fox_i16 pic; int32_t wide; } FoxBig;                             // a single picture, and after how much way it repeats, 1/256 dot
+typedef struct { fox_i16 pic; fox_u16 from, letters; int32_t high, top; } FoxWords;
 typedef struct {
-  const uint32_t *pixels; const FoxPic *pic; const uint32_t *placed; const uint16_t *steps, *rig_from; const FoxTiles *tiles; const FoxBig *big;
-  const FoxWords *words; const uint16_t *ends; const uint16_t *palette; uint8_t back, fine;
+  const uint32_t *pixels; const FoxPic *pic; const uint32_t *placed; const fox_u16 *steps, *rig_from; const FoxTiles *tiles; const FoxBig *big;
+  const FoxWords *words; const fox_u16 *ends; const fox_u16 *palette; fox_u8 back, fine, halves;   // halves: two dots a byte
 } FoxArt;
 
 // All of it is read as whole words: the flash of an ESP8266 allows nothing else
@@ -42,13 +42,14 @@ static inline uint8_t fox_shade(uint8_t light, int x, int y, uint8_t bits) {    
 typedef struct { const FoxArt *a; void *to; int32_t w, top, rows; } FoxPen_;
 typedef struct { int32_t stop, row, high, top; } FoxCut_;                           // for words that appear letter by letter
 static inline int32_t fox_sin_(int32_t r) {                                          // 1/16 degree -> 1/32768
-  static const uint16_t q[92] = {0,572,1144,1715,2286,2856,3425,3993,4560,5126,5690,6252,6813,7371,7927,8481,9032,9580,10126,10668,11207,11743,12275,12803,13328,13848,14365,14876,15384,15886,16384,16877,17364,17847,18324,18795,19261,19720,20174,20622,21063,21498,21926,22348,22763,23170,23571,23965,24351,24730,25102,25466,25822,26170,26510,26842,27166,27482,27789,28088,28378,28660,28932,29197,29452,29698,29935,30163,30382,30592,30792,30983,31164,31336,31499,31651,31795,31928,32052,32166,32270,32365,32449,32524,32588,32643,32688,32723,32748,32763,32768,32763};
+  static const fox_u16 q[92] = {0,572,1144,1715,2286,2856,3425,3993,4560,5126,5690,6252,6813,7371,7927,8481,9032,9580,10126,10668,11207,11743,12275,12803,13328,13848,14365,14876,15384,15886,16384,16877,17364,17847,18324,18795,19261,19720,20174,20622,21063,21498,21926,22348,22763,23170,23571,23965,24351,24730,25102,25466,25822,26170,26510,26842,27166,27482,27789,28088,28378,28660,28932,29197,29452,29698,29935,30163,30382,30592,30792,30983,31164,31336,31499,31651,31795,31928,32052,32166,32270,32365,32449,32524,32588,32643,32688,32723,32748,32763,32768,32763};
   r %= 5760; if (r < 0) r += 5760;
   const int neg = r >= 2880; if (neg) r -= 2880; if (r > 1440) r = 2880 - r;
   const int32_t i = r >> 4, v = q[i] + (((int32_t)q[i + 1] - q[i]) * (r & 15)) / 16; return neg ? -v : v;
 }
 // One picture through the matrix m: 1/65536 pixel of the screen for a pixel of the picture
 static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m, uint32_t alpha, const FoxCut_ *cut) {
+  FOX_POLL();
   const int64_t det = m[0] * m[3] - m[1] * m[2]; if (det > -65536 && det < 65536) return;
   int64_t x0 = INT64_MAX, x1 = INT64_MIN, y0 = INT64_MAX, y1 = INT64_MIN;
   for (int k = 0; k < 4; k++) {
@@ -67,9 +68,10 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
   const int32_t du = (int32_t)(m[3] * 4294967296LL / det), dv = (int32_t)(-m[1] * 4294967296LL / det), eu = (int32_t)(-m[2] * 4294967296LL / det), ev = (int32_t)(m[0] * 4294967296LL / det);
   const int64_t dx = l * 65536 + 32768 - m[4], dy = t * 65536 + 32768 - m[5];
   int64_t U = ((du * dx + eu * dy) >> 16) + (int64_t)p->ox * 65536, V = ((dv * dx + ev * dy) >> 16) + (int64_t)p->oy * 65536;
-  const uint32_t w = (uint32_t)p->w << 16, h = (uint32_t)p->h << 16; const uint32_t *px = g->a->pixels; const uint16_t *pal = g->a->palette;
+  const uint32_t w = (uint32_t)p->w << 16, h = (uint32_t)p->h << 16; const uint32_t *px = g->a->pixels; const fox_u16 *pal = g->a->palette; const uint32_t halves = g->a->halves;
   uint32_t have = UINT32_MAX, four = 0;
   for (int64_t y = t; y < b; y++, U += eu, V += ev) {
+    FOX_POLL();
     if (U < -2000000000LL || U > 2000000000LL || V < -2000000000LL || V > 2000000000LL) continue;
     int32_t u = (int32_t)U, v = (int32_t)V, n = (int32_t)(r - l); const uint32_t at = (uint32_t)((y - g->top) * g->w + l);
     if (!dv && (uint32_t)v >= h) continue;
@@ -77,11 +79,12 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
     for (; n; n--, u += du, v += dv, o8++, o16++) {
       if ((uint32_t)u >= w || (uint32_t)v >= h) continue;
       const uint32_t i = p->at + (uint32_t)(v >> 16) * p->w + (uint32_t)(u >> 16);
-      if (i >> 2 != have) { have = i >> 2; four = px[have]; }
-      const uint32_t c = four >> ((i & 3) * 8) & 255u; if (!c) continue;
+      uint32_t c;
+      if (halves) { if (i >> 3 != have) { have = i >> 3; four = px[have]; } c = four >> ((i & 7) * 4) & 15u; if (!c) continue; c = (c - 1u) * 18u + ((c - 1u) >> 2); }
+      else { if (i >> 2 != have) { have = i >> 2; four = px[have]; } c = four >> ((i & 3) * 8) & 255u; if (!c) continue; }
       if (cut) { const int32_t row = ((v >> 8) - cut->top) / cut->high; if (row > cut->row || (row == cut->row && (u >> 16) >= cut->stop)) continue; }
       if (!pal) *o8 = (uint8_t)(alpha >= 255 ? (int32_t)c : *o8 + ((((int32_t)c - *o8) * (int32_t)alpha) >> 8));
-      else if (alpha >= 255) *o16 = pal[c];
+      else if (alpha >= 255) *o16 = (uint16_t)pal[c];
       else {
         const uint32_t q = alpha >> 3, f = ((uint32_t)pal[c] | (uint32_t)pal[c] << 16) & 0x07E0F81Fu, k = ((uint32_t)*o16 | (uint32_t)*o16 << 16) & 0x07E0F81Fu, z = (k + (((f - k) * q) >> 5)) & 0x07E0F81Fu;
         *o16 = (uint16_t)(z | z >> 16);
@@ -120,8 +123,8 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
     x0 -= t->side; x1 += t->side; y0 -= t->down; y1 += t->up;
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
-    if (x1 >= t->w) x1 = t->w - 1;
-    if (y1 >= t->h) y1 = t->h - 1;
+    if (x1 >= (int32_t)t->w) x1 = (int32_t)t->w - 1;
+    if (y1 >= (int32_t)t->h) y1 = (int32_t)t->h - 1;
     for (uint32_t l = 0; l < t->layers; l++) for (int32_t y = y0; y <= y1; y++) for (int32_t x = x0; x <= x1; x++) {
       const uint32_t i = (l * t->h + (uint32_t)y) * t->w + (uint32_t)x; uint32_t k = t->wide ? fox_byte_(t->cells, i * 2) | fox_byte_(t->cells, i * 2 + 1) << 8 : fox_byte_(t->cells, i);
       if (!k) continue;
@@ -134,8 +137,8 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
   m[4] = e[4]; m[5] = e[5];
   if (s->kind == FOX_TEXT) {
     const FoxWords *w = a->words + s->item; if (w->pic < 0 || !s->letters) return;
-    if (s->letters < 0 || s->letters >= w->letters) { fox_blit_(g, a->pic + w->pic, m, s->visible, NULL); return; }
-    const uint16_t end = a->ends[w->from + s->letters - 1]; const FoxCut_ cut = {end & 4095, end >> 12, w->high, w->top}; fox_blit_(g, a->pic + w->pic, m, s->visible, &cut); return;
+    if (s->letters < 0 || s->letters >= (int32_t)w->letters) { fox_blit_(g, a->pic + w->pic, m, s->visible, NULL); return; }
+    const uint32_t end = a->ends[w->from + s->letters - 1]; const FoxCut_ cut = {(int32_t)(end & 4095u), (int32_t)(end >> 12), w->high, w->top}; fox_blit_(g, a->pic + w->pic, m, s->visible, &cut); return;
   }
   const FoxBig *b = a->big + s->what; if (b->pic < 0) return;
   if (!s->repeats) { fox_blit_(g, a->pic + b->pic, m, s->visible, NULL); return; }
@@ -145,9 +148,9 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
 }
 // Draws `rows` rows from `top` on into `to`: uint16_t with a palette, uint8_t without
 static inline void fox_paint(const FoxPlayer *p, const FoxArt *a, uint32_t now, void *to, int16_t top, int16_t rows) {
-  const FoxPen_ g = {a, to, p->scene->w, top, rows}; const uint32_t n = (uint32_t)p->scene->w * (uint32_t)rows;
-  if (a->palette) for (uint32_t i = 0; i < n; i++) ((uint16_t *)to)[i] = a->palette[0];
-  else for (uint32_t i = 0; i < n; i++) ((uint8_t *)to)[i] = a->back;
+  const FoxPen_ g = {a, to, (int32_t)p->scene->w, top, rows}; const uint32_t n = (uint32_t)p->scene->w * (uint32_t)rows;
+  if (a->palette) for (uint32_t i = 0; i < n; i++) { ((uint16_t *)to)[i] = (uint16_t)a->palette[0]; if (!(i & 255u)) FOX_POLL(); }
+  else for (uint32_t i = 0; i < n; i++) { ((uint8_t *)to)[i] = (uint8_t)a->back; if (!(i & 255u)) FOX_POLL(); }
   fox_draw(p, now, fox_sprite_, (void *)(uintptr_t)&g);
 }
 #ifdef __cplusplus

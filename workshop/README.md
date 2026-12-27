@@ -22,7 +22,7 @@ Checked in the emulator (espemu main, `36cf93e`), 181 seconds:
 
 ## Jobs that somebody can take
 
-1. **Pack the art.** The program uses 831 of the 960 KB that the ESP8266 can see at once, and 680 KB of it is art: one byte a dot, 4 bits light and 4 bits cover. About half of the dots are empty. Skipping empty runs and storing solid dots in 4 bits would halve it (counted, not built).
+1. **Pack the art further.** Pictures are cut to their edges, which took the program from 940 to 768 KB of the 960 that the ESP8266 can see at once. What is left inside the edges: storing solid dots in 4 bits and skipping empty runs would save about 240 KB more (counted, not built).
    Where: `words`/`emit` in `overture/gen.py`; `blit`, `piece`, `stretch` and `strip` in `overture/scenes.c`.
    Watch out for: `mirror`, zoom, strips that wrap around, and flash that can only be read in whole 32-bit words.
    Done when: `v.raw` from `look.sh` has the same md5 as before (`b2a4a247f69ae03766753f3d5b427bc6`) and `chip.sh` is not slower.
