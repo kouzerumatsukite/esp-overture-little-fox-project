@@ -339,6 +339,24 @@ static void clarinet(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t b
   const int32_t since = i ? b - (int32_t)steps[i - 1u][0] : 999, up = (p == 5u || p == 9u) && since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // tadaa, and: huh?!
   place(px, p < 8u ? &kouzy_pull : &kouzy_ready, p & 7u, x, bottom - up, 256);
 }
+// Hers. It was all around him the whole time. She is drawn mirrored, so that she looks at him.
+static void her_play(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bottom) {
+  place(px, &cutiedot_play, breath(b + B(1.5)), x - (s->voice_since[0] < 130), bottom, 256);
+  fly_notes(px, s, 0, x - 22, bottom - 26, -2);
+}
+static void flute(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bottom) {
+  static const uint32_t steps[][2] FLASH = {   // until this beat, this picture: 0-7 pull, 8-15 ready
+    {(uint32_t)B(178.2), 98}, {(uint32_t)B(178.4), 0}, {(uint32_t)B(178.7), 1}, {(uint32_t)B(178.9), 2}, {(uint32_t)B(179.1), 3}, {(uint32_t)B(179.4), 4}, {(uint32_t)B(180.1), 5}, {(uint32_t)B(180.4), 6}, {(uint32_t)B(180.7), 10}, {(uint32_t)B(181), 11},
+    {(uint32_t)B(183.3), 99}, {(uint32_t)B(183.6), 11}, {(uint32_t)B(184.4), 7}, {(uint32_t)B(185.5), 8}, {(uint32_t)B(186.4), 4}, {(uint32_t)B(187.5), 5}, {(uint32_t)B(187.9), 6}, {(uint32_t)B(188.2), 9}, {(uint32_t)B(188.4), 10}, {(uint32_t)B(188.7), 13},
+    {(uint32_t)B(189), 12}, {(uint32_t)B(1000), 99}};
+  uint32_t i = 0;
+  while (b >= (int32_t)steps[i][0]) ++i;
+  const uint32_t p = steps[i][1];
+  if (p == 99u) { her_play(px, s, b, x, bottom); return; }
+  if (p == 98u) { (void)act(px, CUTIEDOT, x, bottom, b, 256); return; }   // first she waves
+  const int32_t since = i ? b - (int32_t)steps[i - 1u][0] : 999, up = p == 5u && since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // tadaa
+  place(px, p < 8u ? &cutiedot_pull : &cutiedot_ready, p & 7u, x, bottom - up, 256);
+}
 static void close_up(uint8_t *px, const Sync *s, int32_t b) {   // the clarinet is small, so there is a second picture of it
   const int32_t in = smooth(least((b - B(170.3)) * 2, (B(173.8) - b) * 2)), left = W + 2 - (in * 48 >> 8);
   if (in <= 0) return;
@@ -398,6 +416,7 @@ static void world(uint8_t *px, const Sync *s, int32_t b) {
   const int32_t steps = wx * 8 / 26;                    // eight frames are two steps
   if (clearing && b >= B(165) && b < B(187.5)) clarinet(px, s, b, fx, fy + 2);
   else if (!moving && act(px, KOUZY, fx, fy + 2, b, 256)) {}
+  else if (b >= B(191.5)) play(px, s, b, fx, fy + 2);  // together
   else if (b >= B(187.5)) place(px, &kouzy_front, (uint32_t)(b >> 6) & 3u, fx, fy + 2, 256);
   else if (moving && p >> 24) {
     place(px, b >= B(108) ? &kouzy_scare : wx < 23 * 16 || how == WALK ? &kouzy_hop : &kouzy_jump, (p >> 24) - 1u, fx, fy + 3, 256);   // small jumps with a small smile, and none in the dark wood
@@ -410,9 +429,9 @@ static void world(uint8_t *px, const Sync *s, int32_t b) {
     const int32_t come = between(b, B(174), B(177.3)), x = W + 26 - (come * 70 >> 8) + aside(b);
     mirror = 1;                                         // she looks at him
     if (come < 256) fox(px, &she_trots, (uint32_t)(b >> 5) & 7u, x, fy + 4, 256);
-    else if (!act(px, CUTIEDOT, x, fy + 2, b, 256)) place(px, b >= B(187.5) ? &cutiedot_front : &cutiedot_walk, b >= B(187.5) ? (uint32_t)(b >> 6) & 3u : 0u, x, fy + (b >= B(187.5) ? 2 : 3), 256);
+    else flute(px, s, b, x, fy + 2);
     mirror = 0;
-    if (b >= B(176) && b < B(192)) fly_notes(px, s, 0, x + 4, fy - 30, -1);
+    if (b >= B(176) && b < B(181)) fly_notes(px, s, 0, x + 4, fy - 30, -1);
   }
   if (!wood && !clearing && night < 200) petals(px, s, camx, 6 + (b > B(80) ? 10 : 0));
   if (open > 60) petals(px, s, 0, open / 14);
@@ -559,10 +578,12 @@ static void everyone(uint8_t *px, const Sync *s, int32_t b) {
     const int32_t high = size_of(sn((uint32_t)b * 2u)) * 7 >> 14;
     place(px, &kouzy_poses, 11, 42, 48 - high, 256); mirror = 1; place(px, &cutiedot_poses, 11, 86, 48 - (7 - high), 256); mirror = 0;
   } else {
-    if ((b >= B(210) && b < B(217)) || b >= B(255)) play(px, s, b, 46 + over, low);   // while she tells the story, and at the very end
+    const int32_t both = b >= B(255);                   // at the very end
+    if ((b >= B(210) && b < B(217)) || both) play(px, s, b, 46 + over, low);   // and he while she tells the story
     else if (!act(px, KOUZY, 46 + over, low, b, 256)) place(px, &kouzy_front, (uint32_t)beat, 46 + over, low - hop, 256);
     mirror = 1;
-    if (!act(px, CUTIEDOT, 83 + over, low, b, 256)) place(px, &cutiedot_front, (uint32_t)((beat + 2) & 3), 83 + over, low - (3 - hop), 256);
+    if (both || (b >= B(205) && b < B(210)) || (b >= B(223.5) && b < B(234))) her_play(px, s, b, 83 + over, low);   // so THAT was the noise
+    else if (!act(px, CUTIEDOT, 83 + over, low, b, 256)) place(px, &cutiedot_front, (uint32_t)((beat + 2) & 3), 83 + over, low - (3 - hop), 256);
     mirror = 0;
   }
   for (int32_t i = 0; i < 26; ++i) {                    // confetti
