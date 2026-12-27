@@ -215,7 +215,8 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
   <button data-x="big" data-in="rig"><b>Big strip</b><small>PNG in full colour and full size, all frames side by side.</small></button>
   <button data-x="map" data-in="tiles"><b>This map</b><small>JSON with its metatiles and your own tiles. Import adds it to a project.</small></button>
   <button data-x="mappng" data-in="tiles"><b>Picture of this map</b><small>PNG in full colour, 48 pixels a tile.</small></button>
-  <button data-x="scenec" data-in="scene"><b>This scene for code (C)</b><small>A .h file with all elements, keys and triggers. With studio/code/fox_scene.h your program can play it and fire the triggers with arguments.</small></button>
+  <button data-x="sceneart" data-in="scene"><b>This scene for ESP8266 and ESP32 (C)</b><small>One .h file with keys, triggers and pictures, in the shades or colours of the preview. Only what the scene uses goes in. Needs fox_scene.h and fox_art.h from studio/code.</small></button>
+  <button data-x="scenec" data-in="scene"><b>Only keys and triggers (C)</b><small>The same without pictures, for a program that draws its own. Needs only fox_scene.h.</small></button>
   <button data-x="scenegif" data-in="scene"><b>Animated GIF</b><small>The scene as the preview shows it now, made bigger for small screens.</small></button>
   <button data-x="scenepng" data-in="scene"><b>Picture of this moment</b><small>PNG, in the real size of the screen.</small></button></div></dialog>
 <dialog id="dslice"><div class="head"><h2>Cut a tileset into tiles</h2><button data-close>Close</button></div>
@@ -231,5 +232,5 @@ dialog h2{font:600 24px/1.1 "Pixelify Sans",Figtree,sans-serif;color:var(--gold)
   <p class="hint" id="cuthint" style="margin-top:8px">Choose a picture, then draw around one part.</p></div></div></dialog>
 
 <script src="parts.js"></script><script src="tiles-data.js"></script>
-<script src="common.js"></script><script src="rig.js"></script><script src="tiles.js"></script><script src="scene.js"></script><script src="files.js"></script>
+<script src="common.js"></script><script src="rig.js"></script><script src="tiles.js"></script><script src="scene.js"></script><script src="pack.js"></script><script src="files.js"></script>
 </body></html>

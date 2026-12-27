@@ -22,27 +22,30 @@ The preview shows the real picture of the screen: OLED (1, 2, 3 or 4 bits, so 2 
 
 An element can wait for a trigger instead of playing from the beginning. A trigger has a name, can hide its elements again after some time, and accepts the arguments you tick: position, first frame, speed, size, turn, visibility, mirror. Flags on the timeline fire it for trying out, each with its own values, and "Fire" works while the scene plays.
 
-**Export → This scene for code (C)** writes a header with all keys and triggers, and [`code/fox_scene.h`](code/fox_scene.h) plays it on the chip. It has no memory of its own and uses whole numbers only. It tells your function what to draw, where, how big, how far turned and which frame, and the drawing is up to you.
+**Export → This scene for ESP8266 and ESP32 (C)** writes one header with keys, triggers and pictures. **Only what the scene uses goes in**: rigs that nobody plays, hidden elements, unused parts and tiles stay out, pictures are cut to their edges, and the same picture is kept once. The export says how much that is; the little walk needs 42 KB for an OLED and 158 KB for a 320 × 240 TFT.
+
+[`code/fox_scene.h`](code/fox_scene.h) plays it, and [`code/fox_art.h`](code/fox_art.h) draws it, a few rows at a time, with turned and scaled parts, in shades for an OLED or RGB565 for a TFT. Both use whole numbers only and no memory of their own.
 
 ```c
-#include "fox_scene.h"
 #include "a_walk_in_the_forest.h"
 FoxPlayer play;
-
-void sprite(const FoxSprite *s, void *user) { /* draw s->what, frame s->frame, at s->x / 256, s->y / 256 */ }
+static uint16_t rows[320 * 16];                               // uint8_t for an OLED
 
 fox_begin(&play, &a_walk_in_the_forest, millis());
 
 FoxArgs a = fox_args(); a.has = FOX_X | FOX_START; a.x = 90; a.start = 3;
 fox_fire(&play, A_WALK_IN_THE_FOREST_HELLO, millis(), &a);    // NULL instead of &a: its own values
 
-fox_draw(&play, millis(), sprite, NULL);                      // once a picture
+const uint32_t now = millis();                                // the same time for the whole picture
+for (int y = 0; y < 240; y += 16) { fox_paint(&play, &a_walk_in_the_forest_art, now, rows, y, 16); send(rows, y, 16); }
 ```
+
+**Only keys and triggers (C)** leaves the pictures out, for a program that draws its own: `fox_draw(&play, now, sprite, NULL)` tells your function what to draw, where, how big, how far turned and which frame.
 
 What a trigger does not accept is ignored. A rig's frames can be exported as a colour strip or as an RGB565 array.
 
 ## How it is made
 
-`common.js` (pictures, bending, maps, project, undo), `rig.js`, `tiles.js`, `scene.js`, `files.js` (import, export, sheet cutter, start). `make-parts.py` and `make-tiles.py` cut `parts.js` and `tiles-data.js` out of the sheets in `../sheets`. `make-list.py` writes `files.json`, the list for when GitHub cannot be asked.
+`common.js` (pictures, bending, maps, project, undo), `rig.js`, `tiles.js`, `scene.js`, `pack.js` (pictures for the chip), `files.js` (import, export, sheet cutter, start). `make-parts.py` and `make-tiles.py` cut `parts.js` and `tiles-data.js` out of the sheets in `../sheets`. `make-list.py` writes `files.json`, the list for when GitHub cannot be asked.
 
-Tested in Chrome with mouse and touch. The C player was compared with the studio at 65 moments of a scene with triggers, zoom, slopes and every kind of movement: 544 sprites, all with the same frame. It has not run on a real board yet.
+Tested in Chrome with mouse and touch. The C player was compared with the studio at 65 moments of a scene with triggers, zoom, slopes and every kind of movement: 544 sprites, all with the same frame. What it draws was compared with the preview (Antialias and Bilinear off) at 29 moments each on two screens: on average 1 to 5 of 100 pixels differ, where something lands one pixel beside. It has not run on a real board yet.
