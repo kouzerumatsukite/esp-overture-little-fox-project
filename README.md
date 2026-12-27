@@ -1,0 +1,68 @@
+# Overture for a Small Fox
+
+The beginning of a game that does not exist yet, for an **ESP8266** and a small **OLED**. Three minutes, sixteen voices of music, one small golden fox who follows a tune into a dark wood.
+
+![Stills from the demo](docs/stills.png)
+
+- **Real greys** on an ordinary black and white SSD1306: 8 shades, 33 pictures a second
+- A small **tile engine**: the map and the story are text files, and the fox finds his own way over the hills
+- **Dialogues** with faces, moving letters and speech bubbles, all in time with the orchestra
+- **No SDK, no Wi-Fi, no operating system.** Just the bare chip.
+
+Story, art and direction by [Kouzy](https://github.com/kouzerumatsukite). Music and code by Claude. The song was made in the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker), and the greys come from [Minespclone](https://github.com/kouzerumatsukite/Minespclone).
+
+> **It has only run in an emulator so far.** If you try it on a real board, please tell us how it looks!
+
+## Try it
+
+Flash [`ready-to-flash/overture-demo.bin`](ready-to-flash) at address 0:
+
+    esptool.py --port /dev/ttyUSB0 write_flash 0x0 ready-to-flash/overture-demo.bin
+
+| Part | Pin of the ESP8266 |
+| --- | --- |
+| OLED SDA | **D7** (GPIO13) |
+| OLED SCL | **D6** (GPIO12) |
+| OLED VCC, GND | 3V3, GND |
+| Sound | GPIO3 (RX) |
+
+A piezo buzzer can go straight on the sound pin, a bare speaker or headphones cannot. The [player's README](https://github.com/kouzerumatsukite/esp32-macro-tracker/blob/main/esp8266/README.md) shows how to connect an amplifier. An OLED on D2 (SDA) and D1 (SCL) works too, but those pins are too slow for greys, so there it shows dots.
+
+**The FLASH button:** a tap changes between 4, 8 and 16 shades (more shades flicker more). Holding it for 0.6 s makes every plane 0.5 ms longer. Try that if dark bands move over the picture. The serial port (115200) says what is set.
+
+## Build it
+
+    ./build.sh          # makes build/overture-demo.bin
+
+Needs `xtensa-lx106-elf-gcc`, esptool, node, and python3 with numpy, opencv-python and cairocffi. `GREY_BITS=2|3|4` sets the shades at the start. `GREY_SPI_DIV=10` is the speed of the OLED: if the picture has wrong dots, try 16 or 20.
+
+`PC=1 ./build.sh` makes `build/overture/host` instead, which draws the same pictures into a file.
+
+## Change it
+
+No C needed for these, just build again:
+
+- [`overture/world.txt`](overture/world.txt) is the map, a letter for every tile.
+- [`overture/story.txt`](overture/story.txt) says who says what and when, with which face, how Kouzy moves, and which effects appear. Times are beats of the song, so the story slows down and rushes with the orchestra. The top of the file lists everything, and mistakes are reported with their line number.
+- [`overture/art/`](overture/art) has every picture as a PNG with transparency, frames side by side. `FRAMES` in `overture/gen.py` says how many.
+
+The orchestra: a fox plays the violin, a rabbit the cello, a badger the bass, a deer the horn, an owl the trumpet, a squirrel the harp, a raccoon the drum and a mouse the cymbals. Each of them plays when their voice of the song does. The clarinet is Kouzy, and the flute is a secret until the fifth scene.
+
+## Help with it
+
+[`workshop/README.md`](workshop/README.md) has the state of things, open jobs for coders, writers and artists, and the tools for testing.
+
+## What is where
+
+| Folder | |
+| --- | --- |
+| `overture/` | The demo: scenes, story, map, pictures |
+| `engine/` | Greys (`grey.c`, `quant.c`), sprites and transitions (`draw.h`), music sync (`sync.c`), and `main.c` |
+| `player/` | Start-up code and the sound player, from the tracker |
+| `music/` | The song and what packs it, from the tracker |
+| `sheets/` | Kouzy's original sheets |
+| `workshop/` | Notes and tools |
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Credits for the start-up code are in [CREDITS.md](CREDITS.md).

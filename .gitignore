@@ -1,0 +1,5 @@
+build/
+__pycache__/
+/workshop/test/out/
+/workshop/cut/preview.png
+/workshop/cut/stitched.png

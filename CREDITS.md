@@ -1,0 +1,29 @@
+# Credits
+
+## Start-up code (`player/`)
+
+From [Minespclone](https://github.com/kouzerumatsukite/Minespclone), Copyright (c) 2026 Kouzerumatsukite, and [nosdk8266](https://github.com/cnlohr/nosdk8266), Copyright (c) 2016 CNLohr, both under the MIT License:
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## From the ESP32 Macro Tracker
+
+`player/` and `music/` are from the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker), Copyright (c) 2026 Kouzerumatsukite, MIT License, taken at commit `0fa5344`. The only change is in `music/song-to-c.mjs`, which packs this one song instead of all of them.
+
+The small font "kouzuNx7" in `player/font.c` is by Kouzerumatsukite, from Minespclone.
