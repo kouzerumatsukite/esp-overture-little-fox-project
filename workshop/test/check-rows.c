@@ -16,8 +16,35 @@ static void check(const char *test, int sheet, int frame) {
   }
 }
 
+static void check_jump(const char *test) {
+  check(test, mirror, 11);
+  for (size_t i = 0; i < sizeof want; ++i) if (want[i]) return;
+  fprintf(stderr, "%s drew an empty fox (mirror %d)\n", test, mirror);
+  exit(1);
+}
+
 int main(int argc, char **argv) {
   if (argc != 2) return 2;
+  // Zero is the default (no local ceiling). Moving the camera down must
+  // produce the same image as drawing at the translated origin, also when
+  // the entire untransformed sprite lies above row zero.
+  for (mirror = 0; mirror < 2; ++mirror) {
+    memset(got, 0, sizeof got); memset(want, 0, sizeof want);
+    const Art *fox = mirror ? &cutiedot_poses : &kouzy_poses;
+    eye_set(256, 0, 46 * 256);
+    place(got, fox, 11, 64, 0, 256);
+    eye_set(256, 0, 0);
+    place(want, fox, 11, 64, 46, 256);
+    check_jump("translated jump");
+    // The finale uses an anchor at the paws and a smaller scale.
+    memset(got, 0, sizeof got); memset(want, 0, sizeof want);
+    eye_set(199, 64 * 256, 46 * 256);
+    place(got, fox, 11, 0, 0, 256);
+    eye_set(199, 64 * 256, 46 * 256 - 48 * 199);
+    place(want, fox, 11, 0, 48, 256);
+    check_jump("scaled jump");
+  }
+  eye_set(256, 0, 0); mirror = 0;
   for (int id = 0; id < atoi(argv[1]); ++id) {
     const Art *a = all_arts[id];
     const int w = (int)a->w, h = (int)a->h;

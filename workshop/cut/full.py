@@ -85,9 +85,10 @@ np.savez_compressed('trace/letters',**{str(i):o for i,o in enumerate(big)})
             for q in f: g=q[...,:3].max(2,keepdims=True)/255.; q[...,:3]=(np.array([250,240,90])*g).astype(np.uint8)
         np.savez_compressed(f'{cut}trace/her-{n}',**{str(i):q for i,q in enumerate(f)})
     for n in names+sorted(f[:-4] for f in os.listdir(cut+'trace') if f.startswith('her-')):
-        if n in('frame-text','curtains','kouzy-asleep','cutiedot-asleep'): continue
+        if n in('frame-text','curtains','kouzy-asleep','cutiedot-asleep','woodland-stage','twilight-bay'): continue
         if not os.path.exists(f'{cut}trace/{n}.npz'): missing.append(n); continue
         f=load(n); im=np.concatenate(f,1); im[...,:3][im[...,3]<3]=0
         ok,b=cv2.imencode('.webp',im,[cv2.IMWRITE_WEBP_QUALITY,86]); open(f'{out}/{n}.webp','wb').write(b.tobytes()); total+=len(b); sizes[n]=(im.shape[1]//K//len(f),im.shape[0]//K,len(f),len(b))
     print(len(sizes),'pictures,',total//1024,'KB; without a drawing:',missing); json.dump(sizes,open(tmp+'/sizes.json','w'))
     subprocess.run(['bash',here+'/sleepers.sh'],check=True)
+    subprocess.run(['bash',here+'/stage.sh'],check=True)

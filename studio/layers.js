@@ -41,4 +41,6 @@ var DEMO_LAYERS=[
  ['world-notes','World: flying notes','World',{x:['Across',24],y:['Down',24],r:['Drift',3],n:['Voice',2],mir:'Counted from Kouzy'}],
  ['world-plants','World: plants close to us','World',{}],
  ['world-lamp','World: light of his halo','World',{}],
+ ['fireflies','Fireflies','Weather',{y:['Centre row',25],r:['Spread in pixels',12],n:['How many (up to 24)',10],o:['Light %',85],mir:'Follow the forest'}],
+ ['concert','Woodland soloists and spotlights','Stage',{o:['Light %',90]}],
 ].map(([id,name,who,is])=>({id,name,who,is}));

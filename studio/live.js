@@ -22,7 +22,17 @@ function song(){if(!J)return;const one=tab==='scene'&&L.alone(S),parts=one?[{bea
  const names=[...new Set(parts.map(p=>p.song))],songs=names.map(n=>{const f=fileOf(n);if(!f)return null;const k=f.id+'|'+f.rows;try{return packed_[k]||(packed_[k]=L.read(f.file,f.rows))}catch(e){L.songBad=e.message;return null}});L.solo=one;L.songs=songs;L.song=songs[0];
  beats=STORY.beatsOf(parts,n=>songs[names.indexOf(n)]?songs[names.indexOf(n)].beats:D.beats);L.beats=beats;L.parts=parts.map(p=>({...p,name:fileOf(p.song)?fileOf(p.song).name:'Overture for a Small Fox'}));L.load=songs.some(Boolean)||parts.length>1?[]:D.load;
  // in the memory of the C code: the beats, where songs begin, a Song struct for each, and what the songs are made of
- const n=beats.length,cues=parts.slice(1).flatMap(p=>[Math.round(p.ms/STEP),65536|names.indexOf(p.song),0]),head=n+cues.length+names.length*20,size=head+songs.reduce((a,q)=>a+(q?q.words.length:0),0),at=space(size,'songs'),u=new Uint32Array(x.memory.buffer,at,size),list=n+cues.length;u.set(beats.map(b=>Math.round(b)));u.set(cues,n);let to_=head;
+ const n=beats.length,cues=parts.slice(1).flatMap(p=>[Math.round(p.ms/STEP),65536|names.indexOf(p.song),0]),head=n+cues.length+names.length*20,size=head+songs.reduce((a,q)=>a+(q?q.words.length:0),0),at=space(size,'songs'),u=new Uint32Array(x.memory.buffer,at,size),list=n+cues.length;
+ // Match gen.py's packed clock for drawing. Keep the original timestamps
+ // for sound, scene origins and the editor. Python rounds ties to even.
+ const unit=beats.at(-1)<260000?4:16;
+ const clockBeats=beats.map(b=>{
+   const t=b/unit,lo=Math.floor(t);
+   return unit*(t-lo===.5?lo+(lo&1):Math.round(t));
+ });
+ // A custom song can have cues closer than the chip's clock resolution.
+ u.set(clockBeats.some((b,i)=>i&&b<=clockBeats[i-1])?beats.map(Math.round):clockBeats);
+ u.set(cues,n);let to_=head;
  songs.forEach((q,i)=>{if(!q){u.fill(0,list+i*20,list+i*20+20);return}const from_=to_;u.set(q.words,from_);u.set(q.song(w=>at+(from_+w)*4),list+i*20);to_+=q.words.length});x.live_beat_table(at,n-1);x.live_cues(at+n*4,cues.length/3);
  TOTAL=L.total=many();L.done=0;L.peaks=new Uint8Array(TOTAL);buffer=null;wave=new Float32Array(TOTAL*480);x.live_start(at+list*4);src=null;const t=++turn;setTimeout(()=>listen(t))}
 // ---- Sounds: a bank of macros. The page renders each of them once and mixes them with the song, which on the chip is done by engine/sounds.c ----

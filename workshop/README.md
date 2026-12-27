@@ -11,7 +11,9 @@ How the demo is wired, built and changed is in the [main README](../README.md). 
 
 These need gcc and ffmpeg as well.
 
-## Scene check · 28 December 2026 WITA
+## Scene check · 28 December 2026, 07:41 WITA
+
+The woodland theatre and twilight bay share one 8:3 composition across both displays. Run `bash workshop/cut/stage.sh` from the root to turn the two source paintings in `sheets/` into 128 × 48 OLED layers and 1024 × 384 Studio layers. Keep the theatre floor at the bottom and the bay horizon near row 31. The moon, reflections, spotlights and performers move separately.
 
 The sleeping pair in `sheets/sleeping-foxes.png` supplies both displays. Run `bash workshop/cut/sleepers.sh` with ImageMagick installed to remake just those poses. Each fox occupies 42 × 38 dots on the OLED and 336 × 304 pixels in Studio. Keep the canvas and paw baseline fixed when replacing the artwork. After editing the art or renderer, run `./build.sh && bash studio/make-live.sh` to refresh the compiled scene data.
 
@@ -20,11 +22,16 @@ Scrub these beats in the Studio show after a change. Check the full-colour and O
 | Beats | What to look for |
 |---|---|
 | 20, 27, 46 | The invitation clears the face. The title stands out. Kouzy enters the gate to the left of his portrait. |
-| 77–81, 108, 148 | Follow the landing and recovery. Branches pass behind Kouzy’s glasses. |
+| 77–81 | Follow the landing and recovery. Check the halo at the apex. |
+| 94.5–111 | Kouzy calls out in daylight. The camera rises past the treetops, follows the sunset and returns to him at the thunder. |
+| 118–159 | Check the peekaboo animals, the flinch at the last pair of eyes, then the shadow behind him in the chase. |
 | 177–192 | CutieDot waves and raises the flute. Both players keep their instruments through the exchange. |
-| 204, 233, 252 | The light follows the soloist. Both foxes stay in front of the confetti. |
-| 260–264 | Both foxes walk downhill before sitting by the water. |
+| 193–204, 218, 233, 246 | The eight players answer CutieDot. Check the owl, bunny, squirrel, raccoon and mouse in their own spotlights. |
+| 250–256 | The band fills two tiers. Both foxes jump in front of the confetti and settle together. Check their paws in OLED mode. |
+| 257–278 | Both foxes walk downhill before sitting together. The moon and its reflection drift right while the shore dims. |
 | 281, 284, 287, 289 | Check the two scarves and halos. The curtain leaves the last line visible before closing. |
+
+Scrub into each transition from both directions. Studio redraws both sides on a seek. The chip alternates which side it refreshes to stay within the frame budget. Studio also uses fractional transforms where the player rounds to fixed point. Small differences in motion and shading are expected. Studio uses the chip's beat rounding for the artwork and dialogue while keeping the original audio clock.
 
 ## Reproduce a rendering check
 
@@ -34,9 +41,9 @@ The test compares every dot of each art strip in both formats, checks clipping a
 
 | Revised scenes | Frames | MD5 of host video |
 |---|---:|---|
-| 4 shades | 8,890 | `ad156017d941cc0c93f60797177017dc` |
-| 8 shades | 8,890 | `452db6ff8f3ecc5471b3baccf184ecb7` |
-| 16 shades | 8,890 | `c8c65aa480fcef35455f4b1f6c065430` |
+| 4 shades | 8,890 | `7d94f4c976ad363b2730adc4de6bdb44` |
+| 8 shades | 8,890 | `ec135d957b276022731ec72d0f8ca1f7` |
+| 16 shades | 8,890 | `a730aba68327e5101a90b2bfcb2b0289` |
 
 To reproduce the last line, run `./workshop/test/look.sh 54 140 185 286` and `md5sum workshop/test/out/v.raw`. A changed story or new drawing can legitimately change the digest.
 

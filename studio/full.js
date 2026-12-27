@@ -8,7 +8,7 @@ const K=8,W=128*K,H=48*K,mk=()=>{const c=newCanvas(W,H);return c.getContext('2d'
 let sky=0,day=0,group=-1;const HAZE=[172,158,226],shade=()=>day>.02&&(F.now==='world-hills'||F.now==='heavens')?DARK.map((c,i)=>Math.round(c+(HAZE[i]-c)*day)):DARK;   // far away by day it gets hazy, not dark
 const F={on:false,missing:0,again:null},art=new Map,pics={};let clip=null,x=null,tint=[255,240,218];
 // What the light of a layer looks like in colour
-const TINT={mist:[206,190,240],gradient:[205,130,190],box:[110,96,170],'world-lamp':[255,214,140],glow:[255,214,140],rays:[255,226,150],moonlight:[255,240,190],petals:[255,190,214],confetti:[255,214,110],ring:[190,240,255],eyes:[255,226,90],asleep:[255,250,235]},DARK=[10,3,20];
+const TINT={concert:[255,215,136],fireflies:[255,231,123],mist:[206,190,240],gradient:[205,130,190],box:[110,96,170],'world-lamp':[255,214,140],glow:[255,214,140],rays:[255,226,150],moonlight:[255,240,190],petals:[255,190,214],confetti:[255,214,110],ring:[190,240,255],eyes:[255,226,90],asleep:[255,250,235]},DARK=[10,3,20];
 function pic_(n){let p=pics[n];if(!p){p=pics[n]=new Image;p.ok=false;p.onload=()=>{p.ok=true;loading--;if(F.again)F.again()};p.onerror=()=>{p.bad=true;loading--};loading++;p.src='full/'+n+'.webp'}return p}
 // A drawing that is on stage is kept as a canvas, or some browsers unpack its file again for every picture. The ones not seen for the longest time go
 let loading=0,room=0;const held=new Map;function ready(p){let c=held.get(p);if(c)held.delete(p);else{c=newCanvas(p.naturalWidth,p.naturalHeight);c.getContext('2d').drawImage(p,0,0);room+=c.width*c.height;for(const[q,o]of held){if(room<4e7)break;held.delete(q);room-=o.width*o.height;o.width=o.height=1}}held.set(p,c);return c}
@@ -31,7 +31,7 @@ const env={
  hi_image(at,part,frame,sx,sy,sw,sh,dx,dy,dw,dh,light,see,flags){
   flush();const a=art.get(at);if(!a)return;let n=a.n,p;if(flags&2&&LIVE_DATA.hers.includes(n))p=pic_('her-'+n);if(!p||p.bad)p=pic_(n);if(!p.ok){if(!p.bad)F.missing++;return}
   if(part){frame=a.frame;sw=p.naturalWidth/K/a.f;sh=p.naturalHeight/K;const s=flags<<16>>24;dx+=((flags&1?48-sw:0)+s)*dw;dh=sh*dw;dw=sw*dw}else frame%=a.f;
-  const w=a.part?sw:a.w,X=dx/256*K,Y=dy/256*K,DW=dw/256*K,DH=dh/256*K;if(X>=W||Y>=H||X+DW<=0||Y+DH<=0)return;if(F.now==='world-sky'&&sky){if(n==='hills-day')light=Math.max(light,150);else if(day>0&&n==='sky-night'){see=Math.min(256,light*256/190);light=190}}light=Math.min(256,light);see=Math.min(256,see);if(light<=0||see<=0)return;
+  const w=a.part?sw:a.w,X=dx/256*K,Y=dy/256*K,DW=dw/256*K,DH=dh/256*K;if(X>=W||Y>=H||X+DW<=0||Y+DH<=0)return;light=Math.min(256,light);see=Math.min(256,see);if(light<=0||see<=0)return;
   const put=c=>{const smooth=Math.abs(DW-sw*K)>.01;c.imageSmoothingEnabled=smooth||X%1!==0||Y%1!==0;c.imageSmoothingQuality='medium';if(flags&1){c.save();c.translate(2*X+DW,0);c.scale(-1,1)}c.drawImage(p_,(frame*w+sx)*K,sy*K,sw*K,sh*K,X,Y,DW,DH);if(flags&1)c.restore()};
   const p_=ready(p),to_=group>=0?one_:main;if(group>=0){put(to_);return}
   main.save();if(clip){main.beginPath();main.rect(clip[0]*K,clip[1]*K,(clip[2]-clip[0])*K,(clip[3]-clip[1])*K);main.clip()}main.globalAlpha=see/256;
