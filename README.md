@@ -34,6 +34,22 @@ A piezo buzzer can go straight on the sound pin, a bare speaker or headphones ca
 
 **The FLASH button:** a tap changes between 4, 8 and 16 shades (more shades flicker more). Holding it for 0.6 s makes every plane 0.5 ms longer. Try that if dark bands move over the picture. The serial port (115200) says what is set.
 
+### On a colour TFT
+
+The same demo also runs on an **ILI9341** (320 × 240, twice as big) or an **ST7735** (160 × 128): build it with `TFT=ili9341 ./build.sh` or `TFT=st7735 ./build.sh`, which makes `build/overture-demo-ili9341.bin` or `-st7735.bin`. A TFT has real shades, so nothing flickers; they become colours, and the words above the picture keep their own.
+
+| Part | Pin of the ESP8266 |
+| --- | --- |
+| TFT SCK (CLK) | **D5** (GPIO14) |
+| TFT SDA (MOSI, DIN) | **D7** (GPIO13) |
+| TFT CS | **D8** (GPIO15) |
+| TFT DC (A0, RS) | **D1** (GPIO5) |
+| TFT RST | **D2** (GPIO4), or 3V3 with `TFT_RST=-1` |
+| TFT VCC, LED, GND | 3V3, 3V3, GND |
+| Sound | GPIO3 (RX) |
+
+A tap on FLASH gives other colours: warm light, yellow and blue as on the OLED, or white. Panels differ, so these can be changed when building: `TFT_SPI_DIV=4` (the speed, 80 MHz divided by it: try a bigger one if dots are wrong), `TFT_FLIP=1` (upside down), `TFT_RGB=1` (red and blue swapped), `TFT_INVERT=1` (light shown as dark), `TFT_X_OFF` and `TFT_Y_OFF` (ST7735 panels that begin a dot or two in), `TFT_DC` and `TFT_RST` (4, 5 or 12). The Fox studio shows it as the chip does: choose **ILI9341** or **ST7735, as the chip shows it** in the tab Show. It has not run on a real TFT yet.
+
 ## Build it
 
     ./build.sh          # makes build/overture-demo.bin
