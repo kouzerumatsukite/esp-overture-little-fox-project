@@ -16,13 +16,18 @@ concurrency:
 
 jobs:
   chip:
-    name: Chip (${{ matrix.screen }}, ${{ matrix.sampling }})
+    name: Chip (${{ matrix.screen }}, ${{ matrix.sampling }}${{ matrix.movie == 1 && ', movie' || '' }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         screen: [ssd1306, ili9341, st7735]
         sampling: [nearest, filtered]
+        movie: [0]
+        include:                                  # the same firmware with the show as a movie package inside (MOVIE=1)
+          - {screen: ssd1306, sampling: nearest, movie: 1}
+          - {screen: ili9341, sampling: nearest, movie: 1}
+          - {screen: st7735, sampling: nearest, movie: 1}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -39,10 +44,11 @@ jobs:
       - name: Build
         run: |
           if [ "${{ matrix.sampling }}" = filtered ]; then export BILINEAR=1 AA=2 TFT_FILTER=1; fi
+          export MOVIE=${{ matrix.movie }}
           if [ "${{ matrix.screen }}" = ssd1306 ]; then ./build.sh; else TFT=${{ matrix.screen }} ./build.sh; fi
       - uses: actions/upload-artifact@v6
         with:
-          name: overture-demo-${{ matrix.screen }}${{ matrix.sampling == 'filtered' && '-filtered' || '' }}
+          name: overture-demo-${{ matrix.screen }}${{ matrix.sampling == 'filtered' && '-filtered' || '' }}${{ matrix.movie == 1 && '-movie' || '' }}
           path: build/overture-demo*.bin
           if-no-files-found: error
 
@@ -91,6 +97,12 @@ jobs:
           done; done
       - name: Both art layouts match (compare-art.sh)
         run: ./workshop/test/compare-art.sh
+      - name: The roles of a movie agree (movie-roles.mjs)
+        run: node workshop/test/movie-roles.mjs build/overture
+      - name: The show from C and from a movie package match (movie-parity.sh)
+        run: |
+          ./workshop/test/movie-parity.sh
+          BILINEAR=1 AA=2 ./workshop/test/movie-parity.sh
 
   studio:
     name: Fox studio

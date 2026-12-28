@@ -11,6 +11,10 @@
 #include "story.h"
 #include "sync.h"
 #include "sounds.h"
+#if MOVIE
+#include "movie.h"
+extern const uint32_t movie_pack[], movie_pack_bytes;   // the movie inside, made by studio/export-movie.mjs --c
+#endif
 
 #define NOTES 16u                                       // more than the sound is ahead
 static Player player;
@@ -24,7 +28,7 @@ static uint32_t block;
 #ifdef FRAME_PROFILE
 static uint32_t pa, pd, seq;
 #endif                                  // since the show began
-static void start(void) { block = 0; player_start(&player, &songs[0], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
+static void start(void) { block = 0; player_start(&player, show_song(0), AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
 static void sound(void) {                               // a quarter of a block at a time: sixteen voices take a while
   static uint32_t quarter;
   uint32_t *out = audio_next_buffer();
@@ -36,7 +40,7 @@ static void sound(void) {                               // a quarter of a block 
     int32_t (*const to)[AUDIO_BLOCK] = (int32_t (*)[AUDIO_BLOCK])(void *)&mix[0][quarter * (AUDIO_BLOCK / 4u)];
     if (!quarter) {
       const int32_t song = cues_block(block++);
-      if (song >= 0) { player_start(&player, &songs[song], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_song(); }
+      if (song >= 0) { player_start(&player, show_song((uint32_t)song), AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_song(); }
     }
     player_render(&player, to, AUDIO_BLOCK / 4u);
     sounds_add(to, AUDIO_BLOCK / 4u);
@@ -113,6 +117,10 @@ void main_loop(void) {
   print(panel == OLED_SPI ? "OLED: SDA GPIO13 (D7), SCL GPIO12 (D6), real greys\r\n"
       : panel == OLED_GPIO ? "OLED: SDA GPIO4 (D2), SCL GPIO5 (D1): too slow for greys, so only dots. Move it to D7 (SDA) and D6 (SCL)!\r\n"
       : "No OLED found\r\n");
+#endif
+#if MOVIE
+  const uint32_t bad = movie_open(movie_pack, movie_pack_bytes);
+  if (bad) { print("The movie cannot be played: "); print(movie_error(bad)); print("\r\n"); for (;;) uart_pump(); }
 #endif
   sync_start(&now);
   now.row256 = NOTHING;

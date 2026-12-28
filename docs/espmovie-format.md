@@ -1,6 +1,6 @@
 # ESPMovie playback format (draft v1)
 
-Companion to the [roadmap](../ROADMAP.md) and [content loader](content-loader.md). Proposed wire contract for R1–R3, dated 29 December 2026 WITA. **Not implemented or frozen yet.** Version 1 is assigned only when exporter, reader and independent fixtures agree; incompatible prototypes must not ship under the same version.
+Companion to the [roadmap](../ROADMAP.md) and [content loader](content-loader.md). Proposed wire contract for R1–R3, dated 29 December 2026 WITA. **Draft, not frozen.** Since R1 (29 December 2026) the exporter `studio/export-movie.mjs` writes it and `engine/movie.c` reads it; see [as built](#as-built-r1) below. Version 1 is assigned only when exporter, reader and independent fixtures agree; incompatible prototypes must not ship under the same version.
 
 ## Intent
 
@@ -112,3 +112,23 @@ An independent bounded C reader consumes a `read_at` interface for preflight (ho
 3. An input corpus that corrupts each header/directory field, changes data and recomputes CRCs, truncates at section boundaries, introduces overlapping spans, huge counts, bogus indices, zero dimensions/duration, unsorted/out-of-range keys, unsupported IDs, invalid fonts/text, bad beat maps and nested bad ESPTB. Fuzz with ASan/UBSan and bounded execution time. Ensure no early unchecked dereference.
 4. Forward-version and optional-section tests; unknown required features/tags must fail closed. Prove the same firmware plays two distinct compatible packs without recompilation.
 5. Record schema revision, feature registry, units and exact error identifiers in this document when R2 finishes. An ABI-breaking change after release requires a new major version and a clear diagnostic; never reinterpret old bytes silently.
+
+## As built (R1)
+
+What `studio/export-movie.mjs` writes and `engine/movie.c` reads today. The header and directory are as above. Every typed section starts with the 4-word prefix (schema 1, stride, count, table offset = section start + 16), then its records, then the words its records point at. **An offset in a record points into the words of its own section**; references to records of another section are indexes. The same words are stored once per section. Strides are in bytes.
+
+| Tag | Stride | Records | Their words |
+| --- | ---: | --- | --- |
+| META | 64 | 1: title offset, title length, show ms, sounds at once, bank song or 0xFFFFFFFF, hit kinds offset and count | title (ASCII, zero-terminated), kinds of the song's macros |
+| ARTS | 24 | a picture: pixels offset, pixel bytes, boxes offset, w, h, frames | pixel bytes and boxes, as `art.c` (packed rows or rectangles) |
+| PART | 20 | a frame of a fox part: pixels offset (0 if empty), x, y, w, h | w × h bytes |
+| ROLE | 16 | indexed by the role number of `engine/movie-roles.h`: kind (1 picture, 2 parts, 3 words), index or offset, count | joints and shades |
+| WRLD | 32 | 1: w, h, cells, cell bytes, things, things count, path, path words | cells, things (picture, x, y), path |
+| TIME | 32 | 1: beats, beat step, beat table (16-bit, beats + 1), shows, shows count | beat table, shows (from, to, how, beats) |
+| STRY | 64 | 1: letter widths, says, shouts, steps, heavens, effects (offset and count each) | the tables of `story-types.h`, texts as offsets of word-packed letters |
+| SCEN | 96 | a scene of the Fox studio: w, h, zoom, ms, loops, follow up, follow, then offset and count of items, triggers, rigs, grounds, camera keys, cues, pictures, hooks, and its `FoxArt` | the tables of `fox_scene.h` and `fox_art.h` with `FOX_WIDE`, every field a word, pointers as offsets |
+| PLAY | 32 | a scene of the story: scene, fires offset and count, again, ms, from, fit | fires (ms, trigger, `FoxArgs`) |
+| SONG | 8 | a song: offset and words of an ESPTB container (versions 2 and 3); the bank of sounds is the last one | ESPTB |
+| CUES | 12 | at, what, how, as `engine/sounds.h` | — |
+
+The player keeps fixed room (`MOVIE_ITEMS` 48 things in a scene, 8 triggers, 16 rigs, 8 grounds and maps, 8 songs, 3 sounds at once) and the exporter refuses a movie that needs more. R1 checks the header, the checksums, the directory, every section prefix, the pictures, parts, roles, world, time, story tables and every song with the tracker's own ESPTB validator; the scene tables are not yet checked field by field (R2).

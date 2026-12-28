@@ -1,15 +1,20 @@
 // The story as studio/story.js reads it. Times are beats * 256.
 #pragma once
-#ifdef LIVE                                               // in the studio: tables that change while you look
+#if defined(LIVE) || (defined(MOVIE) && MOVIE)              // in the studio: tables that change while you look. MOVIE: tables of the movie, engine/movie.c
 #define STORY_TABLE(type, name) extern const type *name; extern uint32_t name##_many
 #else
 #define STORY_TABLE(type, name) extern const type name[]; extern const uint32_t name##_many
 #endif
+#if defined(MOVIE) && MOVIE
+typedef uint32_t StoryText;                                // where its words are in the movie, see TEXT_OF() in movie.h
+#else
+typedef const uint32_t *StoryText;
+#endif
 typedef struct { int32_t beat, kind, x, y; } Effect;                    // kind = its first picture in art/effects.png
-typedef struct { uint32_t from, to, who, face, pose, look, pages; const uint32_t *text; } Say;   // pages: 1 = one came before, 2 = one follows; pose 0 = none; look = style, | 256 for the big letters
+typedef struct { uint32_t from, to, who, face, pose, look, pages; StoryText text; } Say;   // pages: 1 = one came before, 2 = one follows; pose 0 = none; look = style, | 256 for the big letters
 typedef struct { uint32_t beat, x, how; } Step;                         // how: walk, trot, run, flee
 typedef struct { int32_t from, to, what, x0, y0, x1, y1, zoom, light; } Heaven;
-typedef struct { int32_t from, to, style, zoom, x, y; const uint32_t *text; } Shout;
+typedef struct { int32_t from, to, style, zoom, x, y; StoryText text; } Shout;
 typedef struct { int32_t from, to, how, beats; } Show;                  // a scene of the Fox studio, how it comes in, and for how long
 STORY_TABLE(Effect, effect); STORY_TABLE(Say, story); STORY_TABLE(Step, walk); STORY_TABLE(Heaven, heaven); STORY_TABLE(Shout, shouts); STORY_TABLE(Show, shows);
 #define EFFECTS effect_many

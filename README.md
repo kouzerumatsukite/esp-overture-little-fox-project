@@ -58,6 +58,10 @@ Needs `xtensa-lx106-elf-gcc`, esptool, node, and python3 with numpy, opencv-pyth
 
 `PC=1 ./build.sh` makes `build/overture/host` instead, which draws the same pictures into a file.
 
+### The show as a movie package
+
+`./build.sh` also writes the show as plain content (`build/overture/movie/`), and `node studio/export-movie.mjs build/overture` packs it into one file, `build/overture/overture.espmovie`: pictures, parts, the world, beats, story, the scenes of the Fox studio and the songs, without any C. `MOVIE=1 ./build.sh` builds the same firmware with that package inside it instead of the generated C; `MOVIE=1 PC=1 ./build.sh` does the same for the PC. `./workshop/test/movie-parity.sh` plays the whole show both ways and checks that every picture and every sample is the same. The format is in [docs/espmovie-format.md](docs/espmovie-format.md), the plan towards a player that loads movies by itself in the [roadmap](ROADMAP.md). The normal build stays as it was.
+
 ### Optional picture filtering
 
 The firmware and the movie's OLED/chip preview default to nearest-neighbor, just as before. Enable one or several flags when building:

@@ -1,0 +1,107 @@
+// What the scenes of the Overture see of a movie: its pictures, parts, world, beats, story, scenes and songs.
+// MOVIE=0 (./build.sh): all of it is C that the build made (art.h, story.c, studio.c, cues.c, songs.c), as it always was.
+// MOVIE=1: the same from a movie package (.espmovie, docs/espmovie-format.md), opened by movie_open() and read where it lies.
+// scenes.c is the same file in both; the few places that follow a pointer of the content do it through the macros below.
+#pragma once
+#include <stdint.h>
+#ifndef MOVIE
+#define MOVIE 0
+#endif
+#if !MOVIE
+#include "art.h"
+#define ART(name) (&name)                                 // a picture that the code draws by name
+typedef const Art *ArtRef;                                // the same in a table of the code
+#define ART_REF(name) (&name)
+#define ART_AT(ref) (ref)
+#define FOX_PARTS(name) name                              // in the table of a fox: its pieces, and lists of words
+#define FOX_WORDS(name) name
+#define FOX_NONE 0
+typedef const Part *FoxPartRef;
+typedef const uint32_t *FoxWordsRef;
+#define PARTS_OF(ref) (ref)
+#define WORDS_OF(ref) (ref)
+#define ART_DATA(a) ((a)->data)
+#define ART_BOXES(a) ((a)->boxes)
+#define PART_DATA(p) ((p)->data)
+#define THING_ART(t) ((t)->art)
+#define TEXT_OF(t) (t)
+#else
+#include "scenes.h"
+#include "movie-roles.h"
+// ---- The package: header, directory and sections. All words, little endian, offsets from the start of the file ----
+#define MOVIE_MAGIC 0x564d5345u                           // "ESMV"
+#define MOVIE_MAJOR 1u
+#define MOVIE_MINOR 0u
+#define MOVIE_HEADER_BYTES 64u
+#define MOVIE_DIR_STRIDE 24u
+#define MOVIE_DIR_MAX 32u
+#define MOVIE_PREFIX_BYTES 16u
+#define MOVIE_NONE 0xFFFFFFFFu
+#define MOVIE_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
+// What the player has room for. A movie that needs more is refused (and studio/export-movie.mjs refuses to make it).
+#define MOVIE_ITEMS 48u                                   // things in one scene of the Fox studio
+#define MOVIE_RIGS 16u
+#define MOVIE_GROUNDS 8u
+#define MOVIE_TILES 8u
+#define MOVIE_SONGS 8u                                    // songs, and the bank of sounds after them
+// ---- Records that are used where they lie: every field is a whole word ----
+typedef struct { uint32_t data, bytes, boxes, w, h, frames; } Art;          // data, boxes: offsets of words in the movie. Boxes: three words a frame, as in art.h
+typedef struct { uint32_t data; int32_t x, y, w, h; } Part;                 // data: offset of its bytes, w * h of them; 0 if the frame is empty
+typedef struct { uint32_t art, x, y; } Thing;                               // art: a picture of the movie; x is its middle, y its bottom
+typedef struct { uint32_t kind, index, count, spare; } MovieRole;          // kind: 1 picture (index), 2 parts (first, count), 3 words (offset, count)
+enum { MOVIE_ROLE_NONE, MOVIE_ROLE_ART, MOVIE_ROLE_PART, MOVIE_ROLE_WORDS };
+enum { ROLE_none = 0,
+#define MOVIE_ROLE_ENUM(id, name, text, kind) ROLE_##name = id,
+  MOVIE_ROLES(MOVIE_ROLE_ENUM)
+#undef MOVIE_ROLE_ENUM
+};
+#include "story-types.h"
+typedef struct {                                          // the movie, opened. Pointers go to where the bytes are, in flash or memory
+  const uint32_t *base; uint32_t bytes;
+  const uint32_t *scenes, *played; uint32_t scenes_many, played_many;   // records of 24 and 8 words, read by engine/show.c
+  const uint32_t *cues; uint32_t cues_many;
+  uint32_t parts_many, roles_many, ms, sfx, hit_kinds_many, songs_many;
+  const uint32_t *hit_kinds, *title;
+  const Art *arts; uint32_t arts_many;
+  const Part *parts; const MovieRole *roles;
+  const void *bank;                                       // a Song, or 0
+} MovieView;
+extern MovieView movie;
+static inline const uint32_t *movie_words(uint32_t offset) { return (const uint32_t *)(const void *)((const uint8_t *)movie.base + offset); }
+// The pictures and parts that the code draws by name. A movie that lacks one of them is refused by movie_open().
+static inline const Art *movie_role_art(uint32_t role) { return &movie.arts[movie.roles[role].index]; }
+#define ART(name) movie_role_art(ROLE_##name)
+typedef uint32_t ArtRef;
+#define ART_REF(name) ROLE_##name
+#define ART_AT(ref) movie_role_art(ref)
+typedef uint32_t FoxPartRef, FoxWordsRef;               // role << 8 | first frame, 0 = none
+#define FOX_PARTS(name) ((uint32_t)ROLE_##name << 8)
+#define FOX_WORDS(name) ((uint32_t)ROLE_##name << 8)
+#define FOX_NONE 0u
+static inline const Part *movie_parts(uint32_t ref) { return ref ? &movie.parts[movie.roles[ref >> 8].index + (ref & 255u)] : 0; }
+static inline const uint32_t *movie_role_words(uint32_t ref) { return ref ? movie_words(movie.roles[ref >> 8].index) : 0; }
+#define PARTS_OF(ref) movie_parts(ref)
+#define WORDS_OF(ref) movie_role_words(ref)
+#define ART_DATA(a) movie_words((a)->data)
+#define ART_BOXES(a) movie_words((a)->boxes)
+#define PART_DATA(p) movie_words((p)->data)
+#define THING_ART(t) (&movie.arts[(t)->art])
+#define TEXT_OF(t) movie_words(t)
+// The world, the beats and the story, set by movie_open(). The names are those of art.h and story.c.
+extern uint32_t movie_world_w, movie_world_h, movie_things, movie_beats, movie_beat_step;
+extern const uint32_t *world_cells, *world_path, *beat_ms, *letter_widths;
+extern const Thing *world_things;
+extern const uint32_t angle_map[];                        // tables of the firmware, not of the movie
+#define WORLD_W ((int32_t)movie_world_w)            // whole numbers with a sign, as the constants of art.h were
+#define WORLD_H ((int32_t)movie_world_h)
+#define THINGS movie_things
+#define BEATS movie_beats
+#define BEAT_STEP ((int32_t)movie_beat_step)
+// Opens a movie that lies in memory or mapped flash (aligned to 4 bytes) and points everything above at it. 0 if it can be played,
+// otherwise one of these, and nothing has changed.
+enum { MOVIE_OK, MOVIE_BAD_SIZE, MOVIE_BAD_MAGIC, MOVIE_BAD_VERSION, MOVIE_BAD_HEADER, MOVIE_BAD_CHECKSUM, MOVIE_BAD_DIRECTORY, MOVIE_BAD_SECTION,
+  MOVIE_MISSING_SECTION, MOVIE_BAD_RECORD, MOVIE_BAD_ROLE, MOVIE_BAD_SONG, MOVIE_TOO_BIG, MOVIE_ERRORS };
+uint32_t movie_open(const uint32_t *words, uint32_t bytes);
+void show_forget(void);                                   // engine/show.c
+const char *movie_error(uint32_t code);
+#endif

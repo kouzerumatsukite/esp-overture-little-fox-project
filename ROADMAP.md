@@ -44,7 +44,7 @@ Not everything is data yet: several Overture-specific C layers, walking paths, a
 | ID | Work | Exit gate | State |
 | --- | --- | --- | --- |
 | R0 | Freeze reproducible baseline and inventory | Current main, project/song hashes, image/ELF size, RAM/IRAM/stack, video/audio hashes and complete CPU traces on each panel recorded with tool revisions | [ ] |
-| R1 | Separate the runtime from generated data | Export deterministic binary data from one normalized project; compile the legacy and embedded-pack paths with the same sources; prove host parity | [ ] |
+| R1 | Separate the runtime from generated data | Export deterministic binary data from one normalized project; compile the legacy and embedded-pack paths with the same sources; prove host parity | [x] host, see [R1 result](#r1-result) |
 | R2 | Define and validate the portable movie ABI | Versioned, bounded offset-based tables, stable IDs, required features, independent JS/Python exporter and C reader; corrupt inputs cannot escape a section or crash playback | [ ] |
 | R3 | Make show content truly replaceable | Move art/rigs/maps/word-packed text, world sizes/path, timeline, beats, scenes, camera/trigger flags, songs, bank and cues into the pack; no build-generated movie constants left in standalone build | [ ] |
 | R4 | Bring up read-only LittleFS and the active-pack loader | Reuse tracker mount/reader and Minespclone flash primitives; explicit partition layout, validated placement, working cold boot from a preprovisioned pack; no erase/write by default | [ ] |
@@ -84,6 +84,16 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 4. Define one stable registry for existing C layers and hooks (IDs and arguments); reject unsupported required IDs at export/load rather than silently rendering the wrong thing. Overture's special layers can remain in firmware for v1; making general-purpose replacements is R8.
 5. Replace the generated song array and cue bank pointers with validated ESPTB-backed song views. Allocate a fixed, measured runtime sound-effect voice budget instead of compiling it from the movie; reject movies needing more. Keep audio-led synchronization and reset behavior.
 6. Golden tests: compiled vs packed host render and sound for the complete stock show. Export two projects with changed asset counts/lengths, world/story and song; they must use exactly the same standalone player binary.
+
+### R1 result
+
+29 December 2026, 07:40 WITA, pull request R1 (branch `movie-r1`). **Host and simulated only; nothing has run on a board.**
+
+- `overture/gen.py`, `studio/build.mjs` (with `studio/pack.js`) and `music/song-of-show.mjs` first make plain content, `build/overture/movie/{art,show,music}.json`, then the same C as before from it. `art.c`, `art.h`, `studio.c`'s scene tables, `story.c`, `cues.c` and the exported C of every scene in `overture/studio` and `studio/projects` are byte for byte what they were.
+- `studio/export-movie.mjs` packs that content and the songs (as ESPTB) into `build/overture/overture.espmovie` (657.9 KB for the stock show). The same inputs give the same bytes; no C is read.
+- `studio_picture()` is runtime code now (`engine/show.c`). `engine/movie.h` is the one view of the content for both paths: `MOVIE=0` reads the generated C, `MOVIE=1` the package through `engine/movie.c`, which checks it first. `overture/scenes.c` is the same source for both; the pictures it draws by name are roles (`engine/movie-roles.h`). With `MOVIE=0`, `scenes.o` compiles to the same machine code as before, and the studio's WebAssembly is unchanged.
+- `workshop/test/movie-parity.sh` (CI, PC job): the full show, 8,890 logical frames (picture and scroller), the 3-bit planes and 8,533,920 samples are identical from C and from the package, nearest and `BILINEAR=1 AA=2`, built with ASan and UBSan. CI also builds `MOVIE=1` firmware for all three screens; it has not been flashed.
+- Still compiled in from the build with `MOVIE=1`: `DEMO_NAME`, `DEMO_MS`, `SOUNDS_ROOM`, the layer and hook numbers (`layers.h`), `gamma.h` and the firmware tables (R3). Scene records are bound but not yet checked field by field (R2).
 
 ### R4–R7 — deployment and regression gates
 

@@ -1,7 +1,7 @@
 // "Overture for a Small Fox", the title theme of a game that does not exist yet, and now a bit of the game. A small tile
 // engine: the map is world.txt, the pictures art/, story and scenes studio/overture.fox.json. All times are beats of the song, * 256.
 #include "draw.h"
-#include "art.h"
+#include "movie.h"
 #include "layers.h"
 #include "fox_scene.h"
 #include "acting.h"
@@ -22,15 +22,15 @@ static inline void dab(uint8_t *o, uint32_t c, int32_t light) {
 // One row of a picture. Pictures are cut to their edges, and outside of that there is nothing.
 typedef struct { const uint32_t *data; uint32_t at, wide; int32_t from; } Row;
 static inline Row row_of(const Art *a, uint32_t frame, int32_t y) {
-  const uint32_t *b = &a->boxes[frame * 3u], across = b[1], down = b[2], wide = across >> 16, r = (uint32_t)(y - (int32_t)(down & 0xFFFFu));
+  const uint32_t *b = &ART_BOXES(a)[frame * 3u], across = b[1], down = b[2], wide = across >> 16, r = (uint32_t)(y - (int32_t)(down & 0xFFFFu));
   const int32_t left = (int32_t)(across & 0xFFFFu);
   if (r >= down >> 16) return (Row){0};
   const uint32_t start = b[0];
   if (start & 0x80000000u) {
-    const uint32_t entry = a->data[(start & 0x7FFFFFFFu) + r];
-    return (Row){a->data, entry & 65535u, entry >> 24, left + (int32_t)((entry >> 16) & 255u)};
+    const uint32_t entry = ART_DATA(a)[(start & 0x7FFFFFFFu) + r];
+    return (Row){ART_DATA(a), entry & 65535u, entry >> 24, left + (int32_t)((entry >> 16) & 255u)};
   }
-  return (Row){a->data, start + r * wide, wide, left};
+  return (Row){ART_DATA(a), start + r * wide, wide, left};
 }
 static inline uint32_t dot_of(const Row *r, int32_t x) { const uint32_t u = (uint32_t)(x - r->from); return u < r->wide ? byte_at(r->data, r->at + u) : 0u; }
 #ifdef LIVE
@@ -97,7 +97,7 @@ static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
     if (y < 0 || x < 0) return 0;
   }
   if (a->part) {
-    const uint32_t c = byte_at(a->part->data, (uint32_t)(y * a->w + x)), l = c & 15u;
+    const uint32_t c = byte_at(PART_DATA(a->part), (uint32_t)(y * a->w + x)), l = c & 15u;
     return (c & 240u) | ((l < 8u ? a->low : a->high) >> ((l & 7u) * 4u) & 15u);
   }
   const unsigned slot = (unsigned)y & 3u;
@@ -197,20 +197,20 @@ static void place(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_
 // for every step, everything else has two: the second one is half a dot lower. The joints say where they go.
 // `faces` also has a picture for every step: drops of sweat, or whole heads where every step has another expression.
 // `shades`: 16 nibbles that make other greys of his 16. That is how CutieDot gets Kouzy's body, tail and halo.
-typedef struct { const Part *tail, *body, *scarf, *head, *faces, *halo; const uint32_t *joints, *shades; } Fox;
-static const Fox trots FLASH = {kouzy_tail, kouzy_trot_body, 0, kouzy_head, 0, kouzy_halo, kouzy_trot_joints, 0};
-static const Fox runs FLASH = {kouzy_run_tail, kouzy_run_legs, kouzy_run_scarf, kouzy_run_head, 0, kouzy_run_halo, kouzy_run_joints, 0};
-static const Fox flees FLASH = {kouzy_run_tail, kouzy_run_legs, kouzy_run_scarf, kouzy_flee_head, kouzy_flee_drops, kouzy_flee_halo, kouzy_flee_joints, 0};
-static const Fox she_trots FLASH = {kouzy_tail, kouzy_trot_body, 0, cutiedot_head, 0, kouzy_halo, kouzy_trot_joints, cutiedot_shades};
-static const Fox she_flees FLASH = {kouzy_run_tail, kouzy_run_legs, kouzy_run_scarf, cutiedot_run_head, cutiedot_run_drops, kouzy_run_halo, cutiedot_run_joints, cutiedot_shades};
+typedef struct { FoxPartRef tail, body, scarf, head, faces, halo; FoxWordsRef joints, shades; } Fox;   // see FOX_PARTS() in engine/movie.h
+static const Fox trots FLASH = {FOX_PARTS(kouzy_tail), FOX_PARTS(kouzy_trot_body), FOX_NONE, FOX_PARTS(kouzy_head), FOX_NONE, FOX_PARTS(kouzy_halo), FOX_WORDS(kouzy_trot_joints), FOX_NONE};
+static const Fox runs FLASH = {FOX_PARTS(kouzy_run_tail), FOX_PARTS(kouzy_run_legs), FOX_PARTS(kouzy_run_scarf), FOX_PARTS(kouzy_run_head), FOX_NONE, FOX_PARTS(kouzy_run_halo), FOX_WORDS(kouzy_run_joints), FOX_NONE};
+static const Fox flees FLASH = {FOX_PARTS(kouzy_run_tail), FOX_PARTS(kouzy_run_legs), FOX_PARTS(kouzy_run_scarf), FOX_PARTS(kouzy_flee_head), FOX_PARTS(kouzy_flee_drops), FOX_PARTS(kouzy_flee_halo), FOX_WORDS(kouzy_flee_joints), FOX_NONE};
+static const Fox she_trots FLASH = {FOX_PARTS(kouzy_tail), FOX_PARTS(kouzy_trot_body), FOX_NONE, FOX_PARTS(cutiedot_head), FOX_NONE, FOX_PARTS(kouzy_halo), FOX_WORDS(kouzy_trot_joints), FOX_WORDS(cutiedot_shades)};
+static const Fox she_flees FLASH = {FOX_PARTS(kouzy_run_tail), FOX_PARTS(kouzy_run_legs), FOX_PARTS(kouzy_run_scarf), FOX_PARTS(cutiedot_run_head), FOX_PARTS(cutiedot_run_drops), FOX_PARTS(kouzy_run_halo), FOX_WORDS(cutiedot_run_joints), FOX_WORDS(cutiedot_shades)};
 static const Fox slopes[2][2] FLASH = {                 // uphill and downhill, four steps each: his, and hers
-  {{kouzy_up_tail, kouzy_slope_legs, kouzy_up_scarf, 0, kouzy_slope_heads, kouzy_up_halo, kouzy_up_joints, 0},
-   {kouzy_down_tail, kouzy_slope_legs + 4, kouzy_down_scarf, 0, kouzy_slope_heads + 4, kouzy_down_halo, kouzy_down_joints, 0}},
-  {{kouzy_up_tail, kouzy_slope_legs, kouzy_up_scarf, cutiedot_up_head, 0, kouzy_up_halo, kouzy_up_joints, cutiedot_shades},
-   {kouzy_down_tail, kouzy_slope_legs + 4, kouzy_down_scarf, cutiedot_down_head, 0, kouzy_down_halo, kouzy_down_joints, cutiedot_shades}}};
+  {{FOX_PARTS(kouzy_up_tail), FOX_PARTS(kouzy_slope_legs), FOX_PARTS(kouzy_up_scarf), FOX_NONE, FOX_PARTS(kouzy_slope_heads), FOX_PARTS(kouzy_up_halo), FOX_WORDS(kouzy_up_joints), FOX_NONE},
+   {FOX_PARTS(kouzy_down_tail), FOX_PARTS(kouzy_slope_legs) + 4, FOX_PARTS(kouzy_down_scarf), FOX_NONE, FOX_PARTS(kouzy_slope_heads) + 4, FOX_PARTS(kouzy_down_halo), FOX_WORDS(kouzy_down_joints), FOX_NONE}},
+  {{FOX_PARTS(kouzy_up_tail), FOX_PARTS(kouzy_slope_legs), FOX_PARTS(kouzy_up_scarf), FOX_PARTS(cutiedot_up_head), FOX_NONE, FOX_PARTS(kouzy_up_halo), FOX_WORDS(kouzy_up_joints), FOX_WORDS(cutiedot_shades)},
+   {FOX_PARTS(kouzy_down_tail), FOX_PARTS(kouzy_slope_legs) + 4, FOX_PARTS(kouzy_down_scarf), FOX_PARTS(cutiedot_down_head), FOX_NONE, FOX_PARTS(kouzy_down_halo), FOX_WORDS(kouzy_down_joints), FOX_WORDS(cutiedot_shades)}}};
 static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t left, int32_t top, int32_t dx, int32_t dy, int32_t light) {
   const int32_t w = p->w, h = p->h, x = left + (mirror ? 48 - p->x - dx - w : p->x + dx), y = top + p->y + dy;
-  const uint32_t *data = p->data, low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
+  const uint32_t *data = PART_DATA(p), low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
   HI(hi_clip(0, ceiling > 0 ? EY(ceiling) >> 8 : -99, W, H); hi_image(p, 1, 0, 0, 0, 0, 0, EX(left), EY(y - p->y), eye.size, 0, light, 256, (mirror ? 1u : 0u) | (shades ? 2u : 0u) | (uint32_t)(uint8_t)(int8_t)(mirror ? -dx : dx) << 8));   // the whole cell: the page knows its size
   if (filtered_transform(EX(x), EY(y), w * eye.size, h * eye.size, w, h)) {
     FilterImage in = {.part=p, .w=w, .h=h, .min_y=ceiling > 0 || !eye.on ? most(0, ceiling-y) : 0, .mirror=mirror, .low=low, .high=high};
@@ -242,12 +242,12 @@ static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t le
 }
 static void fox(uint8_t *px, const Fox *f, uint32_t frame, int32_t mid, int32_t bottom, int32_t light) {
   if (light <= 0) return;
-  const uint32_t back = f->joints[frame * 2u], front = f->joints[frame * 2u + 1u];
-  const Part *const parts[6] = {f->tail, f->body, f->scarf, f->head, f->faces, f->halo};
+  const uint32_t *const joints = WORDS_OF(f->joints), back = joints[frame * 2u], front = joints[frame * 2u + 1u];
+  const Part *const parts[6] = {PARTS_OF(f->tail), PARTS_OF(f->body), PARTS_OF(f->scarf), PARTS_OF(f->head), PARTS_OF(f->faces), PARTS_OF(f->halo)};
   const uint32_t at[6] = {back, 0, back >> 16, front, 0, front >> 16};
   for (uint32_t i = 0; i < 6u; ++i) if (parts[i]) {
     const int32_t dx = (int8_t)at[i], dy = (int8_t)(at[i] >> 8);
-    piece(px, &parts[i][i == 1u || i == 4u ? frame : (uint32_t)dy & 1u], i == 3u || i == 4u ? 0 : f->shades, mid - 24, bottom - 43, dx, dy >> 1, light);
+    piece(px, &parts[i][i == 1u || i == 4u ? frame : (uint32_t)dy & 1u], i == 3u || i == 4u ? 0 : WORDS_OF(f->shades), mid - 24, bottom - 43, dx, dy >> 1, light);
   }
 }
 static void on_a_slope(uint8_t *px, uint32_t who, uint32_t down, uint32_t step, int32_t mid, int32_t ground) { fox(px, &slopes[who == CUTIEDOT][down], step & 3u, mid, ground + (down ? 9 : 5), 256); }
@@ -372,7 +372,7 @@ enum {STAR_FX = 0, GLINT_FX = 6, HEART_FX = 15, NOTE_FX, NOTES_FX, SHOOTING_FX, 
 static void twinkles(uint8_t *px, const Sync *s, uint32_t many, int32_t rows, int32_t light) {   // here and there, always somewhere else
   for (uint32_t i = 0; i < many; ++i) {
     const uint32_t t = s->ms + i * 977u, turn = t / 1900u, frame = t % 1900u / 95u, h = hash(turn, i + 60u);
-    if (frame < 6u) place(px, &effects, (h >> 20 & 1u) * 6u + frame, (int32_t)(h & 127u), (int32_t)(h >> 8) % rows + 10, light);
+    if (frame < 6u) place(px, ART(effects), (h >> 20 & 1u) * 6u + frame, (int32_t)(h & 127u), (int32_t)(h >> 8) % rows + 10, light);
   }
 }
 static void script(uint8_t *px, int32_t b) {            // the effects of the story
@@ -382,12 +382,12 @@ static void script(uint8_t *px, int32_t b) {            // the effects of the st
     if (age >= slow) continue;
     const int32_t part = age * 256 / slow, out = least((256 - part) * 3, 256);
     int32_t x = e->x, y = e->y + 10;
-    if (kind < 12) { place(px, &effects, (uint32_t)(kind + part * 6 / 256), x, y, 256); continue; }
+    if (kind < 12) { place(px, ART(effects), (uint32_t)(kind + part * 6 / 256), x, y, 256); continue; }
     if (kind == HEART_FX || kind == NOTE_FX || kind == NOTES_FX || kind == WISPS_FX) { y -= part * 14 >> 8; x += sn((uint32_t)part * 5u) >> 13; }
     if (kind == SHOOTING_FX) { x -= part * 56 >> 8; y += part * 18 >> 8; }
     if (kind == RAIN_FX) y += part * 16 >> 8;
     const int32_t zoom = kind == BURST_FX || kind == RING_FX ? 110 + part * 2 : least(120 + part * 4, 256);
-    stretch(px, &effects, (uint32_t)kind, x, y + (((20 * zoom >> 8) - 20) / 2), zoom, zoom, out);
+    stretch(px, ART(effects), (uint32_t)kind, x, y + (((20 * zoom >> 8) - 20) / 2), zoom, zoom, out);
   }
 }
 
@@ -399,7 +399,7 @@ static void heavens_above(uint8_t *px, int32_t b, int32_t aside_x) {
     const int32_t p = (b - o->from) * 256 / (o->to - o->from), see = least(least((b - o->from) / 2, (o->to - b) / 2), 256);
     const int32_t x = o->x0 + ((o->x1 - o->x0) * p >> 8) + aside_x, y = o->y0 + ((o->y1 - o->y0) * p >> 8);
     if (o->what <= 5 || (o->what >= 17 && o->what <= 19)) glow(px, x, y, 24, o->light * see >> 10);   // moons and suns shine
-    veil = see; stretch(px, &heavens, (uint32_t)o->what, x, y + (15 * o->zoom >> 8), o->zoom, o->zoom, o->light); veil = 256;
+    veil = see; stretch(px, ART(heavens), (uint32_t)o->what, x, y + (15 * o->zoom >> 8), o->zoom, o->zoom, o->light); veil = 256;
   }
 }
 
@@ -427,7 +427,7 @@ static Move move_letter(uint32_t style, int32_t i, int32_t age, uint32_t t, int3
 }
 static void letter(uint8_t *px, uint32_t frame, int32_t x, int32_t y, int32_t zoom, int32_t see) {
   if (see <= 0 || x <= -40 || x >= W + 40) return;
-  veil = see; stretch(px, &letters, frame, x + ((int32_t)letters.w * zoom >> 9), y + ((int32_t)letters.h * zoom >> 8), zoom, zoom, 256); veil = 256;
+  veil = see; stretch(px, ART(letters), frame, x + ((int32_t)ART(letters)->w * zoom >> 9), y + ((int32_t)ART(letters)->h * zoom >> 8), zoom, zoom, 256); veil = 256;
 }
 static void shout(uint8_t *px, const Sync *s, int32_t b) {   // the shouts of the story: big letters in the picture
   for (uint32_t k = 0; k < SHOUTS; ++k) {
@@ -436,11 +436,11 @@ static void shout(uint8_t *px, const Sync *s, int32_t b) {   // the shouts of th
     int32_t x = o->x; const int32_t left = least((o->to - b) * 2, 256);
     if (o->style == MARQUEE_TEXT) {                     // from right to left, slower in the middle
       const int32_t p = (b - o->from) * 256 / (o->to - o->from) - 128; int32_t wide = 0;
-      for (uint32_t i = 0, c; (c = byte_at(o->text, i)); ++i) wide += (int32_t)byte_at(letter_widths, c - 1u);
+      for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(o->text), i)); ++i) wide += (int32_t)byte_at(letter_widths, c - 1u);
       wide = wide * o->zoom >> 8;
       x = 64 - wide / 2 - (p * p / 128 * p / 128 + p) * (W + wide) / 512;
     }
-    for (uint32_t i = 0, c; (c = byte_at(o->text, i)); ++i) {
+    for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(o->text), i)); ++i) {
       const Move m = move_letter(o->style == MARQUEE_TEXT ? WAVE_TEXT : (uint32_t)o->style, (int32_t)i, b - o->from - (int32_t)i * 24, s->ms, 512);
       const int32_t zoom = o->zoom * m.zoom >> 8;
       if (c > 1u && b - o->from >= (int32_t)i * 24) letter(px, c - 1u, x + m.x, o->y + m.y + ((o->zoom - zoom) * 9 >> 8), zoom, m.see * left >> 8);
@@ -486,7 +486,7 @@ static int32_t aside(int32_t b) {
 // Portrait nods and letters share the same clock, including on short replies.
 static int32_t characters(const Say *s) {
   int32_t n = 0;
-  for (uint32_t i = 0, c; (c = byte_at(s->text, i)); ++i) if (c != ' ' || s->look >> 8) ++n;
+  for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(s->text), i)); ++i) if (c != ' ' || s->look >> 8) ++n;
   return n;
 }
 static int32_t letter_step(const Say *s, int32_t count) {
@@ -507,12 +507,12 @@ static void portrait(uint8_t *px, int32_t b) {
   demo_poll();
   const int32_t x0 = most(x, 0), x1 = least(x + w, W), nod = speaks(s, b);
   // Pictures end at the frame: at the sides by x0 and x1, below by drawing the edge again.
-  if (s->who == VOICE) { blit(px, &voice, 0, x, y, 256, x0, x1); return; }
+  if (s->who == VOICE) { blit(px, ART(voice), 0, x, y, 256, x0, x1); return; }
   ceiling = y;
-  if (s->who == KOUZY) blit(px, &kouzy_faces, s->face, x, y + nod, 256, x0, x1);
-  else blit(px, s->who == CUTIEDOT ? &cutiedot_faces : &friend_faces, s->face, x, y + nod, 256, x0, x1);
+  if (s->who == KOUZY) blit(px, ART(kouzy_faces), s->face, x, y + nod, 256, x0, x1);
+  else blit(px, s->who == CUTIEDOT ? ART(cutiedot_faces) : ART(friend_faces), s->face, x, y + nod, 256, x0, x1);
   ceiling = 0;
-  blit(px, &frame_face, s->who == KOUZY ? 0u : s->who == CUTIEDOT ? 1u : 3u, x - 2, y - 2, 256, 0, W);
+  blit(px, ART(frame_face), s->who == KOUZY ? 0u : s->who == CUTIEDOT ? 1u : 3u, x - 2, y - 2, 256, 0, W);
   for (int32_t i = x0; i < x1; ++i) for (int32_t j = 45; j < H; ++j) px[j * W + i] = (uint8_t)(px[j * W + i] / 4);
 }
 
@@ -569,7 +569,7 @@ static int32_t act(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t
     (who == KOUZY && (s->pose == 5u || s->pose == 8u)) ||
     (who == CUTIEDOT && s->pose == 6u);
   const int32_t accent = !quiet && speaks(s, b);
-  alive(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses, s->pose - 1u, x + shiver, bottom - up, light, b, moods[who == CUTIEDOT][s->pose - 1u], accent);
+  alive(px, who == KOUZY ? ART(kouzy_poses) : ART(cutiedot_poses), s->pose - 1u, x + shiver, bottom - up, light, b, moods[who == CUTIEDOT][s->pose - 1u], accent);
   return 1;
 }
 
@@ -578,7 +578,7 @@ static const Sync *music; static int32_t beat;           // now
 // Listening is acting, too. The front sheets already have their own
 // tiny ear movements and blinks; hold the eyes open between those blinks.
 static void idle_front(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t light) {
-  place(px, who == KOUZY ? &kouzy_front : &cutiedot_front,
+  place(px, who == KOUZY ? ART(kouzy_front) : ART(cutiedot_front),
         acting_idle_frame(music->ms, who == CUTIEDOT), x, bottom, light);
 }
 static int32_t listen(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t b) {
@@ -593,7 +593,7 @@ static int32_t listen(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int3
     else if (who == KOUZY && b >= B(238.5) && b < B(243)) pose = 9; // shy
     else if (b >= B(243.5) && b < B(249)) pose = 8; // excited for the encore
   }
-  if (pose >= 0) alive(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses,
+  if (pose >= 0) alive(px, who == KOUZY ? ART(kouzy_poses) : ART(cutiedot_poses),
     (uint32_t)pose, x, bottom, 256, b, moods[who == CUTIEDOT][pose], 0);
   else idle_front(px, who, x, bottom, 256);
   return 1;
@@ -616,7 +616,7 @@ static void tiles_at(uint8_t *px, int32_t camx, int32_t camy, int32_t light) {
   const int32_t top = eye.on ? (eye.y > 0 ? -(eye.y / eye.size) - 1 : -eye.y / eye.size) : 0, low = eye.on ? (H * 256 - eye.y) / eye.size : H - 1;
   for (int32_t ty = (camy + top) >> 4; ty <= (camy + low) >> 4; ++ty) for (int32_t tx = (camx + eye.left) >> 4; tx <= (camx + eye.right - 1) >> 4; ++tx) {
     const int32_t c = cell(tx, ty);
-    if (c) blit(px, &tiles, (uint32_t)c - 1u, tx * 16 - camx, ty * 16 - camy, light, 0, W);
+    if (c) blit(px, ART(tiles), (uint32_t)c - 1u, tx * 16 - camx, ty * 16 - camy, light, 0, W);
   }
 }
 static void fly_notes(uint8_t *px, const Sync *s, uint32_t voice, int32_t x, int32_t y, int32_t drift) {   // a note for a note
@@ -626,14 +626,14 @@ static void fly_notes(uint8_t *px, const Sync *s, uint32_t voice, int32_t x, int
   // Count 9.984 ms audio blocks, since voice_since uses 10 per block.
   const uint32_t onset = (s->ms * 1000u + 4992u) / 9984u - (uint32_t)age / 10u;
   const int32_t light = least(256, (900 - age) / 2);
-  place(px, onset & 32u ? &notes : &note, 0, x + (age * drift >> 7) + (sn((uint32_t)age) >> 12), y - age / 48, light);
+  place(px, onset & 32u ? ART(notes) : ART(note), 0, x + (age * drift >> 7) + (sn((uint32_t)age) >> 12), y - age / 48, light);
 }
 static uint32_t breath(int32_t b) {                     // half a beat for every picture
   static const uint32_t order[] FLASH = {0, 1, 2, 5, 4, 7, 1, 3, 5, 2, 4, 6};
   return order[(uint32_t)(b >> 7) % 12u];
 }
 static void play(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bottom) {   // he bows a little with every note
-  place(px, &kouzy_play, breath(b), x + (s->voice_since[1] < 130), bottom, 256);
+  place(px, ART(kouzy_play), breath(b), x + (s->voice_since[1] < 130), bottom, 256);
   fly_notes(px, s, 1, x + 22, bottom - 31, 2);
 }
 // His tune: it was in his tail all the time. After it he holds the clarinet until the two of them agree.
@@ -647,11 +647,11 @@ static void clarinet(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t b
   const uint32_t p = steps[i][1];
   if (p == 99u) { play(px, s, b, x, bottom); return; }
   const int32_t since = i ? b - (int32_t)steps[i - 1u][0] : 999, up = (p == 5u || (p == 9u && b < B(184))) && since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // tadaa, and: huh?!
-  place(px, p < 8u ? &kouzy_pull : &kouzy_ready, p & 7u, x, bottom - up, 256);
+  place(px, p < 8u ? ART(kouzy_pull) : ART(kouzy_ready), p & 7u, x, bottom - up, 256);
 }
 // Hers. It was all around him the whole time. She is drawn mirrored, so that she looks at him.
 static void her_play(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bottom) {
-  place(px, &cutiedot_play, breath(b + B(1.5)), x - (s->voice_since[0] < 130), bottom, 256);
+  place(px, ART(cutiedot_play), breath(b + B(1.5)), x - (s->voice_since[0] < 130), bottom, 256);
   fly_notes(px, s, 0, x - 22, bottom - 31, -2);
 }
 static void flute(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bottom) {
@@ -668,7 +668,7 @@ static void flute(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bott
     return;
   }
   const int32_t since = i ? b - (int32_t)steps[i - 1u][0] : 999, up = p == 5u && since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // tadaa
-  place(px, p < 8u ? &cutiedot_pull : &cutiedot_ready, p & 7u, x, bottom - up, 256);
+  place(px, p < 8u ? ART(cutiedot_pull) : ART(cutiedot_ready), p & 7u, x, bottom - up, 256);
 }
 static void close_up(uint8_t *px, const Sync *s, int32_t b) {   // the clarinet is small, so there is a second picture of it
   const int32_t in = smooth(least((b - B(170.3)) * 2, (B(173.8) - b) * 2)), left = W + 2 - (in * 48 >> 8);
@@ -676,8 +676,8 @@ static void close_up(uint8_t *px, const Sync *s, int32_t b) {   // the clarinet 
   for (int32_t j = 4; j < 43; ++j) for (int32_t i = left; i < least(left + 42, W); ++i) px[j * W + i] = (uint8_t)(16 + j);
   HI(hi_box(left, 4, left + 42, 43, 20, 58); hi_done());
   demo_poll();
-  blit(px, &kouzy_solo, breath(b), left, 4 + (s->voice_since[1] < 130), 256, 0, W);
-  blit(px, &frame_face, 0, left - 2, 2, 256, 0, W);
+  blit(px, ART(kouzy_solo), breath(b), left, 4 + (s->voice_since[1] < 130), 256, 0, W);
+  blit(px, ART(frame_face), 0, left - 2, 2, 256, 0, W);
   fly_notes(px, s, 1, left - 4, 24, -4);
 }
 // "Is somebody following me?" Three times he looks the wrong way while somebody looks out on the other side. The fourth time he does not.
@@ -691,9 +691,9 @@ static uint32_t looks_around(int32_t b) {
 }
 // Two pictures in one: his legs walk, and his head looks around in its own time.
 static void sightseeing(uint8_t *px, uint32_t step, uint32_t look, int32_t mid, int32_t bottom) {
-  const int32_t top = bottom - (int32_t)kouzy_stroll.h, before = ceiling;
-  ceiling = most(top + 27, 0); place(px, &kouzy_stroll, step, mid, bottom, 256); ceiling = before;
-  place(px, &kouzy_sights, look, mid, bottom, 256);
+  const int32_t top = bottom - (int32_t)ART(kouzy_stroll)->h, before = ceiling;
+  ceiling = most(top + 27, 0); place(px, ART(kouzy_stroll), step, mid, bottom, 256); ceiling = before;
+  place(px, ART(kouzy_sights), look, mid, bottom, 256);
 }
 static void petals(uint8_t *px, const Sync *s, int32_t scroll, int32_t many) {
   for (int32_t i = 0; i < many; ++i) {
@@ -710,12 +710,12 @@ static void theatre(uint8_t *px, int32_t open, int32_t near) {
   const int32_t z = 256 + near * 350 / 256, inv = 65536 / z, size_ = least(168 * z >> 8, 256), back = 65536 / size_;
   const int32_t down = 5120 * (z - 256) / z * 606 / 350;  // the row of the curtain that is at the top, * 256
   const uint32_t frame = (uint32_t)least(open * 8 >> 8, 7);
-  HI(hi_zoom(size_); hi_box(0, 0, W, ((6 * 256 - down) * z >> 16) + 1, 0, 0); hi_clip(0, -99, W, H); hi_image(&stage, 0, frame, 0, 0, 56, 48, 64 * 256 - 56 * z + z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 0); hi_image(&stage, 0, frame, 0, 0, 56, 48, 64 * 256 - z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 1));
+  HI(hi_zoom(size_); hi_box(0, 0, W, ((6 * 256 - down) * z >> 16) + 1, 0, 0); hi_clip(0, -99, W, H); hi_image(ART(stage), 0, frame, 0, 0, 56, 48, 64 * 256 - 56 * z + z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 0); hi_image(ART(stage), 0, frame, 0, 0, 56, 48, 64 * 256 - z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 1));
   const uint32_t *from = (const uint32_t *)(const void *)px;
   for (uint32_t i = 0; i < W * H / 4u; ++i) old[i] = from[i];
   for (int32_t y = 0; y < H; ++y) {
     const int32_t v = most(H - ((H - y) * back >> 8), 0), v1 = least(v + 1, H - 1), r = (down + y * inv) >> 8;
-    const Row row = row_of(&stage, frame, r);
+    const Row row = row_of(ART(stage), frame, r);
     demo_poll();
     for (int32_t d = 0; d < 64; ++d) {                  // from the middle to both sides
       const int32_t c = 55 - (d * inv >> 8), u = d * back >> 8; const uint32_t cloth = c < 0 ? 0xF0u : dot_of(&row, c);
@@ -764,18 +764,18 @@ static int32_t mound(int32_t x) {                        // how high the ground 
 static void night_ground(uint8_t *px, int32_t way_, int32_t y, int32_t light) {
   HI(hi_clip(0, -99, W, H); hi_group(light); for (int32_t i = eye.left; i < eye.right; ++i) {
     const int32_t x = way_ + i, k = (x + 88 * 4 + 8) % 88, up = x > 4 && x < 80 ? 0 : (16384 - cs((uint32_t)(k * 1024 / 88))) * 11 / 128;
-    hi_image(&ground, 0, 0, (int32_t)((uint32_t)(x + 344 * 4 + 200) % ground.w), 0, 1, (int32_t)ground.h, EX(i), EY(y) - up * eye.size / 256, eye.size, (int32_t)ground.h * eye.size, light, 256, 0);
+    hi_image(ART(ground), 0, 0, (int32_t)((uint32_t)(x + 344 * 4 + 200) % ART(ground)->w), 0, 1, (int32_t)ART(ground)->h, EX(i), EY(y) - up * eye.size / 256, eye.size, (int32_t)ART(ground)->h * eye.size, light, 256, 0);
   } hi_group(-1));
   const Span v = seen(y - 11, 200, eye.y, H), u = seen(eye.left - 2, eye.right - eye.left + 4, eye.x, W); int32_t jj = v.from;
   int16_t across[W]; int8_t high[W]; int32_t ii = u.from;   // the hills once for all rows: what of the picture is here, and how high
-  for (int32_t i = u.first; i < u.last; ++i, ii += u.step) { const int32_t x = way_ + eye.left - 2 + (ii >> 16); high[i] = (int8_t)mound(x); across[i] = (int16_t)((uint32_t)(x + 344 * 4 + 200) % ground.w); if (!(i & 31)) demo_poll(); }
+  for (int32_t i = u.first; i < u.last; ++i, ii += u.step) { const int32_t x = way_ + eye.left - 2 + (ii >> 16); high[i] = (int8_t)mound(x); across[i] = (int16_t)((uint32_t)(x + 344 * 4 + 200) % ART(ground)->w); if (!(i & 31)) demo_poll(); }
   for (int32_t j = v.first; j < v.last; ++j, jj += v.step) {
     int32_t is = -99; Row row = {0};
     for (int32_t i = u.first; i < u.last; ++i) {
-      const int32_t deep = least((jj >> 16) - 11 + high[i], (int32_t)ground.h - 1);
+      const int32_t deep = least((jj >> 16) - 11 + high[i], (int32_t)ART(ground)->h - 1);
       if (i == 64) demo_poll();
       if (deep < 0) continue;
-      if (deep != is) { row = row_of(&ground, 0, deep); is = deep; }
+      if (deep != is) { row = row_of(ART(ground), 0, deep); is = deep; }
       const uint32_t c = dot_of(&row, across[i]);
       if (c > 15u) dab(&px[j * W + i], c, light);
     }
@@ -833,44 +833,44 @@ static void sky_band(uint8_t *px, const Art *a, int32_t scroll, int32_t height, 
 }
 static void world_sky(uint8_t *px, const FoxSprite *q) {
   const int32_t dusk = smooth(at.night * 2), stars = smooth(at.night * 2 - 256);
-  const Row sky = row_of(&hills_day, 0, 0);
+  const Row sky = row_of(ART(hills_day), 0, 0);
   fill(px, (uint32_t)((int32_t)(dot_of(&sky, 0) & 15u) * 17 * (at.day * (256 - dusk) >> 8) >> 8));
   if (dusk < 256) {
     look(q, 256 / 6);
-    strip(px, &hills_day, at.camx / 6, (64 - at.camy) / 3 - 4, at.day, ALWAYS);
+    strip(px, ART(hills_day), at.camx / 6, (64 - at.camy) / 3 - 4, at.day, ALWAYS);
   }
-  if (dusk && stars < 256) sky_band(px, &dusk_sky, at.camx / 8, H, 245, dusk);
+  if (dusk && stars < 256) sky_band(px, ART(dusk_sky), at.camx / 8, H, 245, dusk);
   if (stars) {
     const int32_t level = CLEARING ? 130 + (at.open >> 1) : 190;
     if (stars < 256 || q->cam_y < 0) {
-      const int32_t h = least(H, (int32_t)sky_night.h + most(0, -q->cam_y / 512));
-      sky_band(px, &sky_night, at.camx / 12 + 14, h, level, stars);
+      const int32_t h = least(H, (int32_t)ART(sky_night)->h + most(0, -q->cam_y / 512));
+      sky_band(px, ART(sky_night), at.camx / 12 + 14, h, level, stars);
     } else {
-      look(q, 256 / 12); strip(px, &sky_night, at.camx / 12 + 14, 0, level, ALWAYS);
+      look(q, 256 / 12); strip(px, ART(sky_night), at.camx / 12 + 14, 0, level, ALWAYS);
     }
   }
 }
 static void world_hills(uint8_t *px, const FoxSprite *q) {
   const int32_t camx = at.camx, night = at.night, open = at.open, light = at.light;
-  look(q, 256 / 3); if (night < 256) strip(px, &trees_pink, camx / 3, 6 + (64 - at.camy) / 2, (light * 150) >> 8, -200, 330);
-  if (CLEARING) { look(q, 64); strip(px, &mountains, camx / 4, 9, light / 2, 150, 1000000); look(q, 128); strip(px, &wood_mid, camx / 2, 20, light * 3 / 4, ALWAYS); }
+  look(q, 256 / 3); if (night < 256) strip(px, ART(trees_pink), camx / 3, 6 + (64 - at.camy) / 2, (light * 150) >> 8, -200, 330);
+  if (CLEARING) { look(q, 64); strip(px, ART(mountains), camx / 4, 9, light / 2, 150, 1000000); look(q, 128); strip(px, ART(wood_mid), camx / 2, 20, light * 3 / 4, ALWAYS); }
   else if (camx > 500) {                                // the wood: far, not so far, and here. By day it is still friendly
-    look(q, 256 / 6); strip(px, &wood_far, camx / 6, 8 + (256 - night) / 9, 200, ALWAYS);
-    look(q, 64); strip(px, &wood_mid, camx / 4, 16 + (256 - night) / 9, 190, ALWAYS);
-    look(q, 128); strip(px, &wood_trees, camx / 2, 9, 250 - (night * 60 >> 8), 400, 1000000);
+    look(q, 256 / 6); strip(px, ART(wood_far), camx / 6, 8 + (256 - night) / 9, 200, ALWAYS);
+    look(q, 64); strip(px, ART(wood_mid), camx / 4, 16 + (256 - night) / 9, 190, ALWAYS);
+    look(q, 128); strip(px, ART(wood_trees), camx / 2, 9, 250 - (night * 60 >> 8), 400, 1000000);
   }
-  look(q, 128); if (CLEARING) strip(px, &trees_pink, camx / 2, 48 - (open * 40 >> 8), open * 200 >> 8, ALWAYS);
+  look(q, 128); if (CLEARING) strip(px, ART(trees_pink), camx / 2, 48 - (open * 40 >> 8), open * 200 >> 8, ALWAYS);
 }
 static void world_gate(uint8_t *px, int32_t shut) {      // two old trees close around him, and open when he is not alone any more
   if (!shut || !at.night) return;
   const int32_t out = 22 + ((256 - shut) * 116 >> 8), light = 230 - (at.open >> 1);
-  strip(px, &wood_gate, out, 0, light, 0, 100); strip(px, &wood_gate, 336 - W - out, 0, light, 222, 336);
+  strip(px, ART(wood_gate), out, 0, light, 0, 100); strip(px, ART(wood_gate), 336 - W - out, 0, light, 222, 336);
 }
 static void world_ground(uint8_t *px) {
   HI(hi_group(at.light));
   for (uint32_t i = 0; i < THINGS; ++i) {
     const Thing *o = &world_things[i]; const int32_t x = (int32_t)o->x - at.camx;
-    if (x > eye.left - 26 && x < eye.right + 26) place(px, o->art, 0, x, (int32_t)o->y - at.camy + 1, at.light);
+    if (x > eye.left - 26 && x < eye.right + 26) place(px, THING_ART(o), 0, x, (int32_t)o->y - at.camy + 1, at.light);
   }
   tiles_at(px, at.camx, at.camy, at.light);
   HI(hi_group(-1));
@@ -888,21 +888,21 @@ static void world_kouzy(uint8_t *px) {
   }
   else if (b >= B(142.85) && b < B(143.8)) {
     const int32_t flinch = sn((uint32_t)(b - B(142.85)) * 2u) * 3 >> 14;
-    place(px, &kouzy_poses, 2, fx, fy + 2 - flinch, 256);
+    place(px, ART(kouzy_poses), 2, fx, fy + 2 - flinch, 256);
   }
-  else if (b >= B(100) && b < B(102)) place(px, &kouzy_look, 1, fx, fy + 2, 256);
-  else if (b >= B(108) && b < B(109.4)) place(px, &kouzy_look, 5, fx, fy + 2, 256);
+  else if (b >= B(100) && b < B(102)) place(px, ART(kouzy_look), 1, fx, fy + 2, 256);
+  else if (b >= B(108) && b < B(109.4)) place(px, ART(kouzy_look), 5, fx, fy + 2, 256);
   else if (b >= B(165)) clarinet(px, s, b, fx, fy + 2);
   else if (!moving && act(px, KOUZY, fx, fy + 2, b, 256)) {}
   else if (moving && at.pose) {
-    place(px, b >= B(108) ? &kouzy_scare : wx < 23 * 16 || how == WALK ? &kouzy_hop : &kouzy_jump, (uint32_t)at.pose - 1u, fx, fy + 3, 256);   // small jumps with a small smile, and none in the dark wood
+    place(px, b >= B(108) ? ART(kouzy_scare) : wx < 23 * 16 || how == WALK ? ART(kouzy_hop) : ART(kouzy_jump), (uint32_t)at.pose - 1u, fx, fy + 3, 256);   // small jumps with a small smile, and none in the dark wood
   }
   else if (moving && how == TROT && at.rise) on_a_slope(px, KOUZY, at.rise < 0, (uint32_t)(wx / 5), fx, fy);
   else if (moving && how) fox(px, how == TROT ? &trots : how == RUN ? &runs : &flees, (uint32_t)(wx / (how == TROT ? 4 : 9)) & 7u, fx, fy + 3, 256);
   else if (moving && b < B(60)) sightseeing(px, (uint32_t)steps & 7u, (uint32_t)(b >> 8) & 7u, fx, fy + 2);   // a new world!
-  else if (moving) place(px, b >= B(108) && b < B(160) ? &kouzy_creep : &kouzy_stroll, (uint32_t)steps & 7u, fx, fy + 2, 256);
-  else if (WOOD) place(px, &kouzy_look, looks_around(b), fx, fy + 2, 256);
-  else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
+  else if (moving) place(px, b >= B(108) && b < B(160) ? ART(kouzy_creep) : ART(kouzy_stroll), (uint32_t)steps & 7u, fx, fy + 2, 256);
+  else if (WOOD) place(px, ART(kouzy_look), looks_around(b), fx, fy + 2, 256);
+  else place(px, ART(kouzy_idle), (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
 }
 static void world_cutiedot(uint8_t *px, int32_t x, int32_t still) {   // and there she is
   const int32_t b = beat, y = at.fy; x += aside(b);
@@ -923,13 +923,13 @@ static void world_plants(uint8_t *px, const FoxSprite *q) {
     if (x < eye.left - 40 || x > eye.right + 40) continue;
     for (uint32_t i = 0; i < 4u; ++i) if (looks[i][1] == k) {
       const int32_t from = (int32_t)looks[i][0], up = smooth(least((b - from) * 2, (from + B(2.8) - b) * 2));
-      if (up > 0) place(px, &hider, looks[i][2], x + 4 + (up * 28 >> 8), 46, eye.seen);
+      if (up > 0) place(px, ART(hider), looks[i][2], x + 4 + (up * 28 >> 8), 46, eye.seen);
     }
-    place(px, &near, trees[k][1], x, 50, eye.seen);
+    place(px, ART(near), trees[k][1], x, 50, eye.seen);
   }
   if (WOOD) {                                           // leaves above and flowers below go by
-    if (here) for (int32_t x = 150 - (camx * 3 / 2) % 170, n = (camx * 3 / 2) / 170; x < eye.right + 40; x += 170, ++n) place(px, &near, n & 1 ? 4u : 2u, x, 44 - most(0, eye.y / eye.size) - (256 - fade(b, B(108), B(110))) * 40 / 256, 230 * eye.seen >> 8);
-    if (look(q, 320)) strip(px, &wood_floor, camx * 5 / 4, 37, 150, ALWAYS);
+    if (here) for (int32_t x = 150 - (camx * 3 / 2) % 170, n = (camx * 3 / 2) / 170; x < eye.right + 40; x += 170, ++n) place(px, ART(near), n & 1 ? 4u : 2u, x, 44 - most(0, eye.y / eye.size) - (256 - fade(b, B(108), B(110))) * 40 / 256, 230 * eye.seen >> 8);
+    if (look(q, 320)) strip(px, ART(wood_floor), camx * 5 / 4, 37, 150, ALWAYS);
   }
 }
 static void eyes(uint8_t *px, int32_t many) {
@@ -955,7 +955,7 @@ static void paws(uint8_t *px) {                          // little paws, left an
     const int32_t when = (b - B(2) / 3) & ~255, old_beat = when - k * 256 + B(2) / 3, age = b - old_beat;
     if (old_beat < B(160.5) || age < 0) continue;
     const int32_t n = old_beat >> 8, side = n & 1;
-    place(px, &paw, 0, side ? 104 - (n * 5 & 15) : 12 + (n * 7 & 15), 44 - (n * 3 & 3), 256 - age / 5);
+    place(px, ART(paw), 0, side ? 104 - (n * 5 & 15) : 12 + (n * 7 & 15), 44 - (n * 3 & 3), 256 - age / 5);
   }
 }
 // The night before the game: he comes on four legs. x is on the way, `from` is what stands at the left edge.
@@ -967,7 +967,7 @@ static void night_fox(uint8_t *px, int32_t x, int32_t at_, int32_t y) {   // x: 
 // Along the orchestra and back; whoever speaks gets the camera, and the two in front step out of the way.
 static void orchestra(uint8_t *px, int32_t calm) {
   const Sync *s = music; const int32_t b = beat;
-  static const Art *const friends[] FLASH = {&friend_violin, &friend_cello, &friend_harp, &friend_horn, &friend_trumpet, &friend_bass, &friend_drum, &friend_cymbal};
+  static const ArtRef friends[] FLASH = {ART_REF(friend_violin), ART_REF(friend_cello), ART_REF(friend_harp), ART_REF(friend_horn), ART_REF(friend_trumpet), ART_REF(friend_bass), ART_REF(friend_drum), ART_REF(friend_cymbal)};
   static const uint32_t voices[] FLASH = {0x0432u, 0x0056u, 0x00CDu, 0x0089u, 0x00ABu, 0x0077u, 0x00EEu, 0x00FFu};
   const Say *say = saying(b); int32_t solo = 0, spot = 0;
   if (say && say->who >= VIXEN) {
@@ -986,7 +986,7 @@ static void orchestra(uint8_t *px, int32_t calm) {
     // The speaking musician stands at x=44. Crossfade the light during a pan.
     const int32_t focus = most(0, 128 - size_of(x - 44) * 3);
     const int32_t light = 126 + (solo * (focus - 28) >> 8) + loud / 8;
-    const Art *a = friends[i];
+    const Art *a = ART_AT(friends[i]);
     if (x > eye.left - 21 && x < eye.right + 21) place(px, a, a->frames > 1u && since < 240 ? 1u : 0u, x, 41 + (solo * 4 >> 8) - up, least(light, 256));
   }
 }
@@ -1005,12 +1005,12 @@ static void spotlight(uint8_t *px, int32_t from, int32_t x, int32_t power) {
   }
 }
 static void musician(uint8_t *px, uint32_t i, int32_t x, int32_t bottom, int32_t size, int32_t light) {
-  static const Art *const players[] FLASH = {&friend_violin, &friend_cello, &friend_bass, &friend_horn, &friend_trumpet, &friend_harp, &friend_drum, &friend_cymbal};
+  static const ArtRef players[] FLASH = {ART_REF(friend_violin), ART_REF(friend_cello), ART_REF(friend_bass), ART_REF(friend_horn), ART_REF(friend_trumpet), ART_REF(friend_harp), ART_REF(friend_drum), ART_REF(friend_cymbal)};
   static const uint32_t voices[] FLASH = {0x0432u, 0x0056u, 0x0077u, 0x0089u, 0x00ABu, 0x00CDu, 0x00EEu, 0x00FFu};
   int32_t since = 9999;
   for (uint32_t v = voices[i]; v; v >>= 4) since = least(since, music->voice_since[v & 15u]);
   const int32_t up = fades((uint32_t)since, 230) * size >> 15;
-  const Art *a = players[i];
+  const Art *a = ART_AT(players[i]);
   const uint32_t pose = since < 190 || ((uint32_t)beat / 128u + i) % 2u;
   stretch(px, a, pose % a->frames, x, bottom - up, size, size, light);
 }
@@ -1051,7 +1051,7 @@ static void duo(uint8_t *px) {                           // the two in front: th
     // The whole band answers CutieDot before the camera finds the owl.
     for (int32_t i = 0; i < 2; ++i) {
       mirror = i; eye_set(199, (i ? 80 : 48) * 256, 46 * 256);
-      place(px, i ? &cutiedot_play : &kouzy_play, breath(b + i * 128), 0, 0, 256);
+      place(px, i ? ART(cutiedot_play) : ART(kouzy_play), breath(b + i * 128), 0, 0, 256);
     }
     eye_set(256, 0, 0); mirror = 0;
     return;
@@ -1063,8 +1063,8 @@ static void duo(uint8_t *px) {                           // the two in front: th
       const int32_t high = most(0, sn((uint32_t)phase * 3u)) * 6 >> 14;
       const int32_t x = i ? 80 : 48, y = 46 - high;
       mirror = i; eye_set(199, x * 256, y * 256);
-      if (phase < 165) place(px, i ? &cutiedot_poses : &kouzy_poses, 11, 0, 0, 256);
-      else place(px, i ? &cutiedot_front : &kouzy_front, 0, 0, 0, 256);
+      if (phase < 165) place(px, i ? ART(cutiedot_poses) : ART(kouzy_poses), 11, 0, 0, 256);
+      else place(px, i ? ART(cutiedot_front) : ART(kouzy_front), 0, 0, 0, 256);
     }
     eye_set(256, 0, 0); mirror = 0;
     return;
@@ -1074,7 +1074,7 @@ static void duo(uint8_t *px) {                           // the two in front: th
     const int32_t bow = size_of(sn((uint32_t)(b - B(255)) * 2u)) * 2 >> 14;
     for (int32_t i = 0; i < 2; ++i) {
       mirror = i; eye_set(199, (i ? 80 : 48) * 256, 46 * 256);
-      place(px, i ? &cutiedot_front : &kouzy_front, 5, 0, bow, 256);
+      place(px, i ? ART(cutiedot_front) : ART(kouzy_front), 5, 0, bow, 256);
     }
     eye_set(256, 0, 0); mirror = 0;
     return;
@@ -1097,7 +1097,7 @@ static void bursts(uint8_t *px) {                        // with every cymbal
   const Sync *s = music;
   if (s->voice_since[15] >= 700u || s->voice_loud[15] <= 40u) return;
   const uint32_t h = hash((s->ms - s->voice_since[15]) / 60u, 17u); const int32_t part = s->voice_since[15] * 256 / 700, zoom = 100 + part * 2;
-  stretch(px, &effects, BURST_FX, 12 + (int32_t)(h % 104u), 14 + (20 * zoom >> 9), zoom, zoom, least((256 - part) * 2, 256));
+  stretch(px, ART(effects), BURST_FX, 12 + (int32_t)(h % 104u), 14 + (20 * zoom >> 9), zoom, zoom, least((256 - part) * 2, 256));
 }
 // A drifting pair of pixels and a soft pulse. All motion comes from the
 // show clock, so scrubbing back never needs to simulate earlier frames.
@@ -1164,7 +1164,7 @@ void demo_layer(uint8_t *px, const FoxSprite *q) {
     case CONFETTI_LAYER: confetti(px, n); break;
     case BURSTS_LAYER: bursts(px); break;
     case MOONLIGHT_LAYER: moonlight(px, x, y); break;
-    case SEA_LAYER: band(px, &sea, q->x + (34 - (sn(s->ms / 9u) >> 13)) * z, y + ((int32_t)sea.h * z >> 8), z, light); break;
+    case SEA_LAYER: band(px, ART(sea), q->x + (34 - (sn(s->ms / 9u) >> 13)) * z, y + ((int32_t)ART(sea)->h * z >> 8), z, light); break;
     case ASLEEP_LAYER: asleep(px, x, y, z); break;
     case EYES_LAYER: eyes(px, n); break;
     case PAWS_LAYER: paws(px); break;
@@ -1172,11 +1172,11 @@ void demo_layer(uint8_t *px, const FoxSprite *q) {
     case VOICE_NOTES_LAYER: fly_notes(px, s, (uint32_t)n & 15u, x, y, r); break;
     case NIGHT_GROUND_LAYER: night_ground(px, -x, y, light); break;
     case NIGHT_FOX_LAYER: night_fox(px, whole_(q->way), x, y); break;
-    case ACTS_LAYER: if (!act(px, n ? CUTIEDOT : KOUZY, x, y, b, light)) { if (n) place(px, &cutiedot_front, (uint32_t)(b >> 7) & 7u, x, y, light); else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, x, y, light); } break;
+    case ACTS_LAYER: if (!act(px, n ? CUTIEDOT : KOUZY, x, y, b, light)) { if (n) place(px, ART(cutiedot_front), (uint32_t)(b >> 7) & 7u, x, y, light); else place(px, ART(kouzy_idle), (uint32_t)(b >> 7) & 7u, x, y, light); } break;
     case HILL_LAYER: down_the_hill(px, whole_(q->way), x, y); break;
     case CONCERT_LAYER: concert(px, light); break;
     case ORCHESTRA_LAYER: if (look(q, 200)) orchestra(px, share(q->x)); break;
-    case STAGE_FLOOR_LAYER: if (look(q, 200)) strip(px, &ground, 200 + hall.pan / 2, 24 + (hall.solo * 6 >> 8), light, ALWAYS); break;
+    case STAGE_FLOOR_LAYER: if (look(q, 200)) strip(px, ART(ground), 200 + hall.pan / 2, 24 + (hall.solo * 6 >> 8), light, ALWAYS); break;
     case DUO_LAYER: if (look(q, 256)) duo(px); break;
     case WORLD_LIGHT_LAYER: world_light(share(q->x), share(q->y), r * 256 / 100); break;
     case WORLD_SKY_LAYER: world_sky(px, q); break;
@@ -1200,7 +1200,7 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
   if (q->repeats & 2u) f += (beat * q->letters / 100) >> 8;   // so many pictures a beat, on the beat
   if (q->repeats & 4u) x += aside(beat);                // makes room for a portrait
   const int32_t sleeper = (q->repeats & 8u) && !(q->repeats & 1u) && !q->mirror &&
-    (a == &kouzy_asleep || a == &cutiedot_asleep);
+    (a == ART(kouzy_asleep) || a == ART(cutiedot_asleep));
   if ((q->repeats & 8u) && !sleeper) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
   const uint32_t frame = (uint32_t)f % a->frames;
   whiten = q->white; veil = 256 - (q->transparent + (q->transparent >> 7));
@@ -1211,7 +1211,7 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
     if (size > 253 && size < 259) strip(px, a, (int32_t)a->w / 2 - x, y - (int32_t)a->h, light, ALWAYS); else band(px, a, x * 256 + (q->x & 255), y, size, light);
   } else if (sleeper) {
     // The paws remain on the same baseline, even as the chest rises.
-    const int32_t sy = size * acting_sleep_scale(music->ms, a == &cutiedot_asleep) / 256;
+    const int32_t sy = size * acting_sleep_scale(music->ms, a == ART(cutiedot_asleep)) / 256;
     if (size == 256 && sy == 256) place(px, a, frame, x, y, light);
     else stretch(px, a, frame, x, y, size, sy, light);
   } else if (size == 256) place(px, a, frame, x, y, light);
@@ -1227,7 +1227,7 @@ void demo_hook(uint8_t *px, uint32_t hook, uint32_t age, const Heard *a) {
   switch (hook) {
     case SPARKLE_HOOK: {                                  // its own value[0]: 0 a star, 1 a glint
       const uint32_t slow = 70000u / (uint32_t)most(a->speed, 1);
-      if (age < slow) place(px, &effects, (a->value[0] ? GLINT_FX : STAR_FX) + age * 6u / slow, a->x, a->y + 10, least(a->visible, 100) * 256 / 100);
+      if (age < slow) place(px, ART(effects), (a->value[0] ? GLINT_FX : STAR_FX) + age * 6u / slow, a->x, a->y + 10, least(a->visible, 100) * 256 / 100);
       break;
     }
     default: break;
@@ -1304,7 +1304,7 @@ static void dot(uint32_t rows[16][4], int32_t x, int32_t y, int32_t see) {
 }
 static int32_t bubble(const Say *s) {                    // how wide the frame around these words is
   int32_t n = 7 + 17;
-  for (uint32_t i = 0, c; (c = byte_at(s->text, i)); ++i) n += (int32_t)(title_font[c - 32u][1] >> 24);
+  for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(s->text), i)); ++i) n += (int32_t)(title_font[c - 32u][1] >> 24);
   return least(n, W);
 }
 void demo_scroller(uint32_t rows[16][4], const Sync *s) {
@@ -1324,7 +1324,7 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
     x = left + 7; edge = left + wide - 5;                // the words stay inside while it grows
     Row row = {0};
     for (int32_t j = 0; j < 16; ++j) for (int32_t k = 0; k < wide; ++k) {
-      if (!k) { row = row_of(&frame_text, which, j); if (j & 1) demo_poll(); }
+      if (!k) { row = row_of(ART(frame_text), which, j); if (j & 1) demo_poll(); }
       const uint32_t from = (uint32_t)(k < wide / 2 ? k : W - wide + k);
       if ((say->pages & 2u) && from > 114 && from < 124 && j > 2 && j < 14) continue;
       if ((dot_of(&row, (int32_t)from) & 15u) > 7u) rows[j][(left + k) >> 5] |= 0x80000000u >> ((left + k) & 31);
@@ -1334,7 +1334,7 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
   }
   const int32_t end = least(((int32_t)say->to - b) * 4, 256);
   const int32_t pace = letter_step(say, characters(say));
-  for (uint32_t i = 0, c; (c = byte_at(say->text, i)); ++i) {
+  for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(say->text), i)); ++i) {
     const int32_t age = b - (int32_t)say->from - n * pace;
     if (age < 0) break;
     if (large) {
@@ -1342,7 +1342,7 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
       Move m = move_letter(style, n, age, s->ms, style == DROP_TEXT ? 220 : 170);
       m.y = most(-1, least(m.y, 1));
       if (c > 1u) for (int32_t j = 1; j < 17; ++j) {
-        const Row row = row_of(&letters, c - 1u, j);
+        const Row row = row_of(ART(letters), c - 1u, j);
         for (int32_t k = 0; k <= wide; ++k) { const uint32_t p = dot_of(&row, k); if (p >= 0x80u && (p & 15u) > 7u) dot(rows, x + k + m.x, y + j - 1 + m.y, m.see * end >> 8); }
       }
       x += wide; ++n; demo_poll();
