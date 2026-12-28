@@ -57,6 +57,10 @@ A scene has one camera, with keys for **across**, **down** and **into the pictur
 
 The chip does the same sum: `left` in [`code/fox_scene.h`](code/fox_scene.h). In C, a layer calls `look(q, distance)` and then draws as if there was no camera; `blit()`, `piece()`, `alive()` and `strip()` do the rest.
 
+**Camera attachment and sprite effects.** In Scene select an element. Camera attachment chooses World / parallax (the existing depth) or Attached to camera (screen coordinates, unaffected by camera pan, zoom and travel into the picture). Attachment does not rewrite any position or size keys. Code layers that use the studio camera can also ignore it; their own story-driven motion still runs. Other procedural layers expose only the parameters that their code reads.
+
+Flash white % is a keyframed tint for artwork, rigs, pictures, maps and text (0 = unchanged, 100 = pure white before light). It follows the movement easing and keeps transparency. Artwork also has Opacity %, independently of Light %. The demo's gate traveller now has its flash authored in the scene, not tied to an asset name or song beat. Existing projects without these fields use their original camera/depth, zero flash, and full art opacity; old Overture projects also restore the traveller's flash when imported. The generated C tables expose these values in `FoxSprite.white` and `FoxSprite.transparent` (0–255, the latter inverse opacity).
+
 ## Another song
 
 **Song**, in the tab Show, takes an `.esptm` from the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker) (Export, Project file). You can also drop one on the page. It plays with the same player as the chip, up to ten minutes. Then either this show gets the new song, or a new show begins, with a first small scene to go on from.

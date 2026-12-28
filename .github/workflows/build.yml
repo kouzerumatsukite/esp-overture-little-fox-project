@@ -68,6 +68,12 @@ jobs:
           build/overture/host workshop/test/out/video.raw workshop/test/out/sound.raw 3 0 10
           test -s workshop/test/out/video.raw && test -s workshop/test/out/sound.raw
           ls -l workshop/test/out
+      - name: Scene controls (narrow and wide C tables)
+        run: |
+          for flag in "" "-DFOX_WIDE"; do
+            gcc -O2 -Wall -Wextra $flag -Istudio/code workshop/test/scene-controls.c -o "$RUNNER_TEMP/scene-controls"
+            "$RUNNER_TEMP/scene-controls"
+          done
       - name: TFT checks (ILI9341 and ST7735)
         run: |
           mkdir -p workshop/test/out

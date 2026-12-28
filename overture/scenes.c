@@ -34,11 +34,17 @@ uint32_t live_art_dot(const Art *a, uint32_t frame, int32_t x, int32_t y) {
 }
 #endif
 // Dot for dot, from its top left corner. Only inside x0 <= x < x1, and not above `ceiling`.
-static int32_t whiten = 0; // only the portal traveller
+static int32_t whiten = 0; // per-element tint from the scene
+
 static int32_t veil = 256;                              // less than 256: stretch() lets the picture behind shine through
 #ifdef LIVE
 uint32_t hi_on; static int32_t hi_fx, hi_fy;            // parts of a dot, which only the big picture can show
 #endif
+static inline void art_dab(uint8_t *o, uint32_t c, int32_t light) {
+  if (whiten) c = (c & 240u) | ((c & 15u) + ((15u - (c & 15u)) * (uint32_t)whiten + 127u) / 255u);
+  if (veil < 256) { c = (c & 15u) | ((c >> 4) * (uint32_t)veil >> 8) << 4; if (c <= 15u) return; }
+  dab(o, c, light);
+}
 static int32_t ceiling, mirror;                        // mirror: looks the other way
 // The camera of a scene. Layers draw as if there was none; when it has moved, their dot x is at x * size + eye.x on the screen, in 1/256 dot.
 // blit(), piece(), alive() and strip() look through it. look() sets it for a distance, demo_layer() takes it away again.
@@ -65,7 +71,7 @@ static Span seen(int32_t at_, int32_t many, int32_t move, int32_t end) {
 static void blit(uint8_t *px, const Art *a, uint32_t frame, int32_t x, int32_t y, int32_t light, int32_t x0, int32_t x1) {
   if (light <= 0) return;
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h;
-  HI(hi_clip(x0, ceiling > 0 ? EY(ceiling) >> 8 : -99, x1, H); hi_image(a, 0, frame, 0, 0, w, h, EX(x) + hi_fx, EY(y) + hi_fy, w * eye.size, h * eye.size, light, 256, mirror ? 1u : 0u));
+  HI(hi_clip(x0, ceiling > 0 ? EY(ceiling) >> 8 : -99, x1, H); hi_image(a, 0, frame, 0, 0, w, h, EX(x) + hi_fx, EY(y) + hi_fy, w * eye.size, h * eye.size, light, veil, (mirror ? 1u : 0u) | (uint32_t)whiten << 16));
   if (eye.on) {
     const Span v = seen(y, h, eye.y, H), u = seen(x, w, eye.x, W); int32_t jj = v.from;
     if (u.first < u.last) for (int32_t j = v.first; j < v.last; ++j, jj += v.step) {
@@ -73,7 +79,7 @@ static void blit(uint8_t *px, const Art *a, uint32_t frame, int32_t x, int32_t y
       const Row row = row_of(a, frame, r); int32_t ii = u.from;
       if (row.wide) for (int32_t i = u.first; i < u.last; ++i, ii += u.step) {
         const int32_t k = least(ii >> 16, w - 1); const uint32_t c = dot_of(&row, mirror ? w - 1 - k : k);
-        if (c > 15u) dab(&px[j * W + i], c, light);
+        if (c > 15u) art_dab(&px[j * W + i], c, light);
       }
       if (j & 1) demo_poll();
     }
@@ -87,7 +93,7 @@ static void blit(uint8_t *px, const Art *a, uint32_t frame, int32_t x, int32_t y
     for (int32_t i = most(left, x0 - x); i < end; ++i) {
       const uint32_t u = (uint32_t)(i - left);
       const uint32_t c = byte_at(row.data, row.at + (mirror ? row.wide - 1u - u : u));
-      if (c > 15u) dab(&px[(y + j) * W + x + i], c, light);
+      if (c > 15u) art_dab(&px[(y + j) * W + x + i], c, light);
     }
     if (j & 1) demo_poll();
   }
@@ -154,14 +160,12 @@ static void stretch(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int3
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, dw = w * zx >> 8, dh = h * zy >> 8;
   if (dw < 1 || dh < 1 || light <= 0) return;
   const int32_t sx = w * 256 / dw, sy = h * 256 / dh, x = mid - dw / 2, y = bottom - dh;
-  HI(hi_clip(0, -99, W, H); hi_image(a, 0, frame, 0, 0, w, h, mid * 256 - w * zx / 2 + hi_fx, bottom * 256 - h * zy + hi_fy, w * zx, h * zy, light, veil, (uint32_t)whiten << 16));
+  HI(hi_clip(0, -99, W, H); hi_image(a, 0, frame, 0, 0, w, h, mid * 256 - w * zx / 2 + hi_fx, bottom * 256 - h * zy + hi_fy, w * zx, h * zy, light, veil, (mirror ? 1u : 0u) | (uint32_t)whiten << 16));
   for (int32_t j = most(0, -y); j < dh && y + j < H; ++j) {
     const Row row = row_of(a, frame, least(j * sy >> 8, h - 1));
     for (int32_t i = most(0, -x); i < dw && x + i < W; ++i) {
-      uint32_t c = dot_of(&row, least(i * sx >> 8, w - 1));
-      if (whiten) c = (c & 240u) | ((c & 15u) + ((15u - (c & 15u)) * (uint32_t)whiten + 127u) / 255u);
-      if (veil < 256) c = (c & 15u) | ((c >> 4) * (uint32_t)veil >> 8) << 4;
-      if (c > 15u) dab(&px[(y + j) * W + x + i], c, light);
+      uint32_t c = dot_of(&row, mirror ? w - 1 - least(i * sx >> 8, w - 1) : least(i * sx >> 8, w - 1));
+      if (c > 15u) art_dab(&px[(y + j) * W + x + i], c, light);
     }
     demo_poll();
   }
@@ -172,14 +176,14 @@ static void strip(uint8_t *px, const Art *a, int32_t scroll, int32_t y, int32_t 
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, from = most(eye.left, begin - scroll), to = least(eye.right, end - scroll), first = (int32_t)((uint32_t)(scroll + from + w * 64) % (uint32_t)w);
   light = light * eye.seen >> 8;
   if (light <= 0 || from >= to) return;
-  HI(hi_clip(most(EX(from) >> 8, 0), -99, least(EX(to) >> 8, W), H); for (int32_t x = from - first; x < to; x += w) hi_image(a, 0, 0, 0, 0, w, h, EX(x) + hi_fx, EY(y) + hi_fy, w * eye.size, h * eye.size, light, 256, 0));
+  HI(hi_clip(most(EX(from) >> 8, 0), -99, least(EX(to) >> 8, W), H); for (int32_t x = from - first; x < to; x += w) hi_image(a, 0, 0, 0, 0, w, h, EX(x) + hi_fx, EY(y) + hi_fy, w * eye.size, h * eye.size, light, veil, (uint32_t)whiten << 16));
   if (eye.on) {
     const Span v = seen(y, h, eye.y, H), u = seen(from, to - from, eye.x, W); const int32_t round = w << 16; int32_t jj = v.from;
     if (u.first < u.last) for (int32_t j = v.first; j < v.last; ++j, jj += v.step) {
       const Row row = row_of(a, 0, least(jj >> 16, h - 1)); int32_t ii = (first << 16) + u.from; while (ii >= round) ii -= round;
       if (row.wide) for (int32_t i = u.first; i < u.last; ++i) {
         const uint32_t c = dot_of(&row, ii >> 16);
-        if (c > 15u) dab(&px[j * W + i], c, light);
+        if (c > 15u) art_dab(&px[j * W + i], c, light);
         if ((ii += u.step) >= round) ii -= round;
       }
       demo_poll();
@@ -194,7 +198,7 @@ static void strip(uint8_t *px, const Art *a, int32_t scroll, int32_t y, int32_t 
       const int32_t end = least(to, base + (int32_t)row.wide);
       for (int32_t x = most(from, base); x < end; ++x) {
         const uint32_t c = byte_at(row.data, row.at + (uint32_t)(x - base));
-        if (c > 15u) dab(&out[x], c, light);
+        if (c > 15u) art_dab(&out[x], c, light);
       }
     }
     demo_poll();
@@ -1088,8 +1092,8 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
     (a == &kouzy_asleep || a == &cutiedot_asleep);
   if ((q->repeats & 8u) && !sleeper) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
   const uint32_t frame = (uint32_t)f % a->frames;
-  const int32_t portal = a == &kouzy_back && beat >= B(44) && beat < B(48);
-  if (portal) { whiten = least(255, fade(beat, B(44.5), B(46.8))); veil = light; }
+  whiten = q->white; veil = 256 - (q->transparent + (q->transparent >> 7));
+  mirror = q->mirror;
   HI(hi_fx = q->x & 255; hi_fy = q->y & 255; if (q->repeats & 1u) hi_fx = 0);
   if (q->repeats & 1u) {
     if (size > 253 && size < 259) strip(px, a, (int32_t)a->w / 2 - x, y - (int32_t)a->h, light, ALWAYS); else band(px, a, x * 256 + (q->x & 255), y, size, light);
@@ -1098,9 +1102,9 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
     const int32_t sy = size * acting_sleep_scale(music->ms, a == &cutiedot_asleep) / 256;
     if (size == 256 && sy == 256) place(px, a, frame, x, y, light);
     else stretch(px, a, frame, x, y, size, sy, light);
-  } else if (size == 256) { mirror = q->mirror; place(px, a, frame, x, y, light); mirror = 0; }
-  else stretch(px, a, frame, x, y, size, size, portal ? 256 : light);
-  if (portal) { whiten = 0; veil = 256; }
+  } else if (size == 256) place(px, a, frame, x, y, light);
+  else stretch(px, a, frame, x, y, size, size, light);
+  whiten = 0; veil = 256; mirror = 0;
   HI(hi_fx = hi_fy = 0);
   demo_poll();
 }
