@@ -23,11 +23,11 @@ jobs:
       matrix:
         screen: [ssd1306, ili9341, st7735]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install the tools
@@ -38,7 +38,7 @@ jobs:
       - name: Build
         run: |
           if [ "${{ matrix.screen }}" = ssd1306 ]; then ./build.sh; else TFT=${{ matrix.screen }} ./build.sh; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: overture-demo-${{ matrix.screen }}
           path: build/overture-demo*.bin
@@ -48,11 +48,11 @@ jobs:
     name: PC build and checks
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install the tools
@@ -82,11 +82,11 @@ jobs:
     name: Fox studio
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install the tools
@@ -103,9 +103,19 @@ jobs:
           if git diff --quiet -- studio/live-data.js; then
             echo "studio/live-data.js is up to date"
           else
+            git show HEAD:studio/live-data.js > "$RUNNER_TEMP/live-data-before.js"
+            node -e '
+            const fs = require("fs"), z = require("zlib"), load = f => { const window = {}; eval(fs.readFileSync(f, "utf8")); return window.LIVE_DATA };
+            const [a, b] = process.argv.slice(1).map(load), differ = [];
+            for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+              const x = k === "wasm" ? z.gunzipSync(Buffer.from(a[k], "base64")) : JSON.stringify(a[k]);
+              const y = k === "wasm" ? z.gunzipSync(Buffer.from(b[k], "base64")) : JSON.stringify(b[k]);
+              if (!(k === "wasm" ? x.equals(y) : x === y)) differ.push(k + " (" + x.length + " -> " + y.length + ")");
+            }
+            console.log("parts that differ: " + (differ.join(", ") || "none, only the gzip bytes"));' "$RUNNER_TEMP/live-data-before.js" studio/live-data.js
             echo "::warning file=studio/live-data.js::studio/live-data.js differs from what make-live.sh makes now; the new one is in the artifact live-data"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: live-data
           path: studio/live-data.js
