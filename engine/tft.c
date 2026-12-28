@@ -10,7 +10,7 @@
 // has more steps than RGB565 has. The words are in their own colour, as on the yellow rows of a two-coloured OLED.
 //
 // A TFT keeps its picture by itself, so unlike grey.c there is no timetable: what is sent is simply shown, and the sound goes first.
-// One picture is 32 KB (ST7735, as big as the demo) or 64 KB (ILI9341, twice as big): 6.5 ms at 20 MHz, 13 ms at 40 MHz.
+// One picture is 16 KB (ST7735, as big as the demo) or 64 KB (ILI9341, twice as big): 6.5 ms at 20 MHz, 13 ms at 40 MHz.
 #include "tft.h"
 #include "board.h"
 
@@ -59,6 +59,12 @@
 #endif
 #ifndef TFT_Y_OFF
 #define TFT_Y_OFF 0
+#endif
+#ifndef TFT_FILTER
+#define TFT_FILTER 0
+#endif
+#if TFT_FILTER != 0 && TFT_FILTER != 1
+#error "TFT_FILTER must be 0 or 1"
 #endif
 #ifndef TFT_LOOK
 #define TFT_LOOK 0
@@ -157,9 +163,33 @@ void tft_set_look(uint32_t look) {
 }
 
 // ---- Pictures ----------------------------------------------------------------------------------
-static inline uint32_t dot(uint32_t x, uint32_t y, uint32_t t) {   // x, y in the demo's dots; t: place in the pattern
+static inline uint32_t shade_at(uint32_t x, uint32_t y) {
+  return shown[(y * W + x) >> 2] >> ((x & 3u) * 8u) & 255u;
+}
+#if TFT_FILTER && TFT_SCALE > 1
+// Bilinear reconstruction at panel-pixel centers; clamp at the art border and
+// interpolate luma before the existing RGB565 LUT/dither. No larger buffer.
+static inline uint32_t smooth_dot(uint32_t x, uint32_t y) {
+  int32_t u = (int32_t)((2u*x+1u)*128u/TFT_SCALE)-128, v = (int32_t)((2u*y+1u)*128u/TFT_SCALE)-128;
+  if (u < 0) u = 0;
+  if (v < 0) v = 0;
+  if (u > (W-1)*256) u = (W-1)*256;
+  if (v > (H-1)*256) v = (H-1)*256;
+  const uint32_t x0 = (uint32_t)u >> 8, y0 = (uint32_t)v >> 8, fx = (uint32_t)u & 255u, fy = (uint32_t)v & 255u;
+  const uint32_t x1 = x0 + (x0+1u < W), y1 = y0 + (y0+1u < H);
+  const uint32_t a = shade_at(x0,y0)*(256u-fx)+shade_at(x1,y0)*fx;
+  const uint32_t b = shade_at(x0,y1)*(256u-fx)+shade_at(x1,y1)*fx;
+  return (a*(256u-fy)+b*fy+32768u)>>16;
+}
+#endif
+static inline uint32_t dot(uint32_t across, uint32_t row_, uint32_t t) {
+  const uint32_t x = across / TFT_SCALE, y = row_ / TFT_SCALE;
   if (y < 16u) return top[y * 4u + (x >> 5)] >> (31u - (x & 31u)) & 1u ? words : dark;
-  const uint32_t v = shown[((y - 16u) * W + x) >> 2] >> ((x & 3u) * 8u) & 255u;
+#if TFT_FILTER && TFT_SCALE > 1
+  const uint32_t v = smooth_dot(across, row_-16u*TFT_SCALE);
+#else
+  const uint32_t v = shade_at(x,y-16u);
+#endif
   return lut[t][v >> 1] >> ((v & 1u) * 16u) & 0xFFFFu;
 }
 static void begin(uint32_t picture) {
@@ -178,9 +208,9 @@ HOT void tft_poll(void) {                               // 32 dots of the panel:
     if (!(left -= bytes)) { if (then) begin(1); else sending = 0; }
     return;
   }
-  const uint32_t y = row / TFT_SCALE, t = (row & 1u) << 1;
+  const uint32_t t = (row & 1u) << 1;
   for (uint32_t i = 0; i < 16u; ++i, across += 2u)
-    fifo[i] = dot(across / TFT_SCALE, y, t) | dot((across + 1u) / TFT_SCALE, y, t | 1u) << 16;
+    fifo[i] = dot(across, row, t) | dot(across + 1u, row, t | 1u) << 16;
   go(64);
   if (across >= 128u * TFT_SCALE) { across = 0; if (++row >= 64u * TFT_SCALE) { sending = 0; ++tft_shown; } }
 }

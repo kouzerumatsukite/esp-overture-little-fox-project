@@ -7,7 +7,7 @@
 //     send(rows, y, 16);
 //   }
 //
-// It takes the nearest pixel without antialias, exactly as the studio's preview does with Antialias and Bilinear off.
+// Nearest by default. Optional BILINEAR=1 or AA=2 samples transformed packed artwork without enlarging the framebuffer.
 // For an OLED, fox_shade() makes 1 to 4 bits of a shade, dithered as in the preview.
 // MIT licence, as the rest of this repository.
 #ifndef FOX_ART_H
@@ -47,6 +47,49 @@ static inline int32_t fox_sin_(int32_t r) {                                     
   const int neg = r >= 2880; if (neg) r -= 2880; if (r > 1440) r = 2880 - r;
   const int32_t i = r >> 4, v = q[i] + (((int32_t)q[i + 1] - q[i]) * (r & 15)) / 16; return neg ? -v : v;
 }
+// Standalone packed artwork (both grayscale and RGB565). A zero index is
+// transparent, so blend premultiplied channels, never interpolate palette
+// indices or read transparent pixels as black. Kept out of default builds.
+#ifndef BILINEAR
+#define BILINEAR 0
+#endif
+#ifndef AA
+#define AA 0
+#endif
+#if BILINEAR || AA
+typedef struct { uint32_t a, r, g, b; } FoxFilter_;
+static inline void fox_tap_(const FoxPen_ *pen, const FoxPic *p, const FoxCut_ *cut, uint8_t white, FoxFilter_ *s, int32_t u, int32_t v, uint32_t w) {
+  if (!w || u < 0 || v < 0 || u >= (int32_t)p->w || v >= (int32_t)p->h) return;
+  if (cut) { const int32_t row = (v * 256 - cut->top) / cut->high; if (row > cut->row || (row == cut->row && u >= cut->stop)) return; }
+  const uint32_t i = p->at + (uint32_t)v * p->w + (uint32_t)u; const FoxArt *a = pen->a;
+  uint32_t c = a->halves ? a->pixels[i >> 3] >> ((i & 7u) * 4u) & 15u : fox_byte_(a->pixels,i);
+  if (!c) return;
+  s->a += w;
+  if (a->halves) c = (c-1u)*18u + ((c-1u)>>2);
+  if (!a->palette) { c += ((255u-c)*white+127u)/255u; s->r += c*w; }
+  else {
+    const uint32_t col = a->palette[c], r=col>>11, g=(col>>5)&63u, b=col&31u;
+    s->r += (r+((31u-r)*white+127u)/255u)*w;
+    s->g += (g+((63u-g)*white+127u)/255u)*w;
+    s->b += (b+((31u-b)*white+127u)/255u)*w;
+  }
+}
+static inline void fox_sample_(const FoxPen_ *g, const FoxPic *p, const FoxCut_ *cut, uint8_t white, FoxFilter_ *s, int32_t u, int32_t v) {
+#if BILINEAR
+  if (u < -65536 || v < -65536 || (int64_t)u > (int64_t)p->w*65536+65536 || (int64_t)v > (int64_t)p->h*65536+65536) return;
+  u-=32768; v-=32768; const int32_t x=u>>16,y=v>>16;
+  const uint32_t f=((uint32_t)u>>12)&15u,k=((uint32_t)v>>12)&15u;
+  fox_tap_(g,p,cut,white,s,x,y,(16u-f)*(16u-k)); fox_tap_(g,p,cut,white,s,x+1,y,f*(16u-k));
+  fox_tap_(g,p,cut,white,s,x,y+1,(16u-f)*k); fox_tap_(g,p,cut,white,s,x+1,y+1,f*k);
+#else
+  fox_tap_(g,p,cut,white,s,u>>16,v>>16,256u);
+#endif
+}
+static inline uint32_t fox_mix_channel_(uint32_t old,uint32_t sum,uint32_t cover,uint32_t alpha) {
+  const int32_t delta=(int32_t)sum-(int32_t)(old*cover);
+  return (uint32_t)((int32_t)old+delta*(int32_t)alpha/(256*256*(AA?4:1)));
+}
+#endif
 // One picture through the matrix m: 1/65536 pixel of the screen for a pixel of the picture
 static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m, uint32_t alpha, const FoxCut_ *cut, uint8_t white) {
   FOX_POLL();
@@ -59,6 +102,11 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
     if (y < y0) y0 = y;
     if (y > y1) y1 = y;
   }
+#if BILINEAR
+  const int64_t pad_x = ((m[0]<0?-m[0]:m[0])+(m[2]<0?-m[2]:m[2]))/2;
+  const int64_t pad_y = ((m[1]<0?-m[1]:m[1])+(m[3]<0?-m[3]:m[3]))/2;
+  x0-=pad_x; x1+=pad_x; y0-=pad_y; y1+=pad_y;
+#endif
   int64_t l = x0 >> 16, r = (x1 >> 16) + 1, t = y0 >> 16, b = (y1 >> 16) + 1;
   if (l < 0) l = 0;
   if (r > g->w) r = g->w;
@@ -74,9 +122,33 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
     FOX_POLL();
     if (U < -2000000000LL || U > 2000000000LL || V < -2000000000LL || V > 2000000000LL) continue;
     int32_t u = (int32_t)U, v = (int32_t)V, n = (int32_t)(r - l); const uint32_t at = (uint32_t)((y - g->top) * g->w + l);
+#if !BILINEAR && !AA
     if (!dv && (uint32_t)v >= h) continue;
+#endif
     uint8_t *o8 = (uint8_t *)g->to + at; uint16_t *o16 = (uint16_t *)g->to + at;
     for (; n; n--, u += du, v += dv, o8++, o16++) {
+#if BILINEAR || AA
+      // Keep exact, aligned texels sharp, even when AA and bilinear are on.
+      if ((du != 65536 && du != -65536) || dv || eu || (ev != 65536 && ev != -65536) || ((u & 65535) != 32768) || ((v & 65535) != 32768)) {
+        if ((int64_t)u < -1073741824LL || (int64_t)u > 1073741824LL || (int64_t)v < -1073741824LL || (int64_t)v > 1073741824LL) continue;
+        FoxFilter_ sum={0,0,0,0};
+#if AA
+        const int32_t dx1=du/4, dy1=dv/4, dx2=eu/4, dy2=ev/4;
+        fox_sample_(g,p,cut,white,&sum,u-dx1-dx2,v-dy1-dy2);
+        fox_sample_(g,p,cut,white,&sum,u+dx1-dx2,v+dy1-dy2);
+        fox_sample_(g,p,cut,white,&sum,u-dx1+dx2,v-dy1+dy2);
+        fox_sample_(g,p,cut,white,&sum,u+dx1+dx2,v+dy1+dy2);
+#else
+        fox_sample_(g,p,cut,white,&sum,u,v);
+#endif
+        if (sum.a) {
+          const uint32_t a=alpha>=255u?256u:alpha;
+          if (!pal) *o8=(uint8_t)fox_mix_channel_(*o8,sum.r,sum.a,a);
+          else { const uint32_t old=*o16; *o16=(uint16_t)(fox_mix_channel_(old>>11,sum.r,sum.a,a)<<11 | fox_mix_channel_((old>>5)&63u,sum.g,sum.a,a)<<5 | fox_mix_channel_(old&31u,sum.b,sum.a,a)); }
+        }
+        continue;
+      }
+#endif
       if ((uint32_t)u >= w || (uint32_t)v >= h) continue;
       const uint32_t i = p->at + (uint32_t)(v >> 16) * p->w + (uint32_t)(u >> 16);
       uint32_t c;

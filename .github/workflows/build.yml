@@ -16,12 +16,13 @@ concurrency:
 
 jobs:
   chip:
-    name: Chip (${{ matrix.screen }})
+    name: Chip (${{ matrix.screen }}, ${{ matrix.sampling }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         screen: [ssd1306, ili9341, st7735]
+        sampling: [nearest, filtered]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -37,10 +38,11 @@ jobs:
           python -m pip install numpy opencv-python-headless cairocffi esptool
       - name: Build
         run: |
+          if [ "${{ matrix.sampling }}" = filtered ]; then export BILINEAR=1 AA=2 TFT_FILTER=1; fi
           if [ "${{ matrix.screen }}" = ssd1306 ]; then ./build.sh; else TFT=${{ matrix.screen }} ./build.sh; fi
       - uses: actions/upload-artifact@v6
         with:
-          name: overture-demo-${{ matrix.screen }}
+          name: overture-demo-${{ matrix.screen }}${{ matrix.sampling == 'filtered' && '-filtered' || '' }}
           path: build/overture-demo*.bin
           if-no-files-found: error
 
@@ -77,10 +79,16 @@ jobs:
       - name: TFT checks (ILI9341 and ST7735)
         run: |
           mkdir -p workshop/test/out
-          for n in 1 2; do
-            gcc -O2 -Wall -Wextra -DTFT=$n -Iengine -Iplayer workshop/test/tft-check.c engine/tft.c -o workshop/test/out/tft-$n
-            workshop/test/out/tft-$n workshop/test/out/tft-$n.ppm
-          done
+          for n in 1 2; do for f in 0 1; do
+            gcc -O2 -Wall -Wextra -DTFT=$n -DTFT_FILTER=$f -Iengine -Iplayer workshop/test/tft-check.c engine/tft.c -o workshop/test/out/tft-$n-$f
+            workshop/test/out/tft-$n-$f workshop/test/out/tft-$n-$f.ppm
+          done; done
+      - name: Artwork sampling, coverage and packed exports
+        run: |
+          for b in 0 1; do for a in 0 2; do
+            gcc -O2 -Wall -Wextra -ffunction-sections -fdata-sections -Wl,--gc-sections -DBILINEAR=$b -DAA=$a -Ioverture -Iengine -Iplayer -Ibuild/overture -Istudio/code workshop/test/filter-check.c -o "$RUNNER_TEMP/filter-check"
+            "$RUNNER_TEMP/filter-check"
+          done; done
       - name: Both art layouts match (compare-art.sh)
         run: ./workshop/test/compare-art.sh
 

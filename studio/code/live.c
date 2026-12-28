@@ -17,6 +17,10 @@ static uint8_t px[W * H] __attribute__((aligned(4))), lit[W * 64]; static uint32
 static Player player; static Sync now;
 void demo_poll(void) {}
 OUT void live_full(uint32_t on) { hi_on = on; }
+extern void demo_set_filter(uint32_t mode);
+OUT void live_filter(uint32_t mode) { demo_set_filter(mode); }
+extern void quant_dither(uint32_t on);
+OUT void live_dither(uint32_t on) { quant_dither(on); }
 OUT const void *live_art_at(uint32_t i) { return all_arts[i]; }
 OUT const void *live_part_at(uint32_t i) { return all_parts[i]; }
 OUT uint32_t *live_space(void) { return space; }         // room for the tables of the story

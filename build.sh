@@ -19,8 +19,14 @@ fi
 node "$here/studio/build.mjs" "$out"                     # the story and its scenes: overture/studio/overture.fox.json
 mapfile -t songs <"$out/songs.list"; bank="$out/bank.json"; grep -q "ROOM [1-9]" "$out/cues.h" || bank=   # a bank that nothing uses stays out
 SIDES=1 BANK="$bank" node "$here/music/song-to-c.mjs" "$out" "${songs[@]/#/$out/}"
+# Optional sampling; defaults are the original, nearest-neighbor renderer.
+bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
+[[ "$bilinear" = 0 || "$bilinear" = 1 ]] && [[ "$aa" = 0 || "$aa" = 2 ]] && [[ "$tft_filter" = 0 || "$tft_filter" = 1 ]] || {
+  echo "BILINEAR=0|1 AA=0|2 TFT_FILTER=0|1" >&2; exit 2;
+}
+filters=(-DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter")
 if [ "${PC:-0}" = 1 ]; then
-  gcc -O2 -g -Wall -Wextra ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -o "$out/host" "$engine"/{host,sync,quant,sounds}.c -I"$here/studio/code" "$demo/scenes.c" "$out"/{art,songs,story,studio,cues}.c "$src"/{player,font}.c
+  gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -o "$out/host" "$engine"/{host,sync,quant,sounds}.c -I"$here/studio/code" "$demo/scenes.c" "$out"/{art,songs,story,studio,cues}.c "$src"/{player,font}.c
   exit
 fi
 cc="${XTENSA_CC:-xtensa-lx106-elf-gcc}"
@@ -34,7 +40,7 @@ case "${TFT:-}" in
 esac
 flags=(-O2 -std=gnu11 -Wall -Wextra -mlongcalls -mtext-section-literals -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns
   -ffunction-sections -fdata-sections -I"$demo" -I"$engine" -I"$src" -I"$out" -I"$here/studio/code"
-  -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
+  -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
 objects=()
 for f in "$src"/{boot,audio,encode}.c ${panel[@]+"${panel[@]}"} "$src"/{font,player}.c "$engine"/{main,sync}.c "${looks[@]}" "$engine/sounds.c" "$demo/scenes.c" "$out"/{art,songs,story,studio,cues}.c; do
   o="$out/$(basename "$f" .c).o"; "$cc" "${flags[@]}" -c "$f" -o "$o"; objects+=("$o"); done

@@ -1,0 +1,37 @@
+// Optional artwork sampling. 8-bit luma, 4-bit coverage, fixed-point only.
+// Filter mode bits are shared by firmware and the WebAssembly movie preview.
+#pragma once
+#include <stdint.h>
+#ifndef BILINEAR
+#define BILINEAR 0
+#endif
+#ifndef AA
+#define AA 0
+#endif
+#if (BILINEAR != 0 && BILINEAR != 1) || (AA != 0 && AA != 2)
+#error "BILINEAR must be 0 or 1; AA must be 0 or 2"
+#endif
+enum { FILTER_LINEAR = 1, FILTER_AA = 2 };
+#define FILTER_DEFAULT ((BILINEAR ? FILTER_LINEAR : 0) | (AA ? FILTER_AA : 0))
+// Accumulate premultiplied light, not straight luminance: transparent texels
+// must not pull the colour towards black. Each sample contributes weight 256.
+typedef struct { uint32_t coverage, light; } FilterSum;
+static inline void filter_add(FilterSum *s, uint32_t c, uint32_t weight, int32_t light, uint32_t white) {
+  const uint32_t a = (c >> 4) * weight;
+  if (!a) return;
+  uint32_t v = c & 15u;
+  v += ((15u - v) * white + 127u) / 255u;
+  int32_t l = (int32_t)v * 17 * light >> 8;
+  if (l > 255) l = 255;
+  if (l < 0) l = 0;
+  s->coverage += a;
+  s->light += a * (uint32_t)l;
+}
+static inline uint8_t filter_finish(FilterSum s, uint8_t old, uint32_t opacity, uint32_t samples) {
+  const int32_t d = (int32_t)s.light - (int32_t)(s.coverage * old);
+  // For one or four samples the maximum numerator fits in signed 32 bits.
+  return (uint8_t)(old + d * (int32_t)opacity / (int32_t)(15u * 256u * 256u * samples));
+}
+// Four-bit fractional weights: sum exactly 256. Source texel centers are at
+// n+0.5; using a 4-bit fraction saves multiplies and supports negative coords.
+static inline uint32_t filter_frac(int32_t center) { return ((uint32_t)center >> 12) & 15u; }

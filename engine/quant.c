@@ -3,6 +3,12 @@
 #include "gamma.h"
 static uint32_t shade[256] SPARE;                       // brightness the eye sees -> light of the panel, in 1/256 of a step
 static uint32_t planes_used;
+#ifdef LIVE
+static uint32_t dither_on = 1;
+void quant_dither(uint32_t on) { dither_on = !!on; }
+#else
+#define dither_on 1
+#endif
 void quant_start(uint32_t bits) {
   planes_used = bits;
   for (uint32_t v = 0; v < 256u; ++v) shade[v] = (gamma_words[v >> 1] >> ((v & 1u) * 16u) & 0xFFFFu) * ((1u << bits) - 1u) / 255u;
@@ -17,7 +23,7 @@ HOT void quant_picture(Planes *out, const uint8_t *px) {
       uint32_t w0 = 0, w1 = 0, w2 = 0, w3 = 0;
       const uint8_t *line = bottom + x4;
       for (uint32_t bit = 0; bit < 8u; ++bit, line -= W) {
-        uint32_t t = order[3u - (bit & 3u)];
+        uint32_t t = dither_on ? order[3u - (bit & 3u)] : 0x80808080u;
         for (uint32_t i = 0, at = bit; i < 4u; ++i, at += 8u, t >>= 8) {
           const uint32_t v = (shade[line[i]] + (t & 255u)) >> 8 << up;
           w0 |= (v >> 3) << at; w1 |= (v >> 2 & 1u) << at; w2 |= (v >> 1 & 1u) << at; w3 |= (v & 1u) << at;
