@@ -2,7 +2,11 @@
 src=open('cut6.py').read(); i=src.index("sheet('kouzy-trot'"); exec(src[:i])
 NECK=27                                          # from this row on it is body
 def frames(f): im=P(f); return [fit(cell(im,X[i][0],Y[j][0],X[i][1],Y[j][1],holes=700),48/440,48,46,1.04,2) for j in range(2) for i in range(4)]
-save('kouzy-stroll',frames('kouzy-walk-calm')); heads=frames('kouzy-walk-sightseeing')
+calm=frames('kouzy-walk-calm')
+save('kouzy-stroll',calm)
+# The older upright walk name now uses the preferred calm style, including in full.py.
+save('kouzy-walk',calm)
+heads=frames('kouzy-walk-sightseeing')
 for v,k in heads: k[NECK:]=0
 save('kouzy-sights',heads)
 rows=[]

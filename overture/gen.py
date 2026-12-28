@@ -57,6 +57,15 @@ for n,j in J.items():
     out.append(f'const uint32_t {c}_joints[] FLASH = {{{", ".join("0x%xu"%sum(byte(p[i][0])<<16*(s&1)|byte(p[i][1])<<16*(s&1)+8 for s,p in enumerate(two)) for i in range(len(zero)) for two in(q[:2],q[2:]))}}};\n'); head.append(f'extern const uint32_t {c}_joints[];   // two words for each picture: tail and scarf, head and halo. Each is x, and y in half dots\n')
 names=[n for n in names if n not in PARTS]
 for n in names:
+    # Keep the original Studio asset name, but share the preferred upright
+    # stroll pixels and row directory. Both PNGs are also identical on disk.
+    if n == 'kouzy-walk':
+        source='kouzy-stroll'
+        if open(f'{here}/art/{n}.png','rb').read()!=open(f'{here}/art/{source}.png','rb').read():
+            raise SystemExit('kouzy-walk must match kouzy-stroll; run workshop/cut/cut14.py from its directory')
+        w,h=art[source]; f=FRAMES[source]; c=n.replace('-','_'); p=source.replace('-','_')
+        out.append(f'const Art {c} FLASH = {{{p}_data, {p}_boxes, {w}, {h}, {f}}};\n')
+        head.append(f'extern const Art {c};\n'); art[n]=(w,h); continue
     v,k=load(n); f=FRAMES.get(n,1) if n not in PLACEHOLDERS or os.path.exists(f'{here}/art/{n}.png') else 1; w=v.shape[1]//f
     if f>1 and v.shape[1]%f: raise SystemExit(f'art/{n}.png: {f} frames side by side, but it is {v.shape[1]} wide')
     b=(np.round(k*15).astype(int)<<4|np.round(v*15).astype(int)).astype(np.uint8); cut=[]; boxes=[]; had={}; at=0

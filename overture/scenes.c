@@ -456,6 +456,8 @@ static int32_t act(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t
   return 1;
 }
 
+static const Sync *music; static int32_t beat;           // now
+
 // Listening is acting, too. The front sheets already have their own
 // tiny ear movements and blinks; hold the eyes open between those blinks.
 static void idle_front(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t light) {
@@ -667,7 +669,6 @@ static void night_ground(uint8_t *px, int32_t way_, int32_t y, int32_t light) {
 // ---- Layers ----------------------------------------------------------------------------------
 // The scenes come from the Fox studio (overture/studio/overture.fox.json). They are made of layers: pictures of art/, foxes, words, and the
 // pieces of code below. studio/layers.js gives them their names and says what x, y, turn, start and so on mean for each.
-static const Sync *music; static int32_t beat;           // now
 static int32_t whole_(int32_t v) { return v >> 8; }
 static int32_t share(int32_t v) { return v / 100; }      // percent of the studio (* 256) to 0 .. 256
 // The world: he walks, and everything else goes by. The first layer of this kind that is drawn finds out where he is.
@@ -772,7 +773,7 @@ static void world_kouzy(uint8_t *px) {
   else if (moving && how == TROT && at.rise) on_a_slope(px, KOUZY, at.rise < 0, (uint32_t)(wx / 5), fx, fy);
   else if (moving && how) fox(px, how == TROT ? &trots : how == RUN ? &runs : &flees, (uint32_t)(wx / (how == TROT ? 4 : 9)) & 7u, fx, fy + 3, 256);
   else if (moving && b < B(60)) sightseeing(px, (uint32_t)steps & 7u, (uint32_t)(b >> 8) & 7u, fx, fy + 2);   // a new world!
-  else if (moving) place(px, b < B(108) ? &kouzy_stroll : b < B(160) ? &kouzy_creep : &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
+  else if (moving) place(px, b >= B(108) && b < B(160) ? &kouzy_creep : &kouzy_stroll, (uint32_t)steps & 7u, fx, fy + 2, 256);
   else if (WOOD) place(px, &kouzy_look, looks_around(b), fx, fy + 2, 256);
   else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
 }

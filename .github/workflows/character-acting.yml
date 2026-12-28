@@ -5,6 +5,9 @@ on:
     paths:
       - 'overture/acting.h'
       - 'overture/scenes.c'
+      - 'overture/gen.py'
+      - 'overture/art/kouzy-walk.png'
+      - 'studio/full/kouzy-walk.webp'
       - 'workshop/test/check-acting.c'
       - '.github/workflows/character-acting.yml'
 permissions:
@@ -31,6 +34,10 @@ jobs:
         run: |
           gcc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined -Ioverture workshop/test/check-acting.c -o /tmp/check-acting
           /tmp/check-acting | tee acting-checks.txt
+      - name: Check matching upright walk assets
+        run: |
+          cmp overture/art/kouzy-walk.png overture/art/kouzy-stroll.png
+          cmp studio/full/kouzy-walk.webp studio/full/kouzy-stroll.webp
       - name: Build and render
         run: |
           PC=1 SANITIZE=1 ./build.sh
