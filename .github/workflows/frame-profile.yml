@@ -36,8 +36,10 @@ jobs:
           python -c "from pathlib import Path; b=Path('build/overture-demo.bin').read_bytes(); Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))"
       - name: Measure entire show
         run: |
-          espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds 181 --uart-log uart.txt --ssd1306-out oled.ppm --ssd1306-sda 13 --ssd1306-scl 12 > emulator.log 2>&1
-          python workshop/test/frame-profile.py uart.txt profile
+          espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds 181 --uart-log uart.txt --ssd1306-out oled.ppm --ssd1306-sda 13 --ssd1306-scl 12 > /dev/null 2> emulator.log
+          duration=$(sed -nE 's/^#define DEMO_MS ([0-9]+)u.*/\1/p' build/overture/song.h)
+          test -n "$duration"
+          python workshop/test/frame-profile.py uart.txt profile "$duration"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

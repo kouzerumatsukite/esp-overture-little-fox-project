@@ -7,7 +7,7 @@ How the demo is wired, built and changed is in the [main README](../README.md). 
 | `cut/` | `all.sh` cuts the sheets in `../sheets` into `../overture/art/*.png`. It gives exactly the pictures in the repo. |
 | `beats/` | `beats.mjs` finds the beats of the song for `../overture/beats.json`. Only needed when the song's tempo changes. It agrees with the file in the repo to within 3 ms. |
 | [`../studio/`](../studio) | **The Fox studio** for rigs, maps and scenes. Its export "Strip for the demo" goes into `../overture/art`, with the number of frames in `FRAMES` of `gen.py`, and "Export as world.txt" replaces `../overture/world.txt`. |
-| `test/` | `look.sh 49 146` (stills at beats of the song), `video.sh` (film), `chip.sh` (whole run in the emulator) |
+| `test/` | `look.sh 49 146` (stills at beats of the song), `video.sh` (film), `chip.sh` (whole run in the emulator), `studio.mjs` (every Fox studio file exported and imported again in a headless Chrome; needs `npm i puppeteer`, see its first lines), `tft-check.c` (the TFT output, dot for dot, on the PC) |
 
 These need gcc and ffmpeg as well.
 

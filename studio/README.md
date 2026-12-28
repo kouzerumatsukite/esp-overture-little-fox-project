@@ -38,7 +38,9 @@ The demo is a project like any other, `overture/studio/overture.fox.json`, and t
 
 What you see is not a copy of the demo: `live-data.js` is `scenes.c`, the player and the song as WebAssembly. **Nothing has to be built to see a change.** To get it onto the chip: Export, The whole project, then `./build.sh overture.fox.json` in the main folder. A file has a line for every key, so a change is easy to see in the repository.
 
-Only these need [`make-live.sh`](make-live.sh) (clang and wasm-ld) after `./build.sh`: new pictures in `overture/art`, a new `world.txt`, another song, and new layers in C. A new layer is a line in `layers.js` and a `case` in `demo_layer()`.
+Only these need [`make-live.sh`](make-live.sh) (clang and wasm-ld) after `./build.sh`: new pictures in `overture/art`, a new `world.txt`, another song, and new layers or hooks in C. A new layer is a line in `layers.js` and a `case` in `demo_layer()`.
+
+**Hooks** are triggers that the demo's code hears. A trigger of a scene with "The code hears it" and the name of a hook calls `demo_hook()` in [`overture/scenes.c`](../overture/scenes.c) from the moment one of its flags (or a `fire` line of the story) fires it, in every picture, with how long ago that was and its arguments. "Make it a hook of the demo" in the trigger's panel sets the name and the arguments. There is one so far, `sparkle`: a star (`kind=0`) or a glint (`kind=1`) that twinkles once where you put it, as fast as its speed says. A new hook is a line in `DEMO_HOOKS` of `layers.js` and a `case` in `demo_hook()`.
 
 The CPU graph of these scenes was measured in the emulator (`overture/chip-load.json`, how busy the chip is in each half beat), so it does not know your changes yet.
 
@@ -82,7 +84,9 @@ It needs a browser with WebCodecs, such as Chrome, Edge, or a new Firefox or Saf
 
 ## Triggers, for code
 
-An element can wait for a trigger instead of playing from the beginning. A trigger has a name, can hide its elements again after some time, and accepts the arguments you tick: position, first frame, speed, size, turn, visibility, mirror. Flags on the timeline fire it for trying out, each with its own values, and "Fire" works while the scene plays.
+An element can wait for a trigger instead of playing from the beginning. A trigger has a name, can hide its elements again after some time, and accepts the arguments you tick: position, first frame, speed, size, turn, visibility, mirror. Up to four more can be its own, with a name you give them, such as `power` or `kind`: whole numbers for your code. Flags on the timeline fire it for trying out, each with its own values, and "Fire" works while the scene plays.
+
+**The code hears it**, ticked on a trigger, goes the other way: then its flags belong to the scene. The export keeps them, and `fox_play()` fires each of them at its time and calls your function with its arguments, so the scene can tell the game when to shake, where to throw a spark or how strong the wind gets. A trigger like that does not need to show anything. In the timeline it says "(code)".
 
 **Export → This scene for ESP8266 and ESP32 (C)** writes one header with keys, triggers and pictures. **Only what the scene uses goes in**: rigs that nobody plays, hidden elements, unused parts and tiles stay out, pictures are cut to their edges, and the same picture is kept once. The export says how much that is; the little walk needs 23 KB for an OLED and 158 KB for a 320 × 240 TFT.
 
@@ -104,6 +108,18 @@ for (int y = 0; y < 240; y += 16) { fox_paint(&play, &a_walk_in_the_forest_art, 
 
 **Only keys and triggers (C)** leaves the pictures out, for a program that draws its own: `fox_draw(&play, now, sprite, NULL)` tells your function what to draw, where, how big, how far turned and which frame.
 
+The triggers that the code hears, and their own arguments, have names in the export as well:
+
+```c
+static void heard(uint8_t trigger, const FoxArgs *a, uint32_t late, void *user) {   // late: so many ms after its flag
+  if (trigger == A_WALK_IN_THE_FOREST_SHAKE) shake(a->x, a->speed, a->value[A_WALK_IN_THE_FOREST_SHAKE_POWER]);
+}
+fox_play(&play, millis(), heard, NULL);                       // once a picture, before fox_paint or fox_draw
+if (fox_since(&play, A_WALK_IN_THE_FOREST_SHAKE, millis()) < 300) ...   // ms since it was fired, -1: not yet
+```
+
+A scene that loops fires them again with every turn. `fox_fire()` takes the own arguments too: `a.has = FOX_VALUE(0); a.value[0] = 3;`.
+
 What a trigger does not accept is ignored. A rig's frames can be exported as a colour strip or as an RGB565 array.
 
 ## The CPU graph
@@ -116,4 +132,4 @@ It counts what `fox_art.h` would do for every picture. The cost of each step was
 
 `common.js` (pictures, bending, maps, project, undo), `rig.js`, `tiles.js`, `scene.js`, `pack.js` (pictures for the chip), `files.js` (import, export, sheet cutter, start). `make-parts.py` and `make-tiles.py` cut `parts.js` and `tiles-data.js` out of the sheets in `../sheets`. `make-list.py` writes `files.json`, the list for when GitHub cannot be asked.
 
-Tested in Chrome with mouse and touch. The C player was compared with the studio at 65 moments of a scene with triggers, zoom, slopes and every kind of movement: 544 sprites, all with the same frame. What it draws was compared with the preview (Antialias and Bilinear off) at 29 moments each on two screens: on average 1 to 5 of 100 pixels differ, where something lands one pixel beside. It has not run on a real board yet.
+Tested in Chrome with mouse and touch. [`../workshop/test/studio.mjs`](../workshop/test/studio.mjs) exports every kind of project, rig and map, imports it in a fresh browser and checks that the data, every rig frame, every map and the scenes come back the same. The C player was compared with the studio at 65 moments of a scene with triggers, zoom, slopes and every kind of movement: 544 sprites, all with the same frame. What it draws was compared with the preview (Antialias and Bilinear off) at 29 moments each on two screens: on average 1 to 5 of 100 pixels differ, where something lands one pixel beside. It has not run on a real board yet.

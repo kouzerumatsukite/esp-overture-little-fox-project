@@ -22,4 +22,6 @@ typedef struct {
 void demo_picture(uint8_t *px, const Sync *s);        // W * H bytes, 0 black to 255 white as the eye sees it
 void demo_scroller(uint32_t rows[16][4], const Sync *s);
 void demo_poll(void);             // called every now and then while drawing; sound and display need a hand
+typedef struct { int32_t x, y, start, speed, size, turn, visible, mirror, value[4]; } Heard;   // what a trigger was fired with: dots, frames, percent, degrees, and its own arguments
+void demo_hook(uint8_t *px, uint32_t hook, uint32_t age, const Heard *a);   // a trigger of a scene that the code hears, `age` ms after it was fired. Hooks: studio/layers.js
 extern const uint32_t sine_words[], paw_tile[];

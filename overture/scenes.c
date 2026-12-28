@@ -1105,6 +1105,19 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
   demo_poll();
 }
 
+// ---- Triggers of the scenes that the code hears: DEMO_HOOKS in studio/layers.js ------------------
+void demo_hook(uint8_t *px, uint32_t hook, uint32_t age, const Heard *a) {
+  switch (hook) {
+    case SPARKLE_HOOK: {                                  // its own value[0]: 0 a star, 1 a glint
+      const uint32_t slow = 70000u / (uint32_t)most(a->speed, 1);
+      if (age < slow) place(px, &effects, (a->value[0] ? GLINT_FX : STAR_FX) + age * 6u / slow, a->x, a->y + 10, least(a->visible, 100) * 256 / 100);
+      break;
+    }
+    default: break;
+  }
+  demo_poll();
+}
+
 // ---- All of it -------------------------------------------------------------------------------
 void studio_picture(uint8_t *px, const Sync *s, int32_t b, uint32_t which);   // made by studio/build.mjs
 static void scene(uint8_t *px, const Sync *s, int32_t b, uint32_t which) {

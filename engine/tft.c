@@ -1,0 +1,237 @@
+// The demo on a colour TFT, an ILI9341 or an ST7735, over the ESP8266's HSPI. Built with TFT=ili9341 or TFT=st7735, see build.sh.
+//
+// Wiring (NodeMCU or Wemos D1 mini names):   SCK D5 (GPIO14)   MOSI/SDA D7 (GPIO13)   CS D8 (GPIO15)   DC/A0 D1 (GPIO5)
+//                                             RST D2 (GPIO4), or 3V3 with TFT_RST=-1   VCC and LED 3V3   GND GND   MISO not needed
+// TFT_DC and TFT_RST can be 4, 5 or 12 instead. Sound stays on GPIO3 (RX), the FLASH button on GPIO0 and the LED on GPIO2.
+//
+// The demo draws the same picture as for the OLED: 128 x 48 shades as the eye sees them, 0 to 255, and the 16 rows of words above.
+// A TFT has real shades, so nothing has to blink: every shade becomes a colour between a dark and a light one, with a 2 x 2 pattern
+// for what falls between two steps of RGB565. At twice the size, every dot of the demo gets all four of the pattern, so the picture
+// has more steps than RGB565 has. The words are in their own colour, as on the yellow rows of a two-coloured OLED.
+//
+// A TFT keeps its picture by itself, so unlike grey.c there is no timetable: what is sent is simply shown, and the sound goes first.
+// One picture is 32 KB (ST7735, as big as the demo) or 64 KB (ILI9341, twice as big): 6.5 ms at 20 MHz, 13 ms at 40 MHz.
+#include "tft.h"
+#include "board.h"
+
+#if TFT == TFT_ST7735
+#define PANEL_W 160u
+#define PANEL_H 128u
+#define PANEL_SCALE 1u
+#define PANEL_DIV 4u                                    // 20 MHz. The datasheet says 15, most panels take 40
+#define PANEL_MADCTL 0xA8u                              // across, colours in BGR order
+#elif TFT == TFT_ILI9341
+#define PANEL_W 320u
+#define PANEL_H 240u
+#define PANEL_SCALE 2u
+#define PANEL_DIV 2u                                    // 40 MHz
+#define PANEL_MADCTL 0x28u                              // across, colours in BGR order
+#else
+#error "TFT must be TFT_ILI9341 (1) or TFT_ST7735 (2)"
+#endif
+
+#ifndef TFT_W
+#define TFT_W PANEL_W
+#endif
+#ifndef TFT_H
+#define TFT_H PANEL_H
+#endif
+#ifndef TFT_SCALE
+#define TFT_SCALE PANEL_SCALE                           // 1 to 3; the demo is 128 x 64 dots
+#endif
+#ifndef TFT_SPI_DIV
+#define TFT_SPI_DIV PANEL_DIV                           // 80 MHz / this. Wrong or missing dots: try a bigger one
+#endif
+#ifndef TFT_MADCTL
+#define TFT_MADCTL PANEL_MADCTL
+#endif
+#ifndef TFT_FLIP
+#define TFT_FLIP 0                                      // 1 = turned round by half, for panels that show it upside down
+#endif
+#ifndef TFT_RGB
+#define TFT_RGB 0                                       // 1 = red and blue were swapped
+#endif
+#ifndef TFT_INVERT
+#define TFT_INVERT 0                                    // 1 = some ST7735 and ST7789 panels show light as dark
+#endif
+#ifndef TFT_X_OFF
+#define TFT_X_OFF 0                                     // some ST7735 panels begin a few dots in: 1 or 2
+#endif
+#ifndef TFT_Y_OFF
+#define TFT_Y_OFF 0
+#endif
+#ifndef TFT_LOOK
+#define TFT_LOOK 0
+#endif
+
+#if TFT_SCALE < 1 || TFT_SCALE > 3 || 128 * TFT_SCALE > TFT_W || 64 * TFT_SCALE > TFT_H
+#error "the demo (128 x 64 dots at TFT_SCALE) does not fit on this panel"
+#endif
+#if TFT_SPI_DIV < 2 || TFT_SPI_DIV > 64
+#error "TFT_SPI_DIV is 2 to 64"
+#endif
+#define PIN_MUX(p) ((p) == 4 ? 0x83Cu : (p) == 5 ? 0x840u : 0x804u)
+#define PIN_FN(p)  ((p) == 12 ? 3u : 0u)
+#if (TFT_DC != 4 && TFT_DC != 5 && TFT_DC != 12) || (TFT_RST != -1 && TFT_RST != 4 && TFT_RST != 5 && TFT_RST != 12) || TFT_DC == TFT_RST
+#error "TFT_DC and TFT_RST can be 4, 5 or 12 (TFT_RST also -1), and not the same"
+#endif
+
+#define SPI_CMD   REG(0x100)
+#define SPI_CTRL  REG(0x108)
+#define SPI_CTRL1 REG(0x10C)
+#define SPI_CTRL2 REG(0x114)
+#define SPI_CLOCK REG(0x118)
+#define SPI_USER  REG(0x11C)
+#define SPI_USER1 REG(0x120)
+#define SPI_USER2 REG(0x124)
+#define SPI_PIN   REG(0x12C)
+#define SPI_FIFO  (&REG(0x140))
+#define SPI_BUSY  (1u << 18)
+
+#define X0 ((TFT_W - 128u * TFT_SCALE) / 2u)
+#define Y0 ((TFT_H - 64u * TFT_SCALE) / 2u)
+
+uint32_t tft_shown, tft_look = TFT_LOOK;
+const char *const tft_look_names[TFT_LOOKS] = {"warm light", "yellow and blue, like the OLED", "white"};
+// dark, light, words: 0xRRGGBB. The warm one is the light of the studio's full art
+static const uint32_t looks[TFT_LOOKS][3] FLASH = {{0x0A0314u, 0xFFF0DAu, 0xFFD65Cu}, {0x000000u, 0x85D9FFu, 0xFFD640u}, {0x000000u, 0xFFFFFFu, 0xFFFFFFu}};
+static uint32_t shown[W * H / 4u] SPARE, top[64] SPARE;  // the picture on its way: the shades, four in a word, and the 16 rows of words
+static uint32_t lut[4][128] SPARE;                      // shade -> RGB565 with its bytes swapped, two in a word, for every place of the 2 x 2 pattern
+static uint32_t dark, words, sending, row, dc;          // row: of the panel, from the top of the demo
+static uint32_t clear, left, then;                     // the whole panel goes dark first: after other colours. left: bytes of that, then: a picture follows
+
+// ---- The SPI ---------------------------------------------------------------------------------
+static void idle(void) { while (SPI_CMD & SPI_BUSY) {} }
+static inline void go(uint32_t bytes) {
+  SPI_USER1 = (SPI_USER1 & ~(0x1FFu << 17)) | (bytes * 8u - 1u) << 17;
+  SPI_CMD |= SPI_BUSY;
+#ifndef __XTENSA__                                      // PC tests: nothing moves the bytes, so hand them over and be done
+  uint8_t b[64];
+  for (uint32_t i = 0; i < bytes; ++i) b[i] = (uint8_t)(SPI_FIFO[i >> 2] >> ((i & 3u) * 8u));
+  tft_wire(b, bytes, dc);
+  SPI_CMD &= ~SPI_BUSY;
+#endif
+}
+static void pin(uint32_t p, uint32_t high) { REG(high ? 0x304 : 0x308) = 1u << p; }
+static void send(const uint8_t *b, uint32_t count) {    // at most 64
+  uint32_t w[16] = {0};
+  for (uint32_t i = 0; i < count; ++i) w[i >> 2] |= (uint32_t)b[i] << ((i & 3u) * 8u);
+  idle();
+  for (uint32_t i = 0; i < 16u; ++i) SPI_FIFO[i] = w[i];
+  go(count);
+}
+static void command(uint32_t c, const uint8_t *data, uint32_t count) {
+  const uint8_t b = (uint8_t)c;
+  idle(); pin(TFT_DC, dc = 0); send(&b, 1);
+  idle(); pin(TFT_DC, dc = 1); if (count) send(data, count);
+}
+static void sleep_ms(uint32_t ms) { const uint32_t from = cycles(); while (cycles() - from < ms * 1000u * CPU_MHZ) {} }
+static void window(uint32_t x, uint32_t y, uint32_t w, uint32_t h) {   // then RAMWR: dots follow, left to right, top to bottom
+  x += TFT_X_OFF; y += TFT_Y_OFF;
+  const uint8_t cols[4] = {(uint8_t)(x >> 8), (uint8_t)x, (uint8_t)((x + w - 1u) >> 8), (uint8_t)(x + w - 1u)};
+  const uint8_t rows_[4] = {(uint8_t)(y >> 8), (uint8_t)y, (uint8_t)((y + h - 1u) >> 8), (uint8_t)(y + h - 1u)};
+  command(0x2A, cols, 4); command(0x2B, rows_, 4); command(0x2C, 0, 0);
+}
+
+// ---- Colours -----------------------------------------------------------------------------------
+// One channel, from dark to light at shade v, in `steps` steps, with `eighths` of a step added before it is cut: 1, 3, 5, 7 for the pattern
+static uint32_t channel(uint32_t from, uint32_t to, uint32_t v, uint32_t steps, uint32_t eighths) {
+  const uint32_t x = from * 255u + (to - from) * v;    // to >= from in every look, 0 to 65025
+  const uint32_t q = (8u * x * steps + eighths * 65025u) / (8u * 65025u);
+  return q > steps ? steps : q;
+}
+static uint32_t colour(uint32_t from, uint32_t to, uint32_t v, uint32_t eighths) {
+  const uint32_t r = channel(from >> 16 & 255u, to >> 16 & 255u, v, 31u, eighths), g = channel(from >> 8 & 255u, to >> 8 & 255u, v, 63u, eighths),
+                 b = channel(from & 255u, to & 255u, v, 31u, eighths), p = r << 11 | g << 5 | b;
+  return (p >> 8 | (p & 255u) << 8) & 0xFFFFu;          // the panel wants the high byte first
+}
+void tft_set_look(uint32_t look) {
+  tft_look = look % TFT_LOOKS;
+  const uint32_t from = looks[tft_look][0], to = looks[tft_look][1];
+  static const uint32_t rank[4] = {1u, 5u, 7u, 3u};    // eighths for x even/odd, y even, then y odd: the 2 x 2 Bayer pattern
+  for (uint32_t t = 0; t < 4u; ++t) for (uint32_t v = 0; v < 256u; v += 2u)
+    lut[t][v >> 1] = colour(from, to, v, rank[t]) | colour(from, to, v + 1u, rank[t]) << 16;
+  dark = colour(from, from, 0, 4u);
+  words = colour(looks[tft_look][2], looks[tft_look][2], 0, 4u);
+  clear = 1;                                            // the edge around the demo, in the new dark
+}
+
+// ---- Pictures ----------------------------------------------------------------------------------
+static inline uint32_t dot(uint32_t x, uint32_t y, uint32_t t) {   // x, y in the demo's dots; t: place in the pattern
+  if (y < 16u) return top[y * 4u + (x >> 5)] >> (31u - (x & 31u)) & 1u ? words : dark;
+  const uint32_t v = shown[((y - 16u) * W + x) >> 2] >> ((x & 3u) * 8u) & 255u;
+  return lut[t][v >> 1] >> ((v & 1u) * 16u) & 0xFFFFu;
+}
+static void begin(uint32_t picture) {
+  if (clear) { clear = 0; window(0, 0, TFT_W, TFT_H); left = TFT_W * TFT_H * 2u; }
+  else { window(X0, Y0, 128u * TFT_SCALE, 64u * TFT_SCALE); row = 0; }
+  then = picture; sending = 1;
+}
+HOT void tft_poll(void) {                               // 32 dots of the panel: 16 words
+  static uint32_t across;
+  if (!sending || (SPI_CMD & SPI_BUSY)) return;
+  volatile uint32_t *fifo = SPI_FIFO;
+  if (left) {
+    const uint32_t bytes = left < 64u ? left : 64u;
+    for (uint32_t i = 0; i < 16u; ++i) fifo[i] = dark | dark << 16;
+    go(bytes);
+    if (!(left -= bytes)) { if (then) begin(1); else sending = 0; }
+    return;
+  }
+  const uint32_t y = row / TFT_SCALE, t = (row & 1u) << 1;
+  for (uint32_t i = 0; i < 16u; ++i, across += 2u)
+    fifo[i] = dot(across / TFT_SCALE, y, t) | dot((across + 1u) / TFT_SCALE, y, t | 1u) << 16;
+  go(64);
+  if (across >= 128u * TFT_SCALE) { across = 0; if (++row >= 64u * TFT_SCALE) { sending = 0; ++tft_shown; } }
+}
+uint32_t tft_busy(void) { return sending; }
+void tft_show(const uint8_t *px, uint32_t rows[16][4]) {
+  while (sending) demo_poll();
+  const uint32_t *from = (const uint32_t *)(const void *)px;   // px is aligned to 4
+  for (uint32_t i = 0; i < W * H / 4u; ++i) shown[i] = from[i];
+  for (uint32_t i = 0; i < 64u; ++i) top[i] = rows[i >> 2][i & 3u];
+  begin(1);
+}
+
+void tft_start(void) {
+  REG(0x80C) = 2u << 4; REG(0x808) = 2u << 4;           // GPIO14 HSPI clock, GPIO13 HSPI MOSI
+  REG(0x810) = 3u << 4;                                 // GPIO15 as a plain pin: CS, low all the time
+  REG(PIN_MUX(TFT_DC)) = PIN_FN(TFT_DC) << 4;
+#if TFT_RST >= 0
+  REG(PIN_MUX(TFT_RST)) = PIN_FN(TFT_RST) << 4;
+#endif
+  static const uint32_t pins[] = {13u, 14u, 15u, TFT_DC, TFT_RST};
+  for (uint32_t i = 0; i < sizeof pins / 4u; ++i) {
+    const uint32_t p = pins[i];
+    if (p > 15u) continue;                              // no RST
+    REG(0x328 + 4u * p) &= 0xFu << 7;                   // push-pull
+    REG(0x310) = 1u << p;                               // drive it
+  }
+  pin(15, 0); pin(TFT_DC, 1);
+  REG(0x800) &= ~(1u << 9);
+  SPI_CTRL = 0; SPI_CTRL1 = 0; SPI_CTRL2 = 0; SPI_PIN = 0;   // most significant bit first, clock low when idle: mode 0
+  SPI_CLOCK = (TFT_SPI_DIV - 1u) << 12 | TFT_SPI_DIV / 2u;
+  SPI_USER = 1u << 27; SPI_USER1 = 0; SPI_USER2 = 0;    // MOSI only
+#if TFT_RST >= 0
+  pin(TFT_RST, 1); sleep_ms(5); pin(TFT_RST, 0); sleep_ms(20); pin(TFT_RST, 1); sleep_ms(150);
+#endif
+  command(0x01, 0, 0); sleep_ms(150);                   // reset
+  command(0x11, 0, 0); sleep_ms(TFT == TFT_ST7735 ? 255u : 120u);   // awake
+#if TFT == TFT_ILI9341
+  static const uint8_t power1[] = {0x23}, power2[] = {0x10}, vcom1[] = {0x3E, 0x28}, vcom2[] = {0x86}, frame[] = {0x00, 0x18}, scan[] = {0x08, 0x82, 0x27};
+  command(0xC0, power1, 1); command(0xC1, power2, 1); command(0xC5, vcom1, 2); command(0xC7, vcom2, 1);
+  command(0xB1, frame, 2);                              // 79 pictures a second
+  command(0xB6, scan, 3);
+#else
+  static const uint8_t frame[] = {0x01, 0x2C, 0x2D};
+  command(0xB1, frame, 3);
+#endif
+  static const uint8_t bits16[] = {TFT == TFT_ST7735 ? 0x05 : 0x55}, mad[] = {(uint8_t)(TFT_MADCTL ^ (TFT_FLIP ? 0xC0u : 0u) ^ (TFT_RGB ? 0x08u : 0u))};
+  command(0x3A, bits16, 1);                             // 16 bits a dot
+  command(0x36, mad, 1);
+  command(TFT_INVERT ? 0x21 : 0x20, 0, 0);
+  command(0x13, 0, 0);
+  tft_set_look(tft_look);
+  begin(0); while (sending) tft_poll();                 // all dark
+  command(0x29, 0, 0); sleep_ms(20);                    // on
+}
