@@ -1,0 +1,134 @@
+# The read-only movie loader prototype (R4, loader/README.md): PC tests, the chip built with MOVIE_LOADER=1
+# for all three screens, and a cold boot in espemu from a pre-provisioned 4 MiB flash image. Nothing here
+# runs on a real board.
+name: Movie loader (R4)
+
+on:
+  push:
+    paths: ['loader/**', 'engine/main.c', 'build.sh', 'player/**', 'music/song-data.mjs', '.github/workflows/movie-loader.yml']
+  pull_request:
+    paths: ['loader/**', 'engine/main.c', 'build.sh', 'player/**', 'music/song-data.mjs', '.github/workflows/movie-loader.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: movie-loader-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pc:
+    name: PC tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Loader against pretended flash chips (loader.mjs)
+        run: node loader/test/loader.mjs
+
+  chip:
+    name: Chip with the loader (${{ matrix.screen }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [ssd1306, ili9341, st7735]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          # picolibc only for the headers that LittleFS includes (string.h, inttypes.h); nothing links it
+          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf libcairo2
+          python -m pip install numpy opencv-python-headless cairocffi esptool
+      - name: Default build has no loader
+        run: |
+          if [ "${{ matrix.screen }}" = ssd1306 ]; then ./build.sh; else TFT=${{ matrix.screen }} ./build.sh; fi
+          if xtensa-lx106-elf-nm build/overture/demo.elf | grep -E ' (movie_boot|lfs_mount)$'; then echo "the loader is in a default build"; exit 1; fi
+          xtensa-lx106-elf-size -A build/overture/demo.elf | awk '/^\.(text|irom0|data|bss)/' | tee default-size.txt
+      - name: Build with MOVIE_LOADER=1 (layout 2)
+        run: |
+          if [ "${{ matrix.screen }}" = ssd1306 ]; then MOVIE_LOADER=1 ./build.sh; else MOVIE_LOADER=1 TFT=${{ matrix.screen }} ./build.sh; fi
+          nm=$(xtensa-lx106-elf-nm build/overture/demo.elf)
+          grep -q ' movie_boot$' <<<"$nm" && grep -q ' lfs_mount$' <<<"$nm"
+          # LittleFS is read-only: nothing in the image can format, write, remove or rename
+          if grep -E ' (lfs_format|lfs_file_write|lfs_remove|lfs_rename|lfs_mkdir|lfs_fs_grow)$' <<<"$nm"; then exit 1; fi
+          xtensa-lx106-elf-size -A build/overture/demo.elf | awk '/^\.(text|irom0|data|bss)/' | tee loader-size.txt
+          echo "Sizes without and with the loader:"; paste default-size.txt loader-size.txt
+          ls -l build/overture-demo*.bin
+      - name: Layout 1 refuses today's all-in-one image at link time
+        run: |
+          if MOVIE_LOADER=1 MOVIE_LAYOUT=1 OUT_DIR="$RUNNER_TEMP/layout1" ./build.sh > layout1.log 2>&1; then echo "layout 1 linked an 800 KB image"; exit 1; fi
+          grep -q "reaches into the movie cache of layout 1" layout1.log
+      - uses: actions/upload-artifact@v6
+        with:
+          name: overture-demo-${{ matrix.screen }}-movie-loader
+          path: build/overture-demo*.bin
+          if-no-files-found: error
+
+  espemu:
+    name: Cold boot in espemu (SSD1306)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: kouzerumatsukite/espemu
+          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
+          path: espemu
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf libcairo2
+          python -m pip install numpy opencv-python-headless cairocffi esptool
+      - name: Build the emulator, the firmware and the provisioning tool
+        run: |
+          make -C espemu -j2
+          MOVIE_LOADER=1 ./build.sh
+          gcc -O2 -Iloader loader/tools/provision.c loader/layout.c loader/esptb.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
+          node --input-type=module -e '
+            import {writeFileSync} from "node:fs";
+            import {songFile} from "./music/song-data.mjs";
+            import {smallFoxOverture} from "./music/small-fox-overture.mjs";
+            import {littleFoxSounds} from "./music/little-fox-sounds.mjs";
+            writeFileSync("overture.esptb", songFile(smallFoxOverture())); writeFileSync("sounds.esptb", songFile(littleFoxSounds()));'
+      - name: Boot four pre-provisioned chips
+        run: |
+          boot() {   # NAME EXPECTED-LINE PROVISION-OPTIONS...
+            name=$1 want=$2; shift 2
+            ./provision --layout 2 --out "$name" --firmware build/overture-demo.bin "$@"
+            espemu/build/esp8266emu --flash "$name-flash.bin" --flash-out "$name-after.bin" --no-stdin --speed 0 --max-seconds 6 \
+              --uart-log "$name-uart.txt" --ssd1306-sda 13 --ssd1306-scl 12 > /dev/null 2> "$name-emulator.log"
+            sed -n '/Movie loader/,/nothing written/p' "$name-uart.txt" | tee "$name-loader.txt"
+            grep -q "$want" "$name-loader.txt"
+            grep -q "nothing written" "$name-loader.txt"
+            grep -q "a demo for ESP8266 and SSD1306" "$name-uart.txt"            # and the show went on
+            if [ -e "$name-after.bin" ]; then echo "$name: the emulator saw a flash write"; cmp "$name-flash.bin" "$name-after.bin"; exit 1; fi
+          }
+          boot ready "the cache is an exact copy of the file" --file overture.esptb
+          boot waits "a different valid file waits" --file overture.esptb --cache sounds.esptb
+          boot only-file "nothing bound, the built-in show plays" --file overture.esptb --no-cache
+          boot blank "no LittleFS with this layout" --no-fs --no-cache
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: movie-loader-espemu
+          path: |
+            *-uart.txt
+            *-loader.txt
+            *-emulator.log

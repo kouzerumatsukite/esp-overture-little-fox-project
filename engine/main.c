@@ -11,6 +11,10 @@
 #include "story.h"
 #include "sync.h"
 #include "sounds.h"
+#if MOVIE_LOADER
+#include "movie_loader.h"                               // R4 prototype, off by default: loader/README.md
+static MovieView movie;
+#endif
 
 #define NOTES 16u                                       // more than the sound is ahead
 static Player player;
@@ -102,6 +106,10 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
 
 void main_loop(void) {
   board_start();
+#if MOVIE_LOADER                                        // reads the flash before sound and pictures start, writes nothing;
+  movie_boot((uint32_t *)(void *)px, sizeof px, &movie);   // the picture buffer is free until then. The show is still
+  for (uint32_t i = 0; i < W * H; ++i) px[i] = 0;       // the built-in one: playing the pack comes with R3 and R6.
+#endif
 #if TFT
   print("\r\n\r\n" DEMO_NAME ", a demo for ESP8266 and a colour TFT (" TFT_NAME "), no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = other colours.\r\n");
   tft_start();

@@ -27,3 +27,9 @@ From [Minespclone](https://github.com/kouzerumatsukite/Minespclone), Copyright (
 `player/` and `music/` are from the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker), Copyright (c) 2026 Kouzerumatsukite, MIT License, taken at commit `0fa5344`. The only change is in `music/song-to-c.mjs`, which packs this one song instead of all of them.
 
 The small font "kouzuNx7" in `player/font.c` is by Kouzerumatsukite, from Minespclone.
+
+## Movie loader prototype (`loader/`)
+
+`loader/littlefs/` is [LittleFS](https://github.com/littlefs-project/littlefs) 2.9.3, unchanged, under the BSD 3-Clause License; its notice is in [loader/littlefs/LICENSE.md](loader/littlefs/LICENSE.md). Copyright (c) 2022, The littlefs authors. Copyright (c) 2017, Arm Limited. All rights reserved.
+
+`loader/esptb.c` and `loader/esptb.h` are from the ESP32 Macro Tracker at commit `5f189b6`, unchanged, and `loader/movie_loader.c` is adapted from its `esp8266/src/files.c` at that commit; both Copyright (c) 2026 Kouzerumatsukite, MIT License (above). The LittleFS place and block size follow Minespclone's `platforms/nosdk8266/shim/FS.h` at commit `7264fb4` (MIT). [loader/README.md](loader/README.md) lists what was changed.
