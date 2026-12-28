@@ -2,8 +2,12 @@
 // after it now and then: demo_poll() is called from all over the scenes.
 #include "audio.h"
 #include "board.h"
+#if TFT
+#include "tft.h"
+#else
 #include "grey.h"
 #include "oled.h"
+#endif
 #include "story.h"
 #include "sync.h"
 #include "sounds.h"
@@ -50,34 +54,75 @@ static void sound(void) {                               // a quarter of a block 
   if (took > worst_sound) worst_sound = took;
 }
 void demo_poll(void) {                                  // the panel first; sound has seven blocks of time
+#if TFT                                                 // a TFT can wait: it keeps its picture by itself
+  tft_poll();
+  if (!tft_busy() || audio_written() - audio_played() < 5u) sound();
+#else
   grey_poll();
   if (grey_pause() > SOUND_US || audio_written() - audio_played() < 4u) sound();
+#endif
 }
 
 static void button(void) {                              // tap: 4, 8 or 16 shades. Hold: the time of a plane, for panels with another clock
-  static uint32_t armed, since, down;
+  static uint32_t armed, since, down;                   // on a TFT, a tap gives other colours
   const uint32_t pressed = board_button(), at = cycles();
+#if TFT
+  if (!pressed && down && armed && at - since > 30000u * CPU_MHZ) {
+    tft_set_look(tft_look + 1u);
+    print("  colours: "); print(tft_look_names[tft_look]); print("\r\n");
+  }
+#else
   if (!pressed && down && armed && at - since > 30000u * CPU_MHZ) {
     if (at - since < 600000u * CPU_MHZ) grey_set(grey_bits >= 4u ? 2u : grey_bits + 1u);
     else grey_plane_us = grey_plane_us >= 12900u ? 7984u : grey_plane_us + 500u;
     print("  "); print_number(1u << grey_bits, 1); print(" shades, "); print_number(grey_plane_us, 1); print(" us per plane\r\n");
   }
+#endif
   if (!pressed) armed = 1;                              // GPIO0 is also the boot pin
   if (pressed != down) { down = pressed; since = at; }
 }
 
 void main_loop(void) {
   board_start();
+#if TFT
+  print("\r\n\r\n" DEMO_NAME ", a demo for ESP8266 and a colour TFT (" TFT_NAME "), no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = other colours.\r\n");
+  tft_start();
+  print("TFT: SCK GPIO14 (D5), MOSI GPIO13 (D7), CS GPIO15 (D8), " TFT_PINS "\r\n  colours: ");
+  print(tft_look_names[tft_look]); print("\r\n");
+#else
   print("\r\n\r\n" DEMO_NAME ", a demo for ESP8266 and SSD1306, no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = 4, 8, 16 shades, hold = time per plane.\r\n");
   const uint32_t panel = grey_start();
   print(panel == OLED_SPI ? "OLED: SDA GPIO13 (D7), SCL GPIO12 (D6), real greys\r\n"
       : panel == OLED_GPIO ? "OLED: SDA GPIO4 (D2), SCL GPIO5 (D1): too slow for greys, so only dots. Move it to D7 (SDA) and D6 (SCL)!\r\n"
       : "No OLED found\r\n");
+#endif
   sync_start(&now);
   now.row256 = NOTHING;
   for (uint32_t i = 0; i < NOTES; ++i) notes[i] = now;
   audio_encode_start();
   audio_start();
+#if TFT
+  uint32_t shown = 0, gaps = 0, report = cycles(), slowest = 0, longest = 0;
+  for (;;) {                                            // draw the next picture while the last one is on its way
+    demo_poll(); uart_pump(); button();
+    const uint32_t from = cycles();
+    Sync s = notes[(audio_played() + 2u) % NOTES];      // it will be seen a moment from now
+    board_led(DEMO_LED(s));
+    demo_picture(px, &s);
+    demo_scroller(rows, &s);
+    const uint32_t took = cycles() - from;
+    if (took > longest) { longest = took; slowest = s.ms / 1000u; }
+    tft_show(px, rows);
+    if (cycles() - report > 2750u * 1000u * CPU_MHZ) {  // half a part of the song
+      const uint32_t ms = (cycles() - report) / (1000u * CPU_MHZ);
+      print("  "); print_number(now.ms / 1000u, 2); print(" s  pictures "); print_number((tft_shown - shown) * 1000u / ms, 1);
+      print("/s, slowest picture "); print_number(longest / CPU_MHZ, 1); print(" us (at "); print_number(slowest, 1);
+      print(" s), sound "); print_number(busy_sound / (ms * CPU_MHZ / 100u), 1); print("%, at most "); print_number(worst_sound / CPU_MHZ, 1);
+      print(" us, gaps "); print_number(audio_underruns - gaps, 1); print("\r\n");
+      shown = tft_shown; gaps = audio_underruns; longest = busy_sound = worst_sound = 0; report = cycles();
+    }
+  }
+#else
   uint32_t shown = 0, sent = 0, gaps = 0, late = 0, report = cycles(), slowest = 0, longest = 0;
   for (;;) {
     demo_poll(); uart_pump(); button();
@@ -105,4 +150,5 @@ void main_loop(void) {
       shown = grey_shown; sent = grey_sent; late = grey_late; gaps = audio_underruns; longest = busy_sound = worst_sound = 0; report = cycles();
     }
   }
+#endif
 }
