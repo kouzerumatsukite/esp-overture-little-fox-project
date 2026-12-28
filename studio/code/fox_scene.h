@@ -10,6 +10,10 @@
 //   fox_fire(&play, WALK_HELLO, millis(), &a);
 //   fox_draw(&play, millis(), my_sprite, NULL);                                   // once a picture
 //
+// The other way round: the flags of a trigger that "the code hears" are fired by the scene itself, and fox_play() tells your function.
+//   static void heard(uint8_t trigger, const FoxArgs *a, uint32_t late, void *user) { if (trigger == WALK_SHAKE) shake(a->x, a->value[WALK_SHAKE_POWER]); }
+//   fox_play(&play, millis(), heard, NULL);                                       // once a picture, before fox_draw
+//
 // MIT licence, as the rest of this repository.
 #ifndef FOX_SCENE_H
 #define FOX_SCENE_H
@@ -18,6 +22,7 @@
 #ifndef FOX_MAX_TRIGGERS
 #define FOX_MAX_TRIGGERS 16
 #endif
+#define FOX_VALUES 4                                       // arguments of its own that a trigger can have, besides the eight
 #ifdef FOX_WIDE                                            // all tables in whole words, for flash that gives nothing else (ESP8266)
 typedef int32_t fox_u8, fox_u16, fox_i8, fox_i16;          // signed, so that they calculate just like the narrow ones
 #else
@@ -32,18 +37,22 @@ extern "C" {
 enum { FOX_RIG, FOX_MAP, FOX_PICTURE, FOX_TEXT, FOX_ART, FOX_LAYER };               // kinds. The last two are only for the demo: a picture of overture/art, and a layer that code draws
 enum { FOX_SOFT, FOX_EVEN, FOX_IN, FOX_OUT, FOX_OVER, FOX_JUMP };                   // movement to the next key
 enum { FOX_X = 1, FOX_Y = 2, FOX_START = 4, FOX_SPEED = 8, FOX_SIZE = 16, FOX_TURN = 32, FOX_VISIBLE = 64, FOX_MIRROR = 128 };
-typedef struct { fox_u16 has; fox_i16 x, y, start, speed, size, turn, visible, mirror; } FoxArgs;   // dots, frames, percent, degrees
+#define FOX_VALUE(n) (256 << (n))                          // has: value[n], an argument of its own, named in the export
+typedef struct { fox_u16 has; fox_i16 x, y, start, speed, size, turn, visible, mirror; fox_i16 value[FOX_VALUES]; } FoxArgs;   // dots, frames, percent, degrees
 typedef struct { uint32_t t; int32_t x, y; fox_u16 s; fox_i16 r, what; fox_u8 o, ease, turn, mirror; fox_i16 z; } FoxKey;   // ms, 1/256 dot, 256 = whole size, 1/16 degree. ease: how it moves to the next key, turn: how it turns there. z: how far into the picture it has gone, 1024 = as far as it is from here to distance 1
 typedef struct { const FoxKey *key; const char *name, *text; fox_i16 what, on, trigger, depth; fox_u16 keys, speed, start, letters; fox_u8 kind, repeats, leans, glides; int32_t glide; } FoxItem;   // glide: over how much way it passes steps and slopes, 1/256 dot, along the easing `glides`
 typedef struct { int32_t left, right; fox_i16 lean; } FoxColumn;                    // where the ground starts, 1/256 dot, and 1/16 degree
 typedef struct { const FoxColumn *column; fox_u16 w; int32_t bottom; } FoxGround;
 typedef struct { const char *name; fox_u16 frames, fps; fox_u8 loop; fox_u16 feet; } FoxRig;   // feet: how far down they are in its picture, 256 = at the bottom
 typedef struct { const char *name; uint32_t hold; FoxArgs is; } FoxTrigger;         // is.has: what it accepts
+typedef struct { uint32_t at; fox_u16 trigger; FoxArgs with; } FoxCue;              // a flag on the timeline that the code hears: ms from the start
 typedef struct {
   fox_u16 w, h; int32_t zoom; uint32_t ms; fox_u8 loops, items, triggers, rigs, cams, follow_up; fox_i16 follow;
   const FoxItem *item; const FoxTrigger *trigger; const FoxRig *rig; const FoxGround *ground; const FoxKey *cam;
+  const FoxCue *cue; fox_u16 cues;                       // in the order of their time. Older exports have none
 } FoxScene;
-typedef struct { const FoxScene *scene; uint32_t from; struct { uint32_t at; FoxArgs a; uint8_t on; } fired[FOX_MAX_TRIGGERS]; } FoxPlayer;
+typedef struct { const FoxScene *scene; uint32_t from, heard; struct { uint32_t at; FoxArgs a; uint8_t on; } fired[FOX_MAX_TRIGGERS]; } FoxPlayer;   // heard: fox_play() is done up to there, ms after `from`
+typedef void (*FoxHook)(uint8_t trigger, const FoxArgs *a, uint32_t late, void *user);   // a: what it was fired with, its own values filled in. late: so many ms after its time
 typedef struct {
   int32_t x, y;                       // 1/256 pixel of the screen: the feet of a fox (rig[what].feet), the foot of a picture or text, the top left corner of a map
   int32_t size;                       // 256 = the size it was drawn for (47 pixels for a fox)
@@ -55,12 +64,11 @@ typedef struct {
 } FoxSprite;
 typedef void (*FoxDraw)(const FoxSprite *, void *);
 
-static inline FoxArgs fox_args(void) { FoxArgs a = {0, 0, 0, 0, 100, 100, 0, 100, 0}; return a; }
-static inline void fox_begin(FoxPlayer *p, const FoxScene *s, uint32_t now) { p->scene = s; p->from = now; for (int i = 0; i < FOX_MAX_TRIGGERS; i++) p->fired[i].on = 0; }
+static inline FoxArgs fox_args(void) { FoxArgs a = {0, 0, 0, 0, 100, 100, 0, 100, 0, {0}}; return a; }
+static inline void fox_begin(FoxPlayer *p, const FoxScene *s, uint32_t now) { p->scene = s; p->from = now; p->heard = 0; for (int i = 0; i < FOX_MAX_TRIGGERS; i++) p->fired[i].on = 0; }
 static inline void fox_hush(FoxPlayer *p, uint8_t trigger) { if (trigger < FOX_MAX_TRIGGERS) p->fired[trigger].on = 0; }   // hide what it shows
-static inline void fox_fire(FoxPlayer *p, uint8_t trigger, uint32_t now, const FoxArgs *with) {
-  if (trigger >= p->scene->triggers || trigger >= FOX_MAX_TRIGGERS) return;
-  FoxArgs a = p->scene->trigger[trigger].is; const uint16_t m = with ? a.has & with->has : 0;     // only what the trigger accepts
+static inline FoxArgs fox_with(const FoxScene *s, uint8_t trigger, const FoxArgs *with) {   // what a trigger would play with: its own values, and yours where it accepts them
+  FoxArgs a = s->trigger[trigger].is; const uint16_t m = with ? a.has & with->has : 0;
   if (m & FOX_X) a.x = with->x;
   if (m & FOX_Y) a.y = with->y;
   if (m & FOX_START) a.start = with->start;
@@ -69,7 +77,31 @@ static inline void fox_fire(FoxPlayer *p, uint8_t trigger, uint32_t now, const F
   if (m & FOX_TURN) a.turn = with->turn;
   if (m & FOX_VISIBLE) a.visible = with->visible;
   if (m & FOX_MIRROR) a.mirror = with->mirror;
-  p->fired[trigger].a = a; p->fired[trigger].at = now; p->fired[trigger].on = 1;
+  for (int i = 0; i < FOX_VALUES; i++) if (m & FOX_VALUE(i)) a.value[i] = with->value[i];
+  return a;
+}
+static inline void fox_fire(FoxPlayer *p, uint8_t trigger, uint32_t now, const FoxArgs *with) {
+  if (trigger >= p->scene->triggers || trigger >= FOX_MAX_TRIGGERS) return;
+  p->fired[trigger].a = fox_with(p->scene, trigger, with); p->fired[trigger].at = now; p->fired[trigger].on = 1;
+}
+static inline int32_t fox_since(const FoxPlayer *p, uint8_t trigger, uint32_t now) {   // ms since it was last fired, or -1
+  return trigger < FOX_MAX_TRIGGERS && p->fired[trigger].on ? (int32_t)(now - p->fired[trigger].at) : -1;
+}
+// Fires the flags that came since the last call, each at its own time, and tells `hook` (NULL: nobody). A scene that loops fires them again
+// with every turn. Call it before fox_draw. After a long pause it only catches up on the last turn.
+static inline void fox_play(FoxPlayer *p, uint32_t now, FoxHook hook, void *user) {
+  const FoxScene *s = p->scene; const uint32_t e = now - p->from, n = s->ms ? s->ms : 1u;
+  if (!s->cues || e < p->heard) return;
+  uint32_t turn = p->heard / n, last = s->loops ? e / n : 0u;
+  if (last > turn + 1u) { turn = last - 1u; p->heard = turn * n; }
+  for (; turn <= last; turn++) for (fox_u16 i = 0; i < s->cues; i++) {
+    const FoxCue *c = s->cue + i; const uint32_t at = turn * n + c->at;
+    if (at > e) break;
+    if (at < p->heard || (s->loops && c->at >= n) || c->trigger >= s->triggers) continue;
+    fox_fire(p, (uint8_t)c->trigger, p->from + at, &c->with);
+    if (hook && c->trigger < FOX_MAX_TRIGGERS) hook((uint8_t)c->trigger, &p->fired[c->trigger].a, e - at, user);
+  }
+  p->heard = e + 1u;
 }
 
 // ---- Inside ----

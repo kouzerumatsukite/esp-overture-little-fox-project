@@ -44,3 +44,8 @@ var DEMO_LAYERS=[
  ['fireflies','Fireflies','Weather',{y:['Centre row',25],r:['Spread in pixels',12],n:['How many (up to 24)',10],o:['Light %',85],mir:'Follow the forest'}],
  ['concert','Woodland soloists and spotlights','Stage',{o:['Light %',90]}],
 ].map(([id,name,who,is])=>({id,name,who,is}));
+// Triggers that the demo's code hears: a trigger of a scene with "The code hears it" and one of these names calls demo_hook() in overture/scenes.c
+// from the moment it is fired, every picture. Their order here is their number there. `args` are what it accepts and its own values first, in this order.
+var DEMO_HOOKS=[
+ ['sparkle','A star that twinkles once',{x:64,y:20,speed:100,visible:100,kind:0},'kind: 0 a star, 1 a glint'],
+].map(([id,name,args,hint])=>({id,name,args,hint}));
