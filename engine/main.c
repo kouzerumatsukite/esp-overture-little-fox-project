@@ -16,7 +16,10 @@ static uint8_t px[W * H] __attribute__((aligned(4)));
 static uint32_t rows[16][4], silence = 100, worst_sound, busy_sound;
 
 #define NOTHING 0xFFFFFF00u                             // a row after every song: a dark picture
-static uint32_t block;                                  // since the show began
+static uint32_t block;
+#ifdef FRAME_PROFILE
+static uint32_t pa, pd, seq;
+#endif                                  // since the show began
 static void start(void) { block = 0; player_start(&player, &songs[0], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
 static void sound(void) {                               // a quarter of a block at a time: sixteen voices take a while
   static uint32_t quarter;
@@ -46,11 +49,20 @@ static void sound(void) {                               // a quarter of a block 
     audio_commit();
   }
   const uint32_t took = cycles() - from;
+  #ifdef FRAME_PROFILE
+  pa += took;
+#endif
   busy_sound += took >> 10;
   if (took > worst_sound) worst_sound = took;
 }
 void demo_poll(void) {                                  // the panel first; sound has seven blocks of time
+#ifdef FRAME_PROFILE
+  const uint32_t t = cycles();
+#endif
   grey_poll();
+#ifdef FRAME_PROFILE
+  pd += cycles() - t;
+#endif
   if (grey_pause() > SOUND_US || audio_written() - audio_played() < 4u) sound();
 }
 
@@ -84,6 +96,10 @@ void main_loop(void) {
     Planes *next = grey_next();
     if (next) {
       const uint32_t from = cycles();
+#ifdef FRAME_PROFILE
+      const uint32_t a0=pa, d0=pd;
+      static uint32_t ap, dp;
+#endif
       Sync s = notes[(audio_played() + 2u) % NOTES];    // it will be seen a moment from now
       board_led(DEMO_LED(s));
       demo_picture(px, &s);
@@ -93,6 +109,16 @@ void main_loop(void) {
       quant_scroller(next, rows);
       grey_commit();
       const uint32_t took = cycles() - from;
+#ifdef FRAME_PROFILE
+      const uint32_t render = took - (pa-a0) - (pd-d0), audio = pa-ap, display = pd-dp;
+      ap=pa; dp=pd;
+      if (s.row256 != NOTHING && s.ms <= DEMO_MS) {
+        print("FP,"); print_number(seq++,1); print(","); print_number(s.ms,1);
+        print(","); print_number(render,1); print(","); print_number(audio,1);
+        print(","); print_number(display,1); print(","); print_number(took,1);
+        print(","); print_number(CPU_MHZ*grey_plane_us*grey_bits,1); print("\r\n");
+      }
+#endif
       if (took > longest) { longest = took; slowest = s.ms / 1000u; }
     }
     if (cycles() - report > 2750u * 1000u * CPU_MHZ) {  // half a part of the song

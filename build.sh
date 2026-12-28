@@ -25,7 +25,7 @@ fi
 cc="${XTENSA_CC:-xtensa-lx106-elf-gcc}"
 flags=(-O2 -std=gnu11 -Wall -Wextra -mlongcalls -mtext-section-literals -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns
   -ffunction-sections -fdata-sections -I"$demo" -I"$engine" -I"$src" -I"$out" -I"$here/studio/code"
-  -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-100}" -DFLASH_MHZ="${FLASH_MHZ:-80}" -DOLED=1 ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
+  -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-100}" -DFLASH_MHZ="${FLASH_MHZ:-80}" -DOLED=1 ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
 objects=()
 for f in "$src"/{boot,audio,encode,oled,oled_port,font,player}.c "$engine"/{main,sync,quant,grey,sounds}.c "$demo/scenes.c" "$out"/{art,songs,story,studio,cues}.c; do
   o="$out/$(basename "$f" .c).o"; "$cc" "${flags[@]}" -c "$f" -o "$o"; objects+=("$o"); done
