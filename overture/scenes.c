@@ -5,6 +5,14 @@
 #include "layers.h"
 #include "fox_scene.h"
 #include "acting.h"
+#include "filter.h"
+
+#ifdef LIVE
+static uint32_t filter_mode;
+void demo_set_filter(uint32_t mode) { filter_mode = mode & 3u; }
+#else
+#define filter_mode ((uint32_t)FILTER_DEFAULT)
+#endif
 
 // ---- Pictures --------------------------------------------------------------------------------
 static inline void dab(uint8_t *o, uint32_t c, int32_t light) {
@@ -68,10 +76,93 @@ static Span seen(int32_t at_, int32_t many, int32_t move, int32_t end) {
   if (s.first < s.last) s.from = (int32_t)((int64_t)(s.first * 256 + 128 - a) * 65536 / eye.size);
   return s;
 }
+// A common sampled path for pictures, cropped rows, moving fox parts and
+// repeating scenery. The nearest default retains the original tight loops.
+// Four cached source rows cover the vertical taps of both sampling modes.
+typedef struct {
+  const Art *art; const Part *part;
+  uint32_t frame, low, high; int32_t w, h, min_y, mirror, wrap, origin;
+  int32_t alive, chest, head, halo, swing;
+  int32_t tag[4]; Row cache[4];
+} FilterImage;
+static int32_t filter_dx, filter_dy;                    // fractional authored position (1/256 dot)
+static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
+  if ((uint32_t)x >= (uint32_t)a->w || y < a->min_y || (uint32_t)y >= (uint32_t)a->h) return 0;
+  if (a->mirror) x = a->w - 1 - x;
+  if (a->wrap) x = (x + a->origin) % a->wrap;
+  if (a->alive) {
+    const int32_t j = y - 1;
+    y = j + (j < 8 ? a->halo : j < 27 ? a->head : j < 33 ? a->chest : 0);
+    if (j > 24 && x < 14) x -= a->swing * (a->h - 1 - j) / ((a->h - 1 - 24) * 12000);
+    if (y < 0 || x < 0) return 0;
+  }
+  if (a->part) {
+    const uint32_t c = byte_at(a->part->data, (uint32_t)(y * a->w + x)), l = c & 15u;
+    return (c & 240u) | ((l < 8u ? a->low : a->high) >> ((l & 7u) * 4u) & 15u);
+  }
+  const unsigned slot = (unsigned)y & 3u;
+  if (a->tag[slot] != y) { a->tag[slot] = y; a->cache[slot] = row_of(a->art, a->frame, y); }
+  return dot_of(&a->cache[slot], x);
+}
+static inline void filtered_sample(FilterImage *a, FilterSum *s, int32_t u, int32_t v, int32_t light, uint32_t white, uint32_t mode) {
+  if (!(mode & FILTER_LINEAR)) {
+    filter_add(s, sampled_dot(a, u >> 16, v >> 16), 256u, light, white); return;
+  }
+  u -= 32768; v -= 32768;
+  const int32_t x = u >> 16, y = v >> 16;
+  const uint32_t f = filter_frac(u), g = filter_frac(v);
+  filter_add(s, sampled_dot(a, x, y), (16u-f)*(16u-g), light, white);
+  if (f) filter_add(s, sampled_dot(a, x+1, y), f*(16u-g), light, white);
+  if (g) {
+    filter_add(s, sampled_dot(a, x, y+1), (16u-f)*g, light, white);
+    if (f) filter_add(s, sampled_dot(a, x+1, y+1), f*g, light, white);
+  }
+}
+static inline int filtered_transform(int32_t dx, int32_t dy, int32_t dw, int32_t dh, int32_t w, int32_t h) {
+  return filter_mode && ((dx & 255) || (dy & 255) || dw != w * 256 || dh != h * 256);
+}
+static void filtered_image(uint8_t *px, FilterImage *a, int32_t dx, int32_t dy, int32_t dw, int32_t dh,
+                           int32_t light, int32_t opacity, uint32_t white, int32_t clip_l, int32_t clip_r) {
+  if (dw <= 0 || dh <= 0 || light <= 0 || opacity <= 0 || a->w <= 0 || a->h <= 0) return;
+  const uint32_t mode = filter_mode, samples = mode & FILTER_AA ? 4u : 1u;
+  // Include the half-texel support of bilinear at the silhouette; clip to the
+  // framebuffer, and never read source rows/pixels outside the image.
+  const int32_t padx = mode & FILTER_LINEAR ? (dw / a->w + 1) / 2 : 0;
+  const int32_t pady = mode & FILTER_LINEAR ? (dh / a->h + 1) / 2 : 0;
+  const int32_t l = most(most((dx - padx) >> 8, 0), clip_l);
+  const int32_t r = least(least((dx + dw + padx + 255) >> 8, W), clip_r);
+  const int32_t t = most((dy - pady) >> 8, 0), b = least((dy + dh + pady + 255) >> 8, H);
+  if (l >= r || t >= b) return;
+  const int32_t du = (int32_t)((int64_t)a->w * 16777216 / dw), dv = (int32_t)((int64_t)a->h * 16777216 / dh);
+  const int32_t ox = du / 4, oy = dv / 4;
+  const int32_t u0 = (int32_t)(((int64_t)(l * 256 + 128 - dx) * du) >> 8);
+  int32_t v = (int32_t)(((int64_t)(t * 256 + 128 - dy) * dv) >> 8);
+  for (unsigned i = 0; i < 4; ++i) a->tag[i] = -1;
+  for (int32_t y = t; y < b; ++y, v += dv) {
+    int32_t u = u0;
+    for (int32_t x = l; x < r; ++x, u += du) {
+      FilterSum sum = {0, 0};
+      if (samples == 4u) {
+        filtered_sample(a, &sum, u-ox, v-oy, light, white, mode);
+        filtered_sample(a, &sum, u+ox, v-oy, light, white, mode);
+        filtered_sample(a, &sum, u-ox, v+oy, light, white, mode);
+        filtered_sample(a, &sum, u+ox, v+oy, light, white, mode);
+      } else filtered_sample(a, &sum, u, v, light, white, mode);
+      if (sum.coverage) px[y * W + x] = filter_finish(sum, px[y * W + x], (uint32_t)opacity, samples);
+    }
+    demo_poll();
+  }
+}
 static void blit(uint8_t *px, const Art *a, uint32_t frame, int32_t x, int32_t y, int32_t light, int32_t x0, int32_t x1) {
   if (light <= 0) return;
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h;
   HI(hi_clip(x0, ceiling > 0 ? EY(ceiling) >> 8 : -99, x1, H); hi_image(a, 0, frame, 0, 0, w, h, EX(x) + hi_fx, EY(y) + hi_fy, w * eye.size, h * eye.size, light, veil, (mirror ? 1u : 0u) | (uint32_t)whiten << 16));
+  if (filtered_transform(EX(x) + filter_dx, EY(y) + filter_dy, w * eye.size, h * eye.size, w, h)) {
+    FilterImage in = {.art=a, .frame=frame, .w=w, .h=h, .min_y=ceiling > 0 || !eye.on ? most(0, ceiling-y) : 0, .mirror=mirror};
+    filtered_image(px, &in, EX(x)+filter_dx, EY(y)+filter_dy, w*eye.size, h*eye.size, light, veil, (uint32_t)whiten,
+                   eye.on ? 0 : x0, eye.on ? W : x1);
+    HI(hi_done()); return;
+  }
   if (eye.on) {
     const Span v = seen(y, h, eye.y, H), u = seen(x, w, eye.x, W); int32_t jj = v.from;
     if (u.first < u.last) for (int32_t j = v.first; j < v.last; ++j, jj += v.step) {
@@ -121,6 +212,11 @@ static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t le
   const int32_t w = p->w, h = p->h, x = left + (mirror ? 48 - p->x - dx - w : p->x + dx), y = top + p->y + dy;
   const uint32_t *data = p->data, low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
   HI(hi_clip(0, ceiling > 0 ? EY(ceiling) >> 8 : -99, W, H); hi_image(p, 1, 0, 0, 0, 0, 0, EX(left), EY(y - p->y), eye.size, 0, light, 256, (mirror ? 1u : 0u) | (shades ? 2u : 0u) | (uint32_t)(uint8_t)(int8_t)(mirror ? -dx : dx) << 8));   // the whole cell: the page knows its size
+  if (filtered_transform(EX(x), EY(y), w * eye.size, h * eye.size, w, h)) {
+    FilterImage in = {.part=p, .w=w, .h=h, .min_y=ceiling > 0 || !eye.on ? most(0, ceiling-y) : 0, .mirror=mirror, .low=low, .high=high};
+    filtered_image(px, &in, EX(x), EY(y), w*eye.size, h*eye.size, light, 256, 0, 0, W);
+    HI(hi_done()); return;
+  }
   if (eye.on) {
     const Span v = seen(y, h, eye.y, H), u = seen(x, w, eye.x, W); int32_t jj = v.from;
     if (u.first < u.last) for (int32_t j = v.first; j < v.last; ++j, jj += v.step) {
@@ -161,6 +257,11 @@ static void stretch(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int3
   if (dw < 1 || dh < 1 || light <= 0) return;
   const int32_t sx = w * 256 / dw, sy = h * 256 / dh, x = mid - dw / 2, y = bottom - dh;
   HI(hi_clip(0, -99, W, H); hi_image(a, 0, frame, 0, 0, w, h, mid * 256 - w * zx / 2 + hi_fx, bottom * 256 - h * zy + hi_fy, w * zx, h * zy, light, veil, (mirror ? 1u : 0u) | (uint32_t)whiten << 16));
+  if (filtered_transform(x*256 + filter_dx + ((dw*256-w*zx) / 2), bottom*256 - h*zy + filter_dy, w*zx, h*zy, w, h)) {
+    FilterImage in = {.art=a, .frame=frame, .w=w, .h=h, .mirror=mirror};
+    filtered_image(px, &in, x*256+filter_dx+((dw*256-w*zx)/2), bottom*256-h*zy+filter_dy, w*zx, h*zy, light, veil, (uint32_t)whiten, 0, W);
+    HI(hi_done()); return;
+  }
   for (int32_t j = most(0, -y); j < dh && y + j < H; ++j) {
     const Row row = row_of(a, frame, least(j * sy >> 8, h - 1));
     for (int32_t i = most(0, -x); i < dw && x + i < W; ++i) {
@@ -177,6 +278,11 @@ static void strip(uint8_t *px, const Art *a, int32_t scroll, int32_t y, int32_t 
   light = light * eye.seen >> 8;
   if (light <= 0 || from >= to) return;
   HI(hi_clip(most(EX(from) >> 8, 0), -99, least(EX(to) >> 8, W), H); for (int32_t x = from - first; x < to; x += w) hi_image(a, 0, 0, 0, 0, w, h, EX(x) + hi_fx, EY(y) + hi_fy, w * eye.size, h * eye.size, light, veil, (uint32_t)whiten << 16));
+  if (filtered_transform(EX(from)+filter_dx, EY(y)+filter_dy, (to-from)*eye.size, h*eye.size, to-from, h)) {
+    FilterImage in = {.art=a, .w=to-from, .h=h, .wrap=w, .origin=first};
+    filtered_image(px, &in, EX(from)+filter_dx, EY(y)+filter_dy, (to-from)*eye.size, h*eye.size, light, veil, (uint32_t)whiten, 0, W);
+    HI(hi_done()); return;
+  }
   if (eye.on) {
     const Span v = seen(y, h, eye.y, H), u = seen(from, to - from, eye.x, W); const int32_t round = w << 16; int32_t jj = v.from;
     if (u.first < u.last) for (int32_t j = v.first; j < v.last; ++j, jj += v.step) {
@@ -430,6 +536,11 @@ static void alive(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_
     if (tail) hi_image(a, 0, frame, 0, row, tail, 1, EX(mirror ? left + w - tail : left) + (mirror ? -lean : lean) * eye.size / 256, EY(top + j), tail * eye.size, eye.size, light, 256, mirror ? 1u : 0u);
     hi_image(a, 0, frame, tail, row, w - tail, 1, EX(mirror ? left : left + tail), EY(top + j), (w - tail) * eye.size, eye.size, light, 256, mirror ? 1u : 0u);
   });
+  if (filtered_transform(EX(left), EY(top-1), w*eye.size, (h+1)*eye.size, w, h+1)) {
+    FilterImage in = {.art=a, .frame=frame, .w=w, .h=h+1, .mirror=mirror, .alive=1, .chest=chest, .head=head, .halo=halo, .swing=swing};
+    filtered_image(px, &in, EX(left), EY(top-1), w*eye.size, (h+1)*eye.size, light, 256, 0, 0, W);
+    HI(hi_done()); return;
+  }
   const Span v = eye.on ? seen(top - 1, h + 1, eye.y, H) : (Span){most(top - 1, 0), least(top + h, H), most(1 - top, 0) << 16, 65536}, u = eye.on ? seen(left, w, eye.x, W) : (Span){most(left, 0), least(left + w, W), most(0, -left) << 16, 65536};
   int32_t jj = v.from;
   for (int32_t y = v.first; y < v.last; ++y, jj += v.step) {
@@ -1093,6 +1204,7 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
   if ((q->repeats & 8u) && !sleeper) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
   const uint32_t frame = (uint32_t)f % a->frames;
   whiten = q->white; veil = 256 - (q->transparent + (q->transparent >> 7));
+  if (filter_mode) { filter_dx = q->repeats & 1u ? 0 : q->x & 255; filter_dy = q->y & 255; }
   mirror = q->mirror;
   HI(hi_fx = q->x & 255; hi_fy = q->y & 255; if (q->repeats & 1u) hi_fx = 0);
   if (q->repeats & 1u) {
@@ -1105,6 +1217,7 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
   } else if (size == 256) place(px, a, frame, x, y, light);
   else stretch(px, a, frame, x, y, size, size, light);
   whiten = 0; veil = 256; mirror = 0;
+  if (filter_mode) filter_dx = filter_dy = 0;
   HI(hi_fx = hi_fy = 0);
   demo_poll();
 }

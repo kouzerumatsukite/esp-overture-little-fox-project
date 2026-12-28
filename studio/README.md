@@ -13,6 +13,8 @@ Open [`index.html`](index.html) in a browser. Nothing to install, and it works w
 
 The preview shows the real picture of the screen: OLED (1, 2, 3 or 4 bits, so 2 to 16 shades) or TFT (16 or 8 bits), dithered or not, at 100 % or bigger, with **Antialias**, **Bilinear** and how small the chip keeps its sprites. It can be hidden, and "Wide stage" hides the panels as well. Screens from 128 × 48 to 480 × 320 are in the list, others can be typed in.
 
+For the Overture movie, **Antialias** (2×2 coverage) and **Bilinear** are now available in both Show and Scene and share a saved setting. Choose OLED or the exact chip preview in Show to see the shared fixed-point renderer; **TFT filter** adds the optional enlargement filter on ILI9341 (disabled for native 1× ST7735). Dither can be switched independently. Full-color artwork previews use the corresponding browser sampling controls, not the actual tinted chip palette. Firmware build flags are documented in the [main README](../README.md); preview settings do not change the project JSON.
+
 ## Files
 
 - **Export → The whole project** gives one `.fox.json` with everything in it, your own pictures as well. **Import** opens it in any other browser. You can also drop files anywhere on the page.

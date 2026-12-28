@@ -33,7 +33,7 @@ void tft_wire(const uint8_t *b, uint32_t count, uint32_t data) {
     }
   }
 }
-static double light(uint16_t p, int c) { return c == 0 ? (p >> 11) / 31.0 : c == 1 ? (p >> 5 & 63) / 63.0 : (p & 31) / 31.0; }
+__attribute__((unused)) static double light(uint16_t p, int c) { return c == 0 ? (p >> 11) / 31.0 : c == 1 ? (p >> 5 & 63) / 63.0 : (p & 31) / 31.0; }
 static const uint32_t ends[3][2] = {{0x0A0314u, 0xFFF0DAu}, {0x000000u, 0x85D9FFu}, {0x000000u, 0xFFFFFFu}};
 
 int main(int argc, char **argv) {
@@ -45,6 +45,10 @@ int main(int argc, char **argv) {
   tft_start();
   if (dots != PW * PH) { printf("the start fills %u dots, not %d\n", dots, PW * PH); bad = 1; }
   const int x0 = (PW - 128 * S) / 2, y0 = (PH - 64 * S) / 2;
+#if TFT_FILTER && TFT == TFT_ILI9341
+  // More contrast makes it impossible for nearest-neighbor to accidentally pass.
+  for (int i=0;i<W*H;++i) px[i]=(uint8_t)((i%W)*37+(i/W)*53);
+#endif
   for (uint32_t look = 0; look < TFT_LOOKS; ++look) {
     tft_set_look(look);
     dots = 0;
@@ -52,6 +56,27 @@ int main(int argc, char **argv) {
     if (dots != PW * PH + 2 * 128 * S * 64 * S || outside) { printf("look %u: %u dots, %u outside\n", look, dots, outside); bad = 1; }
     if (tft_shown != (look + 1) * 2) { printf("look %u: %u pictures shown\n", look, tft_shown); bad = 1; }
     double worst = 0;
+#if TFT_FILTER && TFT == TFT_ILI9341
+    static const uint32_t rank[4]={1,5,7,3};
+    for (int y=0;y<48*S;++y) for (int x=0;x<128*S;++x) {
+      double u=(x+.5)/S-.5,v=(y+.5)/S-.5;
+      if (u<0) u=0;
+      if (v<0) v=0;
+      if (u>127) u=127;
+      if (v>47) v=47;
+      const int x1=(int)u,y1=(int)v,x2=x1<127?x1+1:x1,y2=y1<47?y1+1:y1;
+      const double f=u-x1,g=v-y1,a=px[y1*W+x1]*(1-f)+px[y1*W+x2]*f,b=px[y2*W+x1]*(1-f)+px[y2*W+x2]*f;
+      const int sample=(int)(a*(1-g)+b*g+.5),e=(int)rank[(x&1)|((y&1)<<1)];
+      uint16_t want=0;
+      for (int c=0;c<3;++c) {
+        const int sh=16-8*c,levels=c==1?63:31,from=(ends[look][0]>>sh)&255,to=(ends[look][1]>>sh)&255;
+        const int q=(8*(from*255+(to-from)*sample)*levels+e*65025)/(8*65025);
+        want|=(uint16_t)((q>levels?levels:q)<<(c==0?11:c==1?5:0));
+      }
+      if (panel[y0+16*S+y][x0+x]!=want) ++bad;
+    }
+    if (bad) printf("Filtered pixel mismatch: %d\n",bad);
+#else
     for (int sy = 0; sy < 48; ++sy) for (int sx = 0; sx < 128; sx += S == 1 ? 2 : 1) {   // one dot of the demo: its 2 x 2 dots on the panel
       const uint32_t v = px[sy * W + sx];
       for (int c = 0; c < 3; ++c) {
@@ -67,6 +92,7 @@ int main(int argc, char **argv) {
         if (-off * steps > worst) worst = -off * steps;
       }
     }
+#endif
     // words: on for x of 4 to 7 of every 8 in even rows, 0 to 3 in odd ones
     uint32_t wrong = 0;
     for (int r = 0; r < 16; ++r) for (int k = 0; k < 128; ++k) {

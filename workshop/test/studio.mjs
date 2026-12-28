@@ -152,6 +152,34 @@ for (const f of [...fs.readdirSync(path.join(studio, 'projects')).map(n => 'proj
   await done(A);
 }
 
+// ---- 6. Movie filters are real, shared controls, not hidden or inert previews. ----
+{
+  const A = await page(); await open(A, 'overture');
+  await A.waitForFunction(() => Live.ready && Live.done >= Live.total && Live.tale?.shows.length, {timeout:120000});
+  const result = await A.evaluate(() => {
+    const time = [3200,11000,28000,34000,50000,65000,80000,111000,145000,170000];
+    const capture = () => time.map(ms=>{Live.picture(Live.block(ms),4);let h=2166136261;for(const v of Live.pixels())h=Math.imul(h^v,16777619);return h>>>0}).join(',');
+    const visible = id => !$(id).hidden && $(id).getBoundingClientRect().width>0;
+    const off=capture(); $('hbi').click(); const linear=capture();
+    $('hbi').click(); $('haa').click(); const aa=capture();
+    $('hbi').click(); const both=capture();
+    $('hlook').value='chip-ili9341'; $('hlook').dispatchEvent(new Event('change'));
+    const lit=Live.picture(Live.block(50000),4);
+    const chip=()=>TftChip.canvas('chip-ili9341',0,lit).toDataURL();
+    const c0=chip(); $('htftfilter').click(); const c1=chip();
+    const buttons=['haa','hbi','htftfilter'].every(visible), enabled=!$('htftfilter').disabled;
+    here.scene=J.scenes.find(s=>s.once).id; relink(); setTab('scene'); Tabs.scene.ui();
+    const scene=visible('oaa')&&visible('obi')&&$('oaa').getAttribute('aria-pressed')==='true'&&$('obi').getAttribute('aria-pressed')==='true';
+    $('oaa').click(); $('obi').click();
+    return {buttons,enabled,scene,changed:new Set([off,linear,aa,both]).size,restored:off===capture(),chip:c0!==c1};
+  });
+  check('Movie filters change the actual rendered pixels and are shared between tabs', [
+    !result.buttons&&'Show controls hidden', !result.enabled&&'ILI filter disabled', !result.scene&&'Scene controls hidden or not shared',
+    result.changed!==4&&'only '+result.changed+' distinct movie captures', !result.restored&&'nearest did not restore', !result.chip&&'ILI output unchanged'
+  ]);
+  await done(A);
+}
+
 await browser.close();
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

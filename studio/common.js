@@ -61,6 +61,12 @@ function standsAt(m,x){const t=ground(m),c=clamp(Math.floor(x/TD),0,m.w-1),q=t[c
 function glidesAt(m,x,g,ease,flip){if(!(g>0))return standsAt(m,x);const f=eases[ease]||eases.soft,E=u=>u<=0?0:u>=1?1:flip?1-f(1-u):f(u),l=x-g/2,end=x+g/2;let y=0,r=0,was=0;for(let c=Math.floor(l/TD);;c++){const a=Math.max(c*TD,l),b=Math.min((c+1)*TD,end),e=E((b-l)/g),q=standsAt(m,(a+b)/2);y+=q.y*(e-was);r+=q.r*(e-was);was=e;if(b>=end-1e-9)return{y:y+standsAt(m,x).y*(1-e),r}}}
 // ---- The display: 8 shades, and a fine pattern between them ----
 const order4=[[8,136,40,168],[200,72,232,104],[56,184,24,152],[248,120,216,88]],level=(r,g,b)=>clamp((Math.max((.4*r+.5*g+.1*b)/255,r>60?.17:0)-.1)/.94,0,1);
+// Movie sampling is shared between Show and its Scene editor. Custom scenes
+// retain their existing AA/Bilinear settings; the movie starts like firmware.
+const movieFilters={aa:false,bi:false,tft:false};
+try{const f=JSON.parse(localStorage.getItem('fox-studio-movie-filters')||'{}');for(const k of Object.keys(movieFilters))if(typeof f[k]==='boolean')movieFilters[k]=f[k]}catch(e){}
+function movieFilter(k){movieFilters[k]=!movieFilters[k];try{localStorage.setItem('fox-studio-movie-filters',JSON.stringify(movieFilters))}catch(e){}}
+function filterButton(el_,on){el_.className=on?'on':'';el_.setAttribute('aria-pressed',String(on))}
 const glassy={bits:3,dither:true};try{const g=JSON.parse(localStorage.getItem('fox-studio-oled')||'{}');if([1,2,3,4].includes(g.bits))glassy.bits=g.bits;if(typeof g.dither==='boolean')glassy.dither=g.dither}catch(e){}
 function glassSet(o){Object.assign(glassy,o);try{localStorage.setItem('fox-studio-oled',JSON.stringify(glassy))}catch(e){}}   // both previews share it: 1 to 4 bits are 2 to 16 shades, even steps of light
 const shades=(v,x,y)=>{const n=(1<<glassy.bits)-1;return Math.min(n,(v*v*n*256+(glassy.dither?order4[3-(y&3)][x&3]:128))>>8)/n};

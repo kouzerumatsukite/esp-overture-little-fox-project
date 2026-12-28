@@ -2,13 +2,19 @@ name: ESP8266 frame CPU profile
 on:
   pull_request:
     branches: [main]
-    paths: ['engine/main.c','build.sh','workshop/test/frame-profile.py','.github/workflows/frame-profile.yml']
+    paths: ['engine/main.c','engine/tft.c','engine/filter.h','overture/scenes.c','studio/code/fox_art.h','build.sh','workshop/test/frame-profile.py','.github/workflows/frame-profile.yml']
   workflow_dispatch:
+    inputs:
+      sampling:
+        description: "Artwork and panel sampling to profile"
+        type: choice
+        default: nearest
+        options: [nearest, bilinear, aa, both, tft_filter, all]
 permissions:
   contents: read
 jobs:
   profile:
-    name: Frame profile (${{ matrix.screen }})
+    name: Frame profile (${{ matrix.screen }}, ${{ inputs.sampling || 'nearest' }})
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +41,18 @@ jobs:
           tar xf /tmp/xtensa.tar.gz -C "$RUNNER_TEMP/xtensa"
           dirname "$(find "$RUNNER_TEMP/xtensa" -name xtensa-lx106-elf-gcc -type f | head -1)" >> "$GITHUB_PATH"
       - name: Build
+        env:
+          SAMPLING: ${{ inputs.sampling || 'nearest' }}
         run: |
+          case "$SAMPLING" in
+            nearest) ;;
+            bilinear) export BILINEAR=1 ;;
+            aa) export AA=2 ;;
+            both) export BILINEAR=1 AA=2 ;;
+            tft_filter) export TFT_FILTER=1 ;;
+            all) export BILINEAR=1 AA=2 TFT_FILTER=1 ;;
+            *) exit 2 ;;
+          esac
           make -C espemu -j2
           screen="${{ matrix.screen }}"
           if [ "$screen" = ssd1306 ]; then
@@ -63,7 +80,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: esp8266-frame-profile-${{ matrix.screen }}
+          name: esp8266-frame-profile-${{ matrix.screen }}-${{ inputs.sampling || 'nearest' }}
           path: |
             profile/
             uart.txt

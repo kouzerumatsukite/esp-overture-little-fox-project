@@ -58,6 +58,21 @@ Needs `xtensa-lx106-elf-gcc`, esptool, node, and python3 with numpy, opencv-pyth
 
 `PC=1 ./build.sh` makes `build/overture/host` instead, which draws the same pictures into a file.
 
+### Optional picture filtering
+
+The firmware and the movie's OLED/chip preview default to nearest-neighbor, just as before. Enable one or several flags when building:
+
+| Build flag | Effect |
+| --- | --- |
+| `BILINEAR=1` | Four neighboring source texels for scaled or fractionally placed artwork (also rotated packed rig/map sprites). Coverage is interpolated with luma, so transparency does not produce black halos. |
+| `AA=2` | Four spatial samples (2×2) per transformed artwork pixel, with coverage-aware blending. Can be combined with bilinear; aligned 1× artwork keeps its sharp pixels. |
+| `TFT_FILTER=1` | Interpolate luma at the physical panel's pixel centers before RGB565 conversion; only changes a TFT enlarged by `TFT_SCALE>1`. Text remains sharp. |
+
+For example, `TFT=ili9341 BILINEAR=1 AA=2 TFT_FILTER=1 ./build.sh`, or `AA=2 ./build.sh` for OLED. Set flags to 0 for the original nearest renderer. These options do not enlarge the framebuffer; the extra samples cost CPU time. The TFT firmware still converts the 128×48 luma canvas into tinted RGB565, not original full-color artwork. **Show → ILI9341/ST7735, as the chip shows it** matches the device path. The generic full-color TFT previews are artistic previews. The switches in Studio are local preview settings, not modifications to the exported movie or build flags.
+
+Use Actions → ESP8266 frame CPU profile → Run workflow → sampling to measure each option across all three displays. Nearest is the automatic profile; optional filters may miss the 33.39 FPS budget.
+
+
 The build shares identical rows of sprite pixels by default. Use `PACK_ROWS=0 ./build.sh` to compare with the rectangular layout. Run `./workshop/test/compare-art.sh` to check both layouts on the host at 4, 8 and 16 shades. See the [workshop notes](workshop/README.md) for details.
 
 ## Change it
