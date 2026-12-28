@@ -39,3 +39,18 @@ if backwards:
 if tft:
     summary += f"; submitted pictures/s {len(r)/(t[-1]-t[0]):.2f}; mean render {p[:,0].mean():.2f}%; audio {p[:,1].mean():.2f}%; SPI/blocked {p[:,2].mean():.2f}%; slowest loop {r[:,5].max()/160000:.2f} ms"
 print(summary);(out/'summary.txt').write_text(summary+'\n')
+# The same numbers for scripts (workshop/baseline), plus the deepest stack when the build printed STACK lines.
+import json
+stack=[tuple(map(int,m.groups())) for m in re.finditer(r'^STACK,(\d+),(\d+)\s*$',pathlib.Path(sys.argv[1]).read_text(errors='replace'),re.M)]
+pct=lambda q: round(float(np.percentile(s,q)),3)
+info={'screen':screen,'frames':int(len(r)),'ignored_next_show_frames':int(ignored),'show_ms':duration,
+      'first_s':round(float(t[0]),3),'last_s':round(float(t[-1]),3),'budget_cycles':int(r[0,6]),
+      'mean_pct':round(float(s.mean()),3),'p50_pct':pct(50),'p95_pct':pct(95),'p99_pct':pct(99),'peak_pct':round(float(s.max()),3),
+      'peak_at_s':round(float(t[s.argmax()]),3),'over_budget_frames':int(np.sum(s>100)),
+      'timestamp_reversals':backwards,'max_reversal_ms':max_back,
+      'mean_stage_pct':{'render':round(float(p[:,0].mean()),3),'audio':round(float(p[:,1].mean()),3),'display':round(float(p[:,2].mean()),3)},
+      'slowest_loop_ms':round(float(r[:,5].max())/160000,3),
+      'pictures_per_s':round(len(r)/(t[-1]-t[0]),3) if t[-1]>t[0] else None,
+      'stack_peak_bytes':max(x[0] for x in stack) if stack else None,
+      'stack_untouched_bytes':min(x[1] for x in stack) if stack else None,'stack_reports':len(stack)}
+(out/'summary.json').write_text(json.dumps(info,indent=1)+'\n')

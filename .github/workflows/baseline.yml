@@ -1,0 +1,181 @@
+# R0 baseline (ROADMAP.md): sizes, memory, stack, hashes and the full-show frame profile of all three screens,
+# with the tools that made them, in one baseline.json. workshop/baseline/README.md says how to read it.
+name: R0 baseline
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/baseline.yml','workshop/test/build-report.py','workshop/test/show-hashes.py','workshop/test/frame-profile.py','workshop/baseline/**']
+  workflow_dispatch:
+    inputs:
+      sampling:
+        description: "Artwork and panel sampling to measure"
+        type: choice
+        default: nearest
+        options: [nearest, bilinear, aa, both, tft_filter, all]
+permissions:
+  contents: read
+env:
+  ESPEMU_REF: dfd88cf4e295c3f012d30606e703bec1ffb7e976      # the same emulator as frame-profile.yml
+  XTENSA_URL: https://github.com/earlephilhower/esp-quick-toolchain/releases/download/3.2.0-gcc10.3/x86_64-linux-gnu.xtensa-lx106-elf-c791b74.230224.tar.gz
+  SAMPLING: ${{ inputs.sampling || 'nearest' }}
+jobs:
+  chip:
+    name: Chip (${{ matrix.screen }})
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [ssd1306, ili9341, st7735]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v5
+        with:
+          repository: kouzerumatsukite/espemu
+          ref: ${{ env.ESPEMU_REF }}
+          path: espemu
+      - name: Install tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install numpy opencv-python-headless cairocffi matplotlib esptool
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          curl -fsSL "$XTENSA_URL" -o /tmp/xtensa.tar.gz
+          mkdir -p "$RUNNER_TEMP/xtensa"
+          tar xf /tmp/xtensa.tar.gz -C "$RUNNER_TEMP/xtensa"
+          dirname "$(find "$RUNNER_TEMP/xtensa" -name xtensa-lx106-elf-gcc -type f | head -1)" >> "$GITHUB_PATH"
+      - name: Build the image as shipped and the profile image
+        run: |
+          case "$SAMPLING" in
+            nearest) ;; bilinear) export BILINEAR=1 ;; aa) export AA=2 ;; both) export BILINEAR=1 AA=2 ;;
+            tft_filter) export TFT_FILTER=1 ;; all) export BILINEAR=1 AA=2 TFT_FILTER=1 ;; *) exit 2 ;;
+          esac
+          make -C espemu -j2 >/dev/null
+          screen="${{ matrix.screen }}"; mkdir -p baseline
+          if [ "$screen" = ssd1306 ]; then tft=(); bin=overture-demo.bin; else tft=(TFT="$screen"); bin="overture-demo-$screen.bin"; fi
+          env "${tft[@]}" OUT_DIR=build-shipped ./build.sh
+          python workshop/test/build-report.py build-shipped/overture "build-shipped/$bin" "baseline/build-$screen.json" "$screen"
+          cp -a build-shipped build && rm -f "build/$bin"     # same generated data, so gen.py does not run again
+          if [ "$screen" = ssd1306 ]; then FRAME_PROFILE=1 GREY_BITS=3 ./build.sh; else env "${tft[@]}" FRAME_PROFILE=1 ./build.sh; fi
+          python workshop/test/build-report.py build/overture "build/$bin" "baseline/build-profile-$screen.json" "$screen"
+          python -c "import sys; from pathlib import Path; b=Path(sys.argv[1]).read_bytes(); Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))" "build/$bin"
+      - name: Measure the entire show in espemu
+        run: |
+          screen="${{ matrix.screen }}"
+          if [ "$screen" = ssd1306 ]; then
+            panel=(--ssd1306-out oled.ppm --ssd1306-sda 13 --ssd1306-scl 12)
+          else
+            size=160x128; [ "$screen" != ili9341 ] || size=320x240
+            panel=(--tft-controller "$screen" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out tft.ppm)
+          fi
+          espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds 182 --uart-log uart.txt --report "baseline/espemu-$screen.json" "${panel[@]}" > /dev/null 2> emulator.log
+          duration=$(sed -nE 's/^#define DEMO_MS ([0-9]+)u.*/\1/p' build/overture/song.h)
+          python workshop/test/frame-profile.py uart.txt profile "$duration" "$screen"
+          cp profile/summary.json "baseline/profile-$screen.json"
+          grep -E '^ +[0-9]+ s ' uart.txt | tail -3 || true
+          python - "$screen" <<'EOF'
+          import csv, gzip, io, sys
+          screen = sys.argv[1]
+          rows = list(csv.reader(open('profile/frame-cpu.csv')))
+          buf = io.StringIO(); w = csv.writer(buf, lineterminator='\n'); w.writerow(rows[0][:7])
+          for r in rows[1:]: w.writerow([int(float(x)) for x in r[:7]])
+          with open(f'baseline/trace-{screen}.csv.gz', 'wb') as f:
+              f.write(gzip.compress(buf.getvalue().encode(), 9, mtime=0))
+          EOF
+      - name: Tool revisions
+        run: |
+          python - "${{ matrix.screen }}" <<'EOF'
+          import json, os, subprocess, sys
+          from importlib.metadata import version
+          run = lambda *a: subprocess.run(a, capture_output=True, text=True).stdout.strip().splitlines()[0]
+          tools = {'xtensa_gcc': run('xtensa-lx106-elf-gcc', '--version'), 'xtensa_toolchain_url': os.environ['XTENSA_URL'],
+                   'esptool': version('esptool'), 'node': run('node', '--version'), 'python': run('python', '--version'),
+                   'numpy': version('numpy'), 'opencv': version('opencv-python-headless'), 'cairocffi': version('cairocffi'),
+                   'matplotlib': version('matplotlib'), 'espemu': os.environ['ESPEMU_REF'],
+                   'runner': f"{os.environ.get('ImageOS')} {os.environ.get('ImageVersion')}"}
+          json.dump(tools, open(f'baseline/tools-{sys.argv[1]}.json', 'w'), indent=1)
+          EOF
+      - uses: actions/upload-artifact@v6
+        with:
+          name: baseline-${{ matrix.screen }}
+          path: baseline/
+
+  host:
+    name: PC show hashes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcairo2
+          python -m pip install numpy opencv-python-headless cairocffi
+      - name: Hash the whole show
+        run: |
+          case "$SAMPLING" in
+            nearest) ;; bilinear) export BILINEAR=1 ;; aa) export AA=2 ;; both) export BILINEAR=1 AA=2 ;;
+            tft_filter) export TFT_FILTER=1 ;; all) export BILINEAR=1 AA=2 TFT_FILTER=1 ;; *) exit 2 ;;
+          esac
+          PC=1 ./build.sh
+          mkdir -p baseline
+          python workshop/test/show-hashes.py build/overture baseline/show.json 2 3 4
+          echo "{\"host_gcc\": \"$(gcc --version | head -1)\"}" > baseline/tools-host.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: baseline-host
+          path: baseline/
+
+  combine:
+    name: baseline.json
+    needs: [chip, host]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: baseline-*
+          path: parts
+          merge-multiple: true
+      - name: Combine
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          mkdir -p r0
+          python - <<'EOF'
+          import json, os, pathlib, shutil, datetime
+          p = pathlib.Path('parts'); load = lambda f: json.loads((p / f).read_text())
+          screens = ['ssd1306', 'st7735', 'ili9341']
+          out = {'milestone': 'R0', 'sampling': os.environ['SAMPLING'],
+                 'measured_utc': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'revision': {'head': os.environ['HEAD_SHA'], 'base': os.environ['BASE_SHA'], 'measured_tree': os.environ['MERGE_SHA'],
+                              'run': f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"},
+                 'simulated': 'espemu and the PC build only; no physical board was run',
+                 'tools': dict({k: v for k, v in load('tools-ssd1306.json').items() if k != 'runner'}, host_gcc=load('tools-host.json')['host_gcc']),
+                 'show': load('show.json'), 'screens': {}}
+          for s in screens:
+              out['screens'][s] = {'build': load(f'build-{s}.json'), 'profile_build': load(f'build-profile-{s}.json'),
+                                   'profile': load(f'profile-{s}.json'), 'espemu_report': load(f'espemu-{s}.json')}
+              t = load(f'tools-{s}.json'); out['screens'][s]['runner'] = t.pop('runner')
+              assert t == {k: v for k, v in load('tools-ssd1306.json').items() if k != 'runner'}, 'screens built with different tools'
+              shutil.copy(p / f'trace-{s}.csv.gz', f'r0/trace-{s}.csv.gz')
+          pathlib.Path('r0/baseline.json').write_text(json.dumps(out, indent=1) + '\n')
+          for s in screens:
+              f = out['screens'][s]['profile']; b = out['screens'][s]['build']
+              print(f"{s}: {b['image']['bin_bytes']} B, mean {f['mean_pct']}%, p95 {f['p95_pct']}%, peak {f['peak_pct']}%, over {f['over_budget_frames']}/{f['frames']}, stack {f['stack_peak_bytes']} B")
+          EOF
+          # The whole baseline in the log as well, so it can be read without downloading the artifact.
+          tar cf - r0 | gzip -9n | base64 -w 76 > r0.b64
+          echo "R0-BASELINE-BEGIN $(sha256sum r0.b64 | cut -c1-64)"; cat r0.b64; echo "R0-BASELINE-END"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: baseline-r0-${{ env.SAMPLING }}
+          path: r0/
