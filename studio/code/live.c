@@ -66,6 +66,9 @@ OUT void live_item(int32_t art, int32_t what, int32_t x, int32_t y, int32_t size
   q.kind = art < 0 ? FOX_LAYER : FOX_ART; q.visible = (uint8_t)visible; q.mirror = (uint8_t)mirror; q.repeats = (uint8_t)flags; q.text = 0;
   if (art < 0) demo_layer(px, &q); else demo_art(px, all_arts[art], &q);
 }
+OUT void live_hook(uint32_t hook, uint32_t age, int32_t x, int32_t y, int32_t start, int32_t speed, int32_t size, int32_t turn, int32_t visible, int32_t mirror, int32_t v0, int32_t v1, int32_t v2, int32_t v3) {   // a trigger that the code hears, see demo_hook()
+  const Heard h = {x, y, start, speed, size, turn, visible, mirror, {v0, v1, v2, v3}}; demo_hook(px, hook, age, &h);
+}
 OUT uint32_t live_dot(uint32_t art, uint32_t frame, int32_t x, int32_t y) {   // cover in the high half, light in the low half
   extern uint32_t live_art_dot(const Art *, uint32_t, int32_t, int32_t);
   return live_art_dot(all_arts[art], frame, x, y);
