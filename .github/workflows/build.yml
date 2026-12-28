@@ -1,0 +1,113 @@
+# Builds the demo on every push and pull request: the chip for the SSD1306, ILI9341 and ST7735,
+# the PC build with its checks, and the Fox studio with its file test in a headless Chrome.
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chip:
+    name: Chip (${{ matrix.screen }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [ssd1306, ili9341, st7735]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 libcairo2
+          python -m pip install numpy opencv-python-headless cairocffi esptool
+      - name: Build
+        run: |
+          if [ "${{ matrix.screen }}" = ssd1306 ]; then ./build.sh; else TFT=${{ matrix.screen }} ./build.sh; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overture-demo-${{ matrix.screen }}
+          path: build/overture-demo*.bin
+          if-no-files-found: error
+
+  pc:
+    name: PC build and checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcairo2
+          python -m pip install numpy opencv-python-headless cairocffi
+      - name: PC build
+        run: PC=1 ./build.sh
+      - name: Ten seconds of the PC build
+        run: |
+          mkdir -p workshop/test/out
+          build/overture/host workshop/test/out/video.raw workshop/test/out/sound.raw 3 0 10
+          test -s workshop/test/out/video.raw && test -s workshop/test/out/sound.raw
+          ls -l workshop/test/out
+      - name: TFT checks (ILI9341 and ST7735)
+        run: |
+          mkdir -p workshop/test/out
+          for n in 1 2; do
+            gcc -O2 -Wall -Wextra -DTFT=$n -Iengine -Iplayer workshop/test/tft-check.c engine/tft.c -o workshop/test/out/tft-$n
+            workshop/test/out/tft-$n workshop/test/out/tft-$n.ppm
+          done
+      - name: Both art layouts match (compare-art.sh)
+        run: ./workshop/test/compare-art.sh
+
+  studio:
+    name: Fox studio
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld libcairo2
+          python -m pip install numpy opencv-python-headless cairocffi
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i puppeteer
+      - name: Pictures and song for the studio (PC build)
+        run: PC=1 ./build.sh
+      - name: Remake studio/live-data.js (make-live.sh)
+        run: |
+          bash studio/make-live.sh
+          if git diff --quiet -- studio/live-data.js; then
+            echo "studio/live-data.js is up to date"
+          else
+            echo "::warning file=studio/live-data.js::studio/live-data.js differs from what make-live.sh makes now; the new one is in the artifact live-data"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-data
+          path: studio/live-data.js
+      - name: Studio files load back the same (studio.mjs)
+        run: FOX_NODE="$RUNNER_TEMP/pw" node workshop/test/studio.mjs
