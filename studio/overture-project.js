@@ -296,8 +296,8 @@ window.OVERTURE_PROJECT={"format":"fox-studio","version":1,"id":"overture","name
     {"t":2.19,"x":44,"y":46,"s":0.703,"r":0,"o":1,"mir":false,"ease":"jump","z":0},
     {"t":2.192,"x":44,"y":46,"s":0.703,"r":0,"o":0,"mir":false,"ease":"jump","z":0},
     {"t":5.9,"x":44,"y":46,"s":0.703,"r":0,"o":1,"mir":false,"ease":"in","z":0},
-    {"t":6.427,"x":44.1,"y":38.9,"s":0.55,"r":0,"o":1,"mir":false,"ease":"soft","z":0},
-    {"t":8.411,"x":44.89,"y":36.56,"s":0.379,"r":0,"o":0.9953545744196628,"mir":false,"ease":"soft","z":0}]},
+    {"t":6.427,"flash":0,"x":44.1,"y":38.9,"s":0.55,"r":0,"o":1,"mir":false,"ease":"soft","z":0},
+    {"t":8.411,"flash":1,"x":44.89,"y":36.56,"s":0.379,"r":0,"o":0.9953545744196628,"mir":false,"ease":"soft","z":0}]},
   {"id":"gates-l8s","name":"Kouzy looks","k":"art","ref":"kouzy-back","depth":1,"beat":false,"speed":0,"off":false,"keys":[
     {"t":0,"x":44,"y":46,"s":0.703,"r":0,"o":0,"mir":false,"ease":"jump"},
     {"t":2.192,"x":44,"y":46,"s":0.703,"r":0,"o":1,"mir":false,"ease":"jump"},

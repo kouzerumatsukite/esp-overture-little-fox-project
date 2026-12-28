@@ -48,7 +48,7 @@ static inline int32_t fox_sin_(int32_t r) {                                     
   const int32_t i = r >> 4, v = q[i] + (((int32_t)q[i + 1] - q[i]) * (r & 15)) / 16; return neg ? -v : v;
 }
 // One picture through the matrix m: 1/65536 pixel of the screen for a pixel of the picture
-static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m, uint32_t alpha, const FoxCut_ *cut) {
+static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m, uint32_t alpha, const FoxCut_ *cut, uint8_t white) {
   FOX_POLL();
   const int64_t det = m[0] * m[3] - m[1] * m[2]; if (det > -65536 && det < 65536) return;
   int64_t x0 = INT64_MAX, x1 = INT64_MIN, y0 = INT64_MAX, y1 = INT64_MIN;
@@ -83,10 +83,14 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
       if (halves) { if (i >> 3 != have) { have = i >> 3; four = px[have]; } c = four >> ((i & 7) * 4) & 15u; if (!c) continue; c = (c - 1u) * 18u + ((c - 1u) >> 2); }
       else { if (i >> 2 != have) { have = i >> 2; four = px[have]; } c = four >> ((i & 3) * 8) & 255u; if (!c) continue; }
       if (cut) { const int32_t row = ((v >> 8) - cut->top) / cut->high; if (row > cut->row || (row == cut->row && (u >> 16) >= cut->stop)) continue; }
+      if (!pal && white) c += ((255u - c) * white + 127u) / 255u;
+      const uint32_t color = pal ? (uint32_t)pal[c] : 0;
+      uint32_t lit = color;
+      if (pal && white) { const uint32_t r = color >> 11, g = (color >> 5) & 63u, b = color & 31u; lit = (r + ((31u-r)*white+127u)/255u) << 11 | (g + ((63u-g)*white+127u)/255u) << 5 | (b + ((31u-b)*white+127u)/255u); }
       if (!pal) *o8 = (uint8_t)(alpha >= 255 ? (int32_t)c : *o8 + ((((int32_t)c - *o8) * (int32_t)alpha) >> 8));
-      else if (alpha >= 255) *o16 = (uint16_t)pal[c];
+      else if (alpha >= 255) *o16 = (uint16_t)lit;
       else {
-        const uint32_t q = alpha >> 3, f = ((uint32_t)pal[c] | (uint32_t)pal[c] << 16) & 0x07E0F81Fu, k = ((uint32_t)*o16 | (uint32_t)*o16 << 16) & 0x07E0F81Fu, z = (k + (((f - k) * q) >> 5)) & 0x07E0F81Fu;
+        const uint32_t q = alpha >> 3, f = (lit | lit << 16) & 0x07E0F81Fu, k = ((uint32_t)*o16 | (uint32_t)*o16 << 16) & 0x07E0F81Fu, z = (k + (((f - k) * q) >> 5)) & 0x07E0F81Fu;
         *o16 = (uint16_t)(z | z >> 16);
       }
     }
@@ -105,7 +109,7 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
       const uint32_t *q = a->placed + i * 4, w0 = q[0], w1 = q[1], w2 = q[2], w3 = q[3]; const int64_t A = (int16_t)w0, B = (int16_t)(w0 >> 16), C = (int16_t)w1, E = (int16_t)(w1 >> 16), X = (int16_t)w2, Y = (int16_t)(w2 >> 16);
       m[0] = (e[0] * A + e[2] * B) >> 11; m[1] = (e[1] * A + e[3] * B) >> 11; m[2] = (e[0] * C + e[2] * E) >> 11; m[3] = (e[1] * C + e[3] * E) >> 11;
       m[4] = e[4] + ((e[0] * X + e[2] * Y) >> 5); m[5] = e[5] + ((e[1] * X + e[3] * Y) >> 5);
-      fox_blit_(g, a->pic + (w3 & 0xFFFFu), m, (w3 >> 16) * s->visible / 255u, NULL);
+      fox_blit_(g, a->pic + (w3 & 0xFFFFu), m, (w3 >> 16) * s->visible / 255u, NULL, s->white);
     }
     return;
   }
@@ -133,21 +137,21 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
       if (!k) continue;
       const int flip = t->wide ? k >> 15 : k >> 7; k = (k & (t->wide ? 0x7FFFu : 0x7Fu)) - 1u; const int32_t X = (x + flip) * 16, Y = y * 16;
       int64_t q[6] = {flip ? -m[0] : m[0], flip ? -m[1] : m[1], m[2], m[3], e[4] + (e[0] * X + e[2] * Y) * 2, e[5] + (e[1] * X + e[3] * Y) * 2};
-      fox_blit_(g, a->pic + t->kinds[k], q, s->visible, NULL);
+      fox_blit_(g, a->pic + t->kinds[k], q, s->visible, NULL, s->white);
     }
     return;
   }
   m[4] = e[4]; m[5] = e[5];
   if (s->kind == FOX_TEXT) {
     const FoxWords *w = a->words + s->item; if (w->pic < 0 || !s->letters) return;
-    if (s->letters < 0 || s->letters >= (int32_t)w->letters) { fox_blit_(g, a->pic + w->pic, m, s->visible, NULL); return; }
-    const uint32_t end = a->ends[w->from + s->letters - 1]; const FoxCut_ cut = {(int32_t)(end & 4095u), (int32_t)(end >> 12), w->high, w->top}; fox_blit_(g, a->pic + w->pic, m, s->visible, &cut); return;
+    if (s->letters < 0 || s->letters >= (int32_t)w->letters) { fox_blit_(g, a->pic + w->pic, m, s->visible, NULL, s->white); return; }
+    const uint32_t end = a->ends[w->from + s->letters - 1]; const FoxCut_ cut = {(int32_t)(end & 4095u), (int32_t)(end >> 12), w->high, w->top}; fox_blit_(g, a->pic + w->pic, m, s->visible, &cut, s->white); return;
   }
   const FoxBig *b = a->big + s->what; if (b->pic < 0) return;
-  if (!s->repeats) { fox_blit_(g, a->pic + b->pic, m, s->visible, NULL); return; }
+  if (!s->repeats) { fox_blit_(g, a->pic + b->pic, m, s->visible, NULL, s->white); return; }
   const int64_t sx = e[0] * b->wide / 128, sy = e[1] * b->wide / 128, step = sx < 0 ? -sx : sx; if (step < 65536) return;
   int64_t i = (sx > 0 ? -e[4] : e[4] - (int64_t)g->w * 65536) / step - 1; const int64_t last = i + (int64_t)g->w * 65536 / step + 3;
-  for (; i <= last; i++) { m[4] = ((e[4] + sx * i + 8192) >> 14) * 16384; m[5] = ((e[5] + sy * i + 8192) >> 14) * 16384; fox_blit_(g, a->pic + b->pic, m, s->visible, NULL); }
+  for (; i <= last; i++) { m[4] = ((e[4] + sx * i + 8192) >> 14) * 16384; m[5] = ((e[5] + sy * i + 8192) >> 14) * 16384; fox_blit_(g, a->pic + b->pic, m, s->visible, NULL, s->white); }
 }
 // Draws `rows` rows from `top` on into `to`: uint16_t with a palette, uint8_t without
 static inline void fox_paint(const FoxPlayer *p, const FoxArt *a, uint32_t now, void *to, int16_t top, int16_t rows) {
