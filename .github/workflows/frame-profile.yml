@@ -8,8 +8,13 @@ permissions:
   contents: read
 jobs:
   profile:
+    name: Frame profile (${{ matrix.screen }})
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [ssd1306, ili9341, st7735]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,18 +37,33 @@ jobs:
       - name: Build
         run: |
           make -C espemu -j2
-          FRAME_PROFILE=1 GREY_BITS=3 ./build.sh
-          python -c "from pathlib import Path; b=Path('build/overture-demo.bin').read_bytes(); Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))"
+          screen="${{ matrix.screen }}"
+          if [ "$screen" = ssd1306 ]; then
+            FRAME_PROFILE=1 GREY_BITS=3 ./build.sh
+            binary=build/overture-demo.bin
+          else
+            FRAME_PROFILE=1 TFT="$screen" ./build.sh
+            binary="build/overture-demo-$screen.bin"
+          fi
+          python -c "import sys; from pathlib import Path; b=Path(sys.argv[1]).read_bytes(); Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))" "$binary"
       - name: Measure entire show
         run: |
-          espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds 181 --uart-log uart.txt --ssd1306-out oled.ppm --ssd1306-sda 13 --ssd1306-scl 12 > /dev/null 2> emulator.log
+          screen="${{ matrix.screen }}"
+          if [ "$screen" = ssd1306 ]; then
+            panel=(--ssd1306-out oled.ppm --ssd1306-sda 13 --ssd1306-scl 12)
+          else
+            size=160x128
+            [ "$screen" != ili9341 ] || size=320x240
+            panel=(--tft-controller "$screen" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out tft.ppm)
+          fi
+          espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds 182 --uart-log uart.txt "${panel[@]}" > /dev/null 2> emulator.log
           duration=$(sed -nE 's/^#define DEMO_MS ([0-9]+)u.*/\1/p' build/overture/song.h)
           test -n "$duration"
-          python workshop/test/frame-profile.py uart.txt profile "$duration"
+          python workshop/test/frame-profile.py uart.txt profile "$duration" "$screen"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: esp8266-frame-profile
+          name: esp8266-frame-profile-${{ matrix.screen }}
           path: |
             profile/
             uart.txt
