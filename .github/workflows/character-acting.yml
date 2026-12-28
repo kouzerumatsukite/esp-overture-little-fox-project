@@ -1,0 +1,57 @@
+name: Character acting preview
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'overture/acting.h'
+      - 'overture/scenes.c'
+      - 'workshop/test/check-acting.c'
+      - '.github/workflows/character-acting.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld ffmpeg libcairo2-dev python3-venv
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install numpy opencv-python-headless cairocffi
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Check acting clocks
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined -Ioverture workshop/test/check-acting.c -o /tmp/check-acting
+          /tmp/check-acting | tee acting-checks.txt
+      - name: Build and render
+        run: |
+          PC=1 SANITIZE=1 ./build.sh
+          ./build/overture/host acting.raw acting.pcm 4
+          bash studio/make-live.sh
+      - name: Check unchanged soundtrack against base
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          (cd "$RUNNER_TEMP/base"; PC=1 ./build.sh; ./build/overture/host "$RUNNER_TEMP/base.raw" "$RUNNER_TEMP/base.pcm" 4)
+          cmp acting.pcm "$RUNNER_TEMP/base.pcm"
+          echo "Soundtrack byte-identical" | tee -a acting-checks.txt
+          sha256sum acting.pcm "$RUNNER_TEMP/base.pcm" | tee -a acting-checks.txt
+      - name: Make grayscale preview
+        run: |
+          ffmpeg -v error -f rawvideo -pixel_format gray -video_size 128x64 -framerate 50.08 -i acting.raw -f s16le -ar 48076 -ac 1 -i acting.pcm -vf "scale=1024:512:flags=neighbor,format=yuv420p" -c:v libx264 -crf 19 -c:a aac -shortest acting-preview.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: character-acting-preview
+          path: |
+            acting-preview.mp4
+            acting-checks.txt
+            studio/live-data.js
