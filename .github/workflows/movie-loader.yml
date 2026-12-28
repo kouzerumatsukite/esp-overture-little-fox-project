@@ -114,7 +114,8 @@ jobs:
             ./provision --layout 2 --out "$name" --firmware build/overture-demo.bin "$@"
             espemu/build/esp8266emu --flash "$name-flash.bin" --flash-out "$name-after.bin" --no-stdin --speed 0 --max-seconds 6 \
               --uart-log "$name-uart.txt" --ssd1306-sda 13 --ssd1306-scl 12 > /dev/null 2> "$name-emulator.log"
-            sed -n '/Movie loader/,/nothing written/p' "$name-uart.txt" | tee "$name-loader.txt"
+            echo "--- $name: serial (start)"; head -c 1500 "$name-uart.txt" | tr -d '\r'; echo; echo "--- $name: emulator (end)"; tail -n 15 "$name-emulator.log"
+            sed -n '/Movie loader/,/nothing written/p' "$name-uart.txt" > "$name-loader.txt"
             grep -q "$want" "$name-loader.txt"
             grep -q "nothing written" "$name-loader.txt"
             grep -q "a demo for ESP8266 and SSD1306" "$name-uart.txt"            # and the show went on
