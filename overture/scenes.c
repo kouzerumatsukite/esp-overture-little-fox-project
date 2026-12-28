@@ -4,6 +4,7 @@
 #include "art.h"
 #include "layers.h"
 #include "fox_scene.h"
+#include "acting.h"
 
 // ---- Pictures --------------------------------------------------------------------------------
 static inline void dab(uint8_t *o, uint32_t c, int32_t light) {
@@ -33,6 +34,7 @@ uint32_t live_art_dot(const Art *a, uint32_t frame, int32_t x, int32_t y) {
 }
 #endif
 // Dot for dot, from its top left corner. Only inside x0 <= x < x1, and not above `ceiling`.
+static int32_t whiten = 0; // only the portal traveller
 static int32_t veil = 256;                              // less than 256: stretch() lets the picture behind shine through
 #ifdef LIVE
 uint32_t hi_on; static int32_t hi_fx, hi_fy;            // parts of a dot, which only the big picture can show
@@ -152,11 +154,12 @@ static void stretch(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int3
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, dw = w * zx >> 8, dh = h * zy >> 8;
   if (dw < 1 || dh < 1 || light <= 0) return;
   const int32_t sx = w * 256 / dw, sy = h * 256 / dh, x = mid - dw / 2, y = bottom - dh;
-  HI(hi_clip(0, -99, W, H); hi_image(a, 0, frame, 0, 0, w, h, mid * 256 - w * zx / 2 + hi_fx, bottom * 256 - h * zy + hi_fy, w * zx, h * zy, light, veil, 0));
+  HI(hi_clip(0, -99, W, H); hi_image(a, 0, frame, 0, 0, w, h, mid * 256 - w * zx / 2 + hi_fx, bottom * 256 - h * zy + hi_fy, w * zx, h * zy, light, veil, (uint32_t)whiten << 16));
   for (int32_t j = most(0, -y); j < dh && y + j < H; ++j) {
     const Row row = row_of(a, frame, least(j * sy >> 8, h - 1));
     for (int32_t i = most(0, -x); i < dw && x + i < W; ++i) {
       uint32_t c = dot_of(&row, least(i * sx >> 8, w - 1));
+      if (whiten) c = (c & 240u) | ((c & 15u) + ((15u - (c & 15u)) * (uint32_t)whiten + 127u) / 255u);
       if (veil < 256) c = (c & 15u) | ((c >> 4) * (uint32_t)veil >> 8) << 4;
       if (c > 15u) dab(&px[(y + j) * W + x + i], c, light);
     }
@@ -414,9 +417,9 @@ static const uint32_t moods[2][12] FLASH = {
   // waving, laughing, surprised, loving, curious, worried, winking, determined, starry, shy, sleepy, jumping
   {MOOD(6, 16, 2), MOOD(16, 16, 2), MOOD(8, 0, 0), MOOD(4, 10, 2), MOOD(5, 8, 1), MOOD(12, 0, 0), MOOD(5, 12, 2), MOOD(8, 8, 1), MOOD(10, 20, 2), MOOD(6, 5, 1), MOOD(2, 2, 1), MOOD(0, 0, 0)}};
 static int32_t lift(int32_t b, uint32_t pace) { return pace && sn((uint32_t)b * pace / 4u) > 0; }
-static void alive(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t light, int32_t b, uint32_t mood) {
+static void alive(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t light, int32_t b, uint32_t mood, int32_t accent) {
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, left = mid - w / 2, top = bottom - h;
-  const uint32_t pace = mood & 255u; const int32_t late = 240 / (int32_t)(pace + 2u), chest = lift(b, pace), head = lift(b - late, pace), halo = lift(b - late * 3, pace), swing = (int32_t)(mood >> 16 & 255u) * sn((uint32_t)b * (mood >> 8 & 255u) / 4u);
+  const uint32_t pace = mood & 255u; const int32_t late = 240 / (int32_t)(pace + 2u), chest = lift(b, pace), head = most(lift(b - late, pace), accent), halo = most(lift(b - late * 3, pace), accent), swing = (int32_t)(mood >> 16 & 255u) * sn((uint32_t)b * (mood >> 8 & 255u) / 4u);
   HI(hi_clip(0, -99, W, H); for (int32_t j = -1; j < h; ++j) {
     const int32_t row = j + (j < HALO_ROWS ? halo : j < NECK ? head : j < WAIST ? chest : 0), lean = j > TAIL_TOP ? swing * (h - j) / ((h - TAIL_TOP) * 47) : 0, tail = lean ? TAIL_COLUMNS : 0;
     if (row < 0) continue;
@@ -445,7 +448,39 @@ static int32_t act(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t
   if (!s || s->who != who || !s->pose) return 0;
   const int32_t since = s->pages & 1u ? 999 : b - (int32_t)s->from, up = since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // a little hop when it starts
   const int32_t shiver = who == KOUZY && s->pose == 5u ? (b >> 4 & 1) : 0;
-  alive(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses, s->pose - 1u, x + shiver, bottom - up, light, b, moods[who == CUTIEDOT][s->pose - 1u]);
+  // Keep the chosen expression. A spoken syllable lifts the head and halo
+  // together, but never changes a frightened, sleepy or airborne face.
+  const int32_t quiet = s->pose == 11u || s->pose == 12u ||
+    (who == KOUZY && (s->pose == 5u || s->pose == 8u)) ||
+    (who == CUTIEDOT && s->pose == 6u);
+  const int32_t accent = !quiet && speaks(s, b);
+  alive(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses, s->pose - 1u, x + shiver, bottom - up, light, b, moods[who == CUTIEDOT][s->pose - 1u], accent);
+  return 1;
+}
+
+static const Sync *music; static int32_t beat;           // now
+
+// Listening is acting, too. The front sheets already have their own
+// tiny ear movements and blinks; hold the eyes open between those blinks.
+static void idle_front(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t light) {
+  place(px, who == KOUZY ? &kouzy_front : &cutiedot_front,
+        acting_idle_frame(music->ms, who == CUTIEDOT), x, bottom, light);
+}
+static int32_t listen(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t b) {
+  const Say *s = saying(b);
+  if (!s || s->who == who || s->who == NOBODY) return 0;
+  const int32_t age = b - (int32_t)s->from;
+  int32_t pose = -1;
+  // Delayed reactions rather than copying the speaker or changing every beat.
+  if (age >= B(.65) && age < B(1.8)) {
+    if (who == KOUZY && b >= B(193) && b < B(198)) pose = 2;  // surprised
+    else if (who == CUTIEDOT && b >= B(234) && b < B(238)) pose = 3; // loving
+    else if (who == KOUZY && b >= B(238.5) && b < B(243)) pose = 9; // shy
+    else if (b >= B(243.5) && b < B(249)) pose = 8; // excited for the encore
+  }
+  if (pose >= 0) alive(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses,
+    (uint32_t)pose, x, bottom, 256, b, moods[who == CUTIEDOT][pose], 0);
+  else idle_front(px, who, x, bottom, 256);
   return 1;
 }
 
@@ -514,7 +549,7 @@ static void flute(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bott
   const uint32_t p = steps[i][1];
   if (p == 99u) { her_play(px, s, b, x, bottom); return; }
   if (p == 98u) {   // first she waves
-    if (!act(px, CUTIEDOT, x, bottom, b, 256)) place(px, &cutiedot_front, 0, x, bottom, 256);
+    if (!act(px, CUTIEDOT, x, bottom, b, 256)) idle_front(px, CUTIEDOT, x, bottom, 256);
     return;
   }
   const int32_t since = i ? b - (int32_t)steps[i - 1u][0] : 999, up = p == 5u && since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // tadaa
@@ -636,7 +671,6 @@ static void night_ground(uint8_t *px, int32_t way_, int32_t y, int32_t light) {
 // ---- Layers ----------------------------------------------------------------------------------
 // The scenes come from the Fox studio (overture/studio/overture.fox.json). They are made of layers: pictures of art/, foxes, words, and the
 // pieces of code below. studio/layers.js gives them their names and says what x, y, turn, start and so on mean for each.
-static const Sync *music; static int32_t beat;           // now
 static int32_t whole_(int32_t v) { return v >> 8; }
 static int32_t share(int32_t v) { return v / 100; }      // percent of the studio (* 256) to 0 .. 256
 // The world: he walks, and everything else goes by. The first layer of this kind that is drawn finds out where he is.
@@ -666,6 +700,11 @@ static void where(void) {
   // A half-step back at the last pair of eyes, then room for the shadow to chase him.
   at.camx += (fade(b, B(142.5), B(143.5)) - fade(b, B(143.8), B(144.7))) * 6 >> 8;
   at.camx -= (fade(b, B(145), B(150)) - fade(b, B(157), B(160))) * 12 >> 8;
+  // An authored, seek-safe loose follow: allow the scenery to lead the shot.
+  if (b >= B(48) && b < B(94)) {
+    const int32_t loose = fade(b, B(48), B(53)) - fade(b, B(85), B(94));
+    at.camx += ((sn((uint32_t)b / 5u) * 9 >> 14) * loose) >> 8;
+  }
   at.fx = wx - at.camx; at.fy = at.foot - at.camy;
 }
 // Blend the sky layers by coverage. Scaling their brightness alone turns
@@ -727,7 +766,12 @@ static void world_shadow(uint8_t *px, int32_t x) {       // somebody else is run
 }
 static void world_kouzy(uint8_t *px) {
   const Sync *s = music; const int32_t b = beat, wx = at.wx, fx = at.fx, fy = at.fy, moving = at.moving, steps = wx * 8 / 26; const uint32_t how = at.how;   // eight frames are two steps
-  if (b >= B(142.85) && b < B(143.8)) {
+  if (b >= B(48) && b < B(51.5)) {
+    // A little disorientation: look left, blink, then discover the hills.
+    const uint32_t head = b < B(49.5) ? 2u : b < B(50) ? 5u : b < B(50.7) ? 3u : 6u;
+    sightseeing(px, 0, head, fx, fy + 2);
+  }
+  else if (b >= B(142.85) && b < B(143.8)) {
     const int32_t flinch = sn((uint32_t)(b - B(142.85)) * 2u) * 3 >> 14;
     place(px, &kouzy_poses, 2, fx, fy + 2 - flinch, 256);
   }
@@ -741,7 +785,7 @@ static void world_kouzy(uint8_t *px) {
   else if (moving && how == TROT && at.rise) on_a_slope(px, KOUZY, at.rise < 0, (uint32_t)(wx / 5), fx, fy);
   else if (moving && how) fox(px, how == TROT ? &trots : how == RUN ? &runs : &flees, (uint32_t)(wx / (how == TROT ? 4 : 9)) & 7u, fx, fy + 3, 256);
   else if (moving && b < B(60)) sightseeing(px, (uint32_t)steps & 7u, (uint32_t)(b >> 8) & 7u, fx, fy + 2);   // a new world!
-  else if (moving) place(px, b < B(108) ? &kouzy_stroll : b < B(160) ? &kouzy_creep : &kouzy_walk, (uint32_t)steps & 7u, fx, fy + 2, 256);
+  else if (moving) place(px, b >= B(108) && b < B(160) ? &kouzy_creep : &kouzy_stroll, (uint32_t)steps & 7u, fx, fy + 2, 256);
   else if (WOOD) place(px, &kouzy_look, looks_around(b), fx, fy + 2, 256);
   else place(px, &kouzy_idle, (uint32_t)(b >> 7) & 7u, fx, fy + 2, 256);
 }
@@ -885,7 +929,7 @@ static void concert(uint8_t *px, int32_t light) {
   }
 }
 static void duo(uint8_t *px) {                           // the two in front: they dance, act, and play
-  const Sync *s = music; const int32_t b = beat, over = aside(b), step = (b >> 6) & 3;   // hop, on every beat
+  const Sync *s = music; const int32_t b = beat, over = aside(b);   // hop, on every beat
   const int32_t hop = size_of(sn((uint32_t)b * 2u)) * 3 >> 14, wild = b >= B(250) && b < B(255), low = 47 + (hall.solo * 52 >> 8);       // LOUDER!!!
   if (hall.solo == 256) return;
   if (b >= B(197.8) && b < B(198.5)) {
@@ -921,10 +965,10 @@ static void duo(uint8_t *px) {                           // the two in front: th
     return;
   }
   if ((b >= B(210) && b < B(217)) || both) play(px, s, b, 46 + over, low);   // and he while she tells the story
-  else if (!act(px, KOUZY, 46 + over, low, b, 256)) place(px, &kouzy_front, (uint32_t)step, 46 + over, low - hop, 256);
+  else if (!act(px, KOUZY, 46 + over, low, b, 256) && !listen(px, KOUZY, 46 + over, low, b)) idle_front(px, KOUZY, 46 + over, low - hop, 256);
   mirror = 1;
   if (both || (b >= B(205) && b < B(210)) || (b >= B(223.5) && b < B(234))) her_play(px, s, b, 83 + over, low);   // so THAT was the noise
-  else if (!act(px, CUTIEDOT, 83 + over, low, b, 256)) place(px, &cutiedot_front, (uint32_t)((step + 2) & 3), 83 + over, low - (3 - hop), 256);
+  else if (!act(px, CUTIEDOT, 83 + over, low, b, 256) && !listen(px, CUTIEDOT, 83 + over, low, b)) idle_front(px, CUTIEDOT, 83 + over, low - (3 - hop), 256);
   mirror = 0;
 }
 static void confetti(uint8_t *px, int32_t many) {
@@ -990,7 +1034,7 @@ void demo_layer(uint8_t *px, const FoxSprite *q) {
     case GRADIENT_LAYER: sky(px, x, y, H); break;
     case BOX_LAYER: box(px, 0, y, W, H, (uint32_t)light); break;
     case DIM_LAYER: dim(px, share(q->x)); break;
-    case FLASH_LAYER: flash(px, share(q->x)); break;
+    case FLASH_LAYER: if (share(q->x) >= 255) fill(px, 255); else flash(px, share(q->x)); break;
     case GLOW_LAYER: glow(px, x, y, clip(most(r * z >> 8, 2)), light); break;
     case RAYS_LAYER: rays(px, x, y, (uint32_t)(b * r), (uint32_t)n, light + (q->mirror ? fades(s->voice_since[15], 260) / 8 : 0)); break;
     case RING_LAYER: ring(px, x, y, n < 16 ? s->voice_since[n] : (int32_t)(s->ms % 700u) + 100); break;
@@ -1040,13 +1084,23 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
   int32_t x = whole_(q->x), y = whole_(q->y), f = q->frame; const int32_t light = q->visible + (q->visible >> 7), size = q->size;
   if (q->repeats & 2u) f += (beat * q->letters / 100) >> 8;   // so many pictures a beat, on the beat
   if (q->repeats & 4u) x += aside(beat);                // makes room for a portrait
-  if (q->repeats & 8u) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
+  const int32_t sleeper = (q->repeats & 8u) && !(q->repeats & 1u) && !q->mirror &&
+    (a == &kouzy_asleep || a == &cutiedot_asleep);
+  if ((q->repeats & 8u) && !sleeper) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
   const uint32_t frame = (uint32_t)f % a->frames;
+  const int32_t portal = a == &kouzy_back && beat >= B(44) && beat < B(48);
+  if (portal) { whiten = least(255, fade(beat, B(44.5), B(46.8))); veil = light; }
   HI(hi_fx = q->x & 255; hi_fy = q->y & 255; if (q->repeats & 1u) hi_fx = 0);
   if (q->repeats & 1u) {
     if (size > 253 && size < 259) strip(px, a, (int32_t)a->w / 2 - x, y - (int32_t)a->h, light, ALWAYS); else band(px, a, x * 256 + (q->x & 255), y, size, light);
+  } else if (sleeper) {
+    // The paws remain on the same baseline, even as the chest rises.
+    const int32_t sy = size * acting_sleep_scale(music->ms, a == &cutiedot_asleep) / 256;
+    if (size == 256 && sy == 256) place(px, a, frame, x, y, light);
+    else stretch(px, a, frame, x, y, size, sy, light);
   } else if (size == 256) { mirror = q->mirror; place(px, a, frame, x, y, light); mirror = 0; }
-  else stretch(px, a, frame, x, y, size, size, light);
+  else stretch(px, a, frame, x, y, size, size, portal ? 256 : light);
+  if (portal) { whiten = 0; veil = 256; }
   HI(hi_fx = hi_fy = 0);
   demo_poll();
 }
