@@ -21,7 +21,7 @@ static uint32_t rows[16][4], silence = 100, worst_sound, busy_sound;
 
 #define NOTHING 0xFFFFFF00u                             // a row after every song: a dark picture
 static uint32_t block;
-#if defined(FRAME_PROFILE) && !TFT
+#ifdef FRAME_PROFILE
 static uint32_t pa, pd, seq;
 #endif                                  // since the show began
 static void start(void) { block = 0; player_start(&player, &songs[0], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
@@ -53,7 +53,7 @@ static void sound(void) {                               // a quarter of a block 
     audio_commit();
   }
   const uint32_t took = cycles() - from;
-#if defined(FRAME_PROFILE) && !TFT
+#ifdef FRAME_PROFILE
   pa += took;
 #endif
   busy_sound += took >> 10;
@@ -61,7 +61,13 @@ static void sound(void) {                               // a quarter of a block 
 }
 void demo_poll(void) {                                  // the panel first; sound has seven blocks of time
 #if TFT                                                 // a TFT can wait: it keeps its picture by itself
+#ifdef FRAME_PROFILE
+  const uint32_t t = cycles();
+#endif
   tft_poll();
+#ifdef FRAME_PROFILE
+  pd += cycles() - t;
+#endif
   if (!tft_busy() || audio_written() - audio_played() < 5u) sound();
 #else
 #ifdef FRAME_PROFILE
@@ -116,15 +122,38 @@ void main_loop(void) {
 #if TFT
   uint32_t shown = 0, gaps = 0, report = cycles(), slowest = 0, longest = 0;
   for (;;) {                                            // draw the next picture while the last one is on its way
+#ifdef FRAME_PROFILE
+    const uint32_t frame0 = cycles(), af = pa, df = pd;
+#endif
     demo_poll(); uart_pump(); button();
     const uint32_t from = cycles();
+#ifdef FRAME_PROFILE
+    const uint32_t a0 = pa, d0 = pd;
+#endif
     Sync s = notes[(audio_played() + 2u) % NOTES];      // it will be seen a moment from now
     board_led(DEMO_LED(s));
     demo_picture(px, &s);
     demo_scroller(rows, &s);
     const uint32_t took = cycles() - from;
     if (took > longest) { longest = took; slowest = s.ms / 1000u; }
+#ifdef FRAME_PROFILE
+    const uint32_t render = took - (pa - a0) - (pd - d0);
+    const uint32_t send0 = cycles(), as = pa, ds = pd;
+#endif
     tft_show(px, rows);
+#ifdef FRAME_PROFILE
+    // tft_show waits for the preceding transfer, polling it and feeding sound.
+    // Count the remaining blocked/copy/submit time as display, without double-counting.
+    pd += (cycles() - send0) - (pa - as) - (pd - ds);
+    const uint32_t elapsed = cycles() - frame0;
+    if (s.row256 != NOTHING && s.ms <= DEMO_MS) {
+      // An uncapped TFT is benchmarked against the same 3-plane OLED budget (33.38675 fps).
+      print("FP,"); print_number(seq++, 1); print(","); print_number(s.ms, 1);
+      print(","); print_number(render, 1); print(","); print_number(pa - af, 1);
+      print(","); print_number(pd - df, 1); print(","); print_number(elapsed, 1);
+      print(","); print_number(CPU_MHZ * 29952u, 1); print("\r\n");
+    }
+#endif
     if (cycles() - report > 2750u * 1000u * CPU_MHZ) {  // half a part of the song
       const uint32_t ms = (cycles() - report) / (1000u * CPU_MHZ);
       print("  "); print_number(now.ms / 1000u, 2); print(" s  pictures "); print_number((tft_shown - shown) * 1000u / ms, 1);
