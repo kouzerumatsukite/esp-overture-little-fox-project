@@ -5,7 +5,7 @@
 
 - `r0/baseline.json`: revision, tools, and for each screen the shipped image (sizes, SHA-256, IRAM, DRAM,
   mapped flash left, code against asset/song/timeline bytes), the profile image, the full-show frame profile
-  (mean, p50/p95/p99, peak, frames over budget, deepest stack) and espemu's own report. `show` holds the
+  (mean, p50/p95/p99, peak, frames over budget), the deepest stack and espemu's own report. `show` holds the
   whole-show and per-second SHA-256 of the logical pictures (4, 8 and 16 shades) and of the sound, from the PC build.
 - `r0/trace-<screen>.csv.gz`: every frame of the first show, in cycles at 160 MHz:
   `frame,time_ms,render_cycles,audio_cycles,display_cycles,elapsed_cycles,budget_cycles`.
@@ -23,6 +23,7 @@ python3 workshop/test/build-report.py build-shipped/overture build-shipped/overt
 PC=1 ./build.sh && python3 workshop/test/show-hashes.py build/overture show.json 2 3 4
 ```
 
-The deepest stack comes from `FRAME_PROFILE` builds: `engine/main.c` paints the free stack between
-0x3FFFE000 and the stack pointer at start, and prints `STACK,<deepest bytes below 0x40000000>,<untouched bytes>`
-with each progress line. `workshop/test/frame-profile.py` keeps the deepest of them in `summary.json`.
+The deepest stack comes from espemu's line counters (`--line-profile`), which count the writes to every
+address without changing the program or its timing: `workshop/test/stack-depth.py` takes the lowest
+address written between 0x3FFFE000 (above the ROM's data) and the stack start at 0x3FFFFFF0. So the frame
+traces are those of the unchanged `FRAME_PROFILE` build that `.github/workflows/frame-profile.yml` measures.

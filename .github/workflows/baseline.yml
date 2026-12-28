@@ -4,7 +4,7 @@ name: R0 baseline
 on:
   pull_request:
     branches: [main]
-    paths: ['.github/workflows/baseline.yml','workshop/test/build-report.py','workshop/test/show-hashes.py','workshop/test/frame-profile.py','workshop/baseline/**']
+    paths: ['.github/workflows/baseline.yml','workshop/test/build-report.py','workshop/test/show-hashes.py','workshop/test/frame-profile.py','workshop/test/stack-depth.py','workshop/baseline/**']
   workflow_dispatch:
     inputs:
       sampling:
@@ -26,7 +26,7 @@ jobs:
       matrix:
         screen: [ssd1306, ili9341, st7735]
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -70,10 +70,11 @@ jobs:
             size=160x128; [ "$screen" != ili9341 ] || size=320x240
             panel=(--tft-controller "$screen" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out tft.ppm)
           fi
-          espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds 182 --uart-log uart.txt --report "baseline/espemu-$screen.json" "${panel[@]}" > /dev/null 2> emulator.log
+          espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds 182 --uart-log uart.txt --report "baseline/espemu-$screen.json" --line-profile lines.txt "${panel[@]}" > /dev/null 2> emulator.log
           duration=$(sed -nE 's/^#define DEMO_MS ([0-9]+)u.*/\1/p' build/overture/song.h)
           python workshop/test/frame-profile.py uart.txt profile "$duration" "$screen"
           cp profile/summary.json "baseline/profile-$screen.json"
+          python workshop/test/stack-depth.py lines.txt build/overture "baseline/stack-$screen.json"
           grep -E '^ +[0-9]+ s ' uart.txt | tail -3 || true
           python - "$screen" <<'EOF'
           import csv, gzip, io, sys
@@ -163,14 +164,14 @@ jobs:
                  'show': load('show.json'), 'screens': {}}
           for s in screens:
               out['screens'][s] = {'build': load(f'build-{s}.json'), 'profile_build': load(f'build-profile-{s}.json'),
-                                   'profile': load(f'profile-{s}.json'), 'espemu_report': load(f'espemu-{s}.json')}
+                                   'profile': load(f'profile-{s}.json'), 'stack': load(f'stack-{s}.json'), 'espemu_report': load(f'espemu-{s}.json')}
               t = load(f'tools-{s}.json'); out['screens'][s]['runner'] = t.pop('runner')
               assert t == {k: v for k, v in load('tools-ssd1306.json').items() if k != 'runner'}, 'screens built with different tools'
               shutil.copy(p / f'trace-{s}.csv.gz', f'r0/trace-{s}.csv.gz')
           pathlib.Path('r0/baseline.json').write_text(json.dumps(out, indent=1) + '\n')
           for s in screens:
               f = out['screens'][s]['profile']; b = out['screens'][s]['build']
-              print(f"{s}: {b['image']['bin_bytes']} B, mean {f['mean_pct']}%, p95 {f['p95_pct']}%, peak {f['peak_pct']}%, over {f['over_budget_frames']}/{f['frames']}, stack {f['stack_peak_bytes']} B")
+              print(f"{s}: {b['image']['bin_bytes']} B, mean {f['mean_pct']}%, p95 {f['p95_pct']}%, peak {f['peak_pct']}%, over {f['over_budget_frames']}/{f['frames']}, stack {out['screens'][s]['stack']['deepest_stack_bytes']} B")
           EOF
           # The whole baseline in the log as well, so it can be read without downloading the artifact.
           tar cf - r0 | gzip -9n | base64 -w 76 > r0.b64

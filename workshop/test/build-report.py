@@ -92,7 +92,7 @@ info = {
              'free': IRAM_LEN - sections['.text'] - sections['.spare']},
     'dram': {'size': DRAM_LEN, 'data': sections['.data'], 'bss': sections['.bss'], 'bss_end': hex(bss_end),
              'free_below_rom_data': ROM_DATA - bss_end,
-             'stack': 'starts at 0x3FFFFFF0, above the ROM data; the profile build measures its deepest point'},
+             'stack': 'starts at 0x3FFFFFF0, above the ROM data; workshop/test/stack-depth.py measures its deepest point'},
     'flash': {'mapped_window': FLASH_MAPPED, 'image_offset': FLASH_IMAGE_OFFSET, 'irom0_end': hex(irom_end),
               'first_free_sector': hex(first_free), 'free_mapped_bytes': FLASH_MAPPED - first_free},
     'composition': composition,

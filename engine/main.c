@@ -24,22 +24,6 @@ static uint32_t block;
 #ifdef FRAME_PROFILE
 static uint32_t pa, pd, seq;
 #endif                                  // since the show began
-#ifdef FRAME_PROFILE
-// Deepest stack, for the build report: the free stack is painted once, and the lowest word that has changed since is
-// the high-water mark. The stack starts below 0x40000000; the ROM keeps its own data under STACK_FLOOR. Profile builds only.
-#define STACK_FLOOR 0x3FFFE000u
-#define STACK_PAINT 0x57AC57ACu
-static void stack_paint(void) {
-  uint32_t sp;
-  __asm__ volatile("mov %0, a1" : "=a"(sp));
-  for (volatile uint32_t *p = (volatile uint32_t *)STACK_FLOOR; (uint32_t)p < sp - 64u; ++p) *p = STACK_PAINT;
-}
-static void stack_report(void) {                        // STACK,deepest bytes below 0x40000000,untouched bytes above the floor
-  const volatile uint32_t *p = (const volatile uint32_t *)STACK_FLOOR;
-  while (*p == STACK_PAINT) ++p;
-  print("STACK,"); print_number(0x40000000u - (uint32_t)p, 1); print(","); print_number((uint32_t)p - STACK_FLOOR, 1); print("\r\n");
-}
-#endif
 static void start(void) { block = 0; player_start(&player, &songs[0], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
 static void sound(void) {                               // a quarter of a block at a time: sixteen voices take a while
   static uint32_t quarter;
@@ -117,9 +101,6 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
 }
 
 void main_loop(void) {
-#ifdef FRAME_PROFILE
-  stack_paint();
-#endif
   board_start();
 #if TFT
   print("\r\n\r\n" DEMO_NAME ", a demo for ESP8266 and a colour TFT (" TFT_NAME "), no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = other colours.\r\n");
@@ -179,9 +160,6 @@ void main_loop(void) {
       print("/s, slowest picture "); print_number(longest / CPU_MHZ, 1); print(" us (at "); print_number(slowest, 1);
       print(" s), sound "); print_number(busy_sound / (ms * CPU_MHZ / 100u), 1); print("%, at most "); print_number(worst_sound / CPU_MHZ, 1);
       print(" us, gaps "); print_number(audio_underruns - gaps, 1); print("\r\n");
-#ifdef FRAME_PROFILE
-      stack_report();
-#endif
       shown = tft_shown; gaps = audio_underruns; longest = busy_sound = worst_sound = 0; report = cycles();
     }
   }
@@ -224,9 +202,6 @@ void main_loop(void) {
       print("/s ("); print_number(grey_late - late, 1); print(" late), slowest picture "); print_number(longest / CPU_MHZ, 1); print(" us (at "); print_number(slowest, 1);
       print(" s), sound "); print_number(busy_sound / (ms * CPU_MHZ / 100u), 1); print("%, at most "); print_number(worst_sound / CPU_MHZ, 1);
       print(" us, gaps "); print_number(audio_underruns - gaps, 1); print("\r\n");
-#ifdef FRAME_PROFILE
-      stack_report();
-#endif
       shown = grey_shown; sent = grey_sent; late = grey_late; gaps = audio_underruns; longest = busy_sound = worst_sound = 0; report = cycles();
     }
   }
