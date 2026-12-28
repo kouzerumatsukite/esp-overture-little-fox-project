@@ -4,6 +4,7 @@
 #include "art.h"
 #include "layers.h"
 #include "fox_scene.h"
+#include "acting.h"
 
 // ---- Pictures --------------------------------------------------------------------------------
 static inline void dab(uint8_t *o, uint32_t c, int32_t light) {
@@ -414,9 +415,9 @@ static const uint32_t moods[2][12] FLASH = {
   // waving, laughing, surprised, loving, curious, worried, winking, determined, starry, shy, sleepy, jumping
   {MOOD(6, 16, 2), MOOD(16, 16, 2), MOOD(8, 0, 0), MOOD(4, 10, 2), MOOD(5, 8, 1), MOOD(12, 0, 0), MOOD(5, 12, 2), MOOD(8, 8, 1), MOOD(10, 20, 2), MOOD(6, 5, 1), MOOD(2, 2, 1), MOOD(0, 0, 0)}};
 static int32_t lift(int32_t b, uint32_t pace) { return pace && sn((uint32_t)b * pace / 4u) > 0; }
-static void alive(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t light, int32_t b, uint32_t mood) {
+static void alive(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t light, int32_t b, uint32_t mood, int32_t accent) {
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, left = mid - w / 2, top = bottom - h;
-  const uint32_t pace = mood & 255u; const int32_t late = 240 / (int32_t)(pace + 2u), chest = lift(b, pace), head = lift(b - late, pace), halo = lift(b - late * 3, pace), swing = (int32_t)(mood >> 16 & 255u) * sn((uint32_t)b * (mood >> 8 & 255u) / 4u);
+  const uint32_t pace = mood & 255u; const int32_t late = 240 / (int32_t)(pace + 2u), chest = lift(b, pace), head = most(lift(b - late, pace), accent), halo = most(lift(b - late * 3, pace), accent), swing = (int32_t)(mood >> 16 & 255u) * sn((uint32_t)b * (mood >> 8 & 255u) / 4u);
   HI(hi_clip(0, -99, W, H); for (int32_t j = -1; j < h; ++j) {
     const int32_t row = j + (j < HALO_ROWS ? halo : j < NECK ? head : j < WAIST ? chest : 0), lean = j > TAIL_TOP ? swing * (h - j) / ((h - TAIL_TOP) * 47) : 0, tail = lean ? TAIL_COLUMNS : 0;
     if (row < 0) continue;
@@ -445,7 +446,37 @@ static int32_t act(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t
   if (!s || s->who != who || !s->pose) return 0;
   const int32_t since = s->pages & 1u ? 999 : b - (int32_t)s->from, up = since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // a little hop when it starts
   const int32_t shiver = who == KOUZY && s->pose == 5u ? (b >> 4 & 1) : 0;
-  alive(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses, s->pose - 1u, x + shiver, bottom - up, light, b, moods[who == CUTIEDOT][s->pose - 1u]);
+  // Keep the chosen expression. A spoken syllable lifts the head and halo
+  // together, but never changes a frightened, sleepy or airborne face.
+  const int32_t quiet = s->pose == 11u || s->pose == 12u ||
+    (who == KOUZY && (s->pose == 5u || s->pose == 8u)) ||
+    (who == CUTIEDOT && s->pose == 6u);
+  const int32_t accent = !quiet && speaks(s, b);
+  alive(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses, s->pose - 1u, x + shiver, bottom - up, light, b, moods[who == CUTIEDOT][s->pose - 1u], accent);
+  return 1;
+}
+
+// Listening is acting, too. The front sheets already have their own
+// tiny ear movements and blinks; hold the eyes open between those blinks.
+static void idle_front(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t light) {
+  place(px, who == KOUZY ? &kouzy_front : &cutiedot_front,
+        acting_idle_frame(music->ms, who == CUTIEDOT), x, bottom, light);
+}
+static int32_t listen(uint8_t *px, uint32_t who, int32_t x, int32_t bottom, int32_t b) {
+  const Say *s = saying(b);
+  if (!s || s->who == who || s->who == NOBODY) return 0;
+  const int32_t age = b - (int32_t)s->from;
+  int32_t pose = -1;
+  // Delayed reactions rather than copying the speaker or changing every beat.
+  if (age >= B(.65) && age < B(1.8)) {
+    if (who == KOUZY && b >= B(193) && b < B(198)) pose = 2;  // surprised
+    else if (who == CUTIEDOT && b >= B(234) && b < B(238)) pose = 3; // loving
+    else if (who == KOUZY && b >= B(238.5) && b < B(243)) pose = 9; // shy
+    else if (b >= B(243.5) && b < B(249)) pose = 8; // excited for the encore
+  }
+  if (pose >= 0) alive(px, who == KOUZY ? &kouzy_poses : &cutiedot_poses,
+    (uint32_t)pose, x, bottom, 256, b, moods[who == CUTIEDOT][pose], 0);
+  else idle_front(px, who, x, bottom, 256);
   return 1;
 }
 
@@ -514,7 +545,7 @@ static void flute(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bott
   const uint32_t p = steps[i][1];
   if (p == 99u) { her_play(px, s, b, x, bottom); return; }
   if (p == 98u) {   // first she waves
-    if (!act(px, CUTIEDOT, x, bottom, b, 256)) place(px, &cutiedot_front, 0, x, bottom, 256);
+    if (!act(px, CUTIEDOT, x, bottom, b, 256)) idle_front(px, CUTIEDOT, x, bottom, 256);
     return;
   }
   const int32_t since = i ? b - (int32_t)steps[i - 1u][0] : 999, up = p == 5u && since < 160 ? sn((uint32_t)since * 512u / 160u) * 4 >> 14 : 0;   // tadaa
@@ -885,7 +916,7 @@ static void concert(uint8_t *px, int32_t light) {
   }
 }
 static void duo(uint8_t *px) {                           // the two in front: they dance, act, and play
-  const Sync *s = music; const int32_t b = beat, over = aside(b), step = (b >> 6) & 3;   // hop, on every beat
+  const Sync *s = music; const int32_t b = beat, over = aside(b);   // hop, on every beat
   const int32_t hop = size_of(sn((uint32_t)b * 2u)) * 3 >> 14, wild = b >= B(250) && b < B(255), low = 47 + (hall.solo * 52 >> 8);       // LOUDER!!!
   if (hall.solo == 256) return;
   if (b >= B(197.8) && b < B(198.5)) {
@@ -921,10 +952,10 @@ static void duo(uint8_t *px) {                           // the two in front: th
     return;
   }
   if ((b >= B(210) && b < B(217)) || both) play(px, s, b, 46 + over, low);   // and he while she tells the story
-  else if (!act(px, KOUZY, 46 + over, low, b, 256)) place(px, &kouzy_front, (uint32_t)step, 46 + over, low - hop, 256);
+  else if (!act(px, KOUZY, 46 + over, low, b, 256) && !listen(px, KOUZY, 46 + over, low, b)) idle_front(px, KOUZY, 46 + over, low - hop, 256);
   mirror = 1;
   if (both || (b >= B(205) && b < B(210)) || (b >= B(223.5) && b < B(234))) her_play(px, s, b, 83 + over, low);   // so THAT was the noise
-  else if (!act(px, CUTIEDOT, 83 + over, low, b, 256)) place(px, &cutiedot_front, (uint32_t)((step + 2) & 3), 83 + over, low - (3 - hop), 256);
+  else if (!act(px, CUTIEDOT, 83 + over, low, b, 256) && !listen(px, CUTIEDOT, 83 + over, low, b)) idle_front(px, CUTIEDOT, 83 + over, low - (3 - hop), 256);
   mirror = 0;
 }
 static void confetti(uint8_t *px, int32_t many) {
@@ -1040,11 +1071,18 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
   int32_t x = whole_(q->x), y = whole_(q->y), f = q->frame; const int32_t light = q->visible + (q->visible >> 7), size = q->size;
   if (q->repeats & 2u) f += (beat * q->letters / 100) >> 8;   // so many pictures a beat, on the beat
   if (q->repeats & 4u) x += aside(beat);                // makes room for a portrait
-  if (q->repeats & 8u) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
+  const int32_t sleeper = (q->repeats & 8u) && !(q->repeats & 1u) && !q->mirror &&
+    (a == &kouzy_asleep || a == &cutiedot_asleep);
+  if ((q->repeats & 8u) && !sleeper) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
   const uint32_t frame = (uint32_t)f % a->frames;
   HI(hi_fx = q->x & 255; hi_fy = q->y & 255; if (q->repeats & 1u) hi_fx = 0);
   if (q->repeats & 1u) {
     if (size > 253 && size < 259) strip(px, a, (int32_t)a->w / 2 - x, y - (int32_t)a->h, light, ALWAYS); else band(px, a, x * 256 + (q->x & 255), y, size, light);
+  } else if (sleeper) {
+    // The paws remain on the same baseline, even as the chest rises.
+    const int32_t sy = size * acting_sleep_scale(music->ms, a == &cutiedot_asleep) / 256;
+    if (size == 256 && sy == 256) place(px, a, frame, x, y, light);
+    else stretch(px, a, frame, x, y, size, sy, light);
   } else if (size == 256) { mirror = q->mirror; place(px, a, frame, x, y, light); mirror = 0; }
   else stretch(px, a, frame, x, y, size, size, light);
   HI(hi_fx = hi_fy = 0);
