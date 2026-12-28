@@ -60,6 +60,8 @@ jobs:
           if [ "${{ matrix.screen }}" = ssd1306 ]; then MOVIE_LOADER=1 ./build.sh; else MOVIE_LOADER=1 TFT=${{ matrix.screen }} ./build.sh; fi
           nm=$(xtensa-lx106-elf-nm build/overture/demo.elf)
           grep -q ' movie_boot$' <<<"$nm" && grep -q ' lfs_mount$' <<<"$nm"
+          # what turns the flash cache off must itself run from IRAM (0x401...), never be inlined into flash code
+          grep -E '^4010[0-9a-f]{4} t (flash_do|flash_jedec_id)$' <<<"$nm" | tee /dev/stderr | wc -l | grep -qx 2
           # LittleFS is read-only: nothing in the image can format, write, remove or rename
           if grep -E ' (lfs_format|lfs_file_write|lfs_remove|lfs_rename|lfs_mkdir|lfs_fs_grow)$' <<<"$nm"; then exit 1; fi
           xtensa-lx106-elf-size -A build/overture/demo.elf | awk '/^\.(text|irom0|data|bss)/' | tee loader-size.txt
