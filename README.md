@@ -89,6 +89,10 @@ No C needed for these, just build again:
 
 The orchestra: a fox plays the violin, a rabbit the cello, a badger the bass, a deer the horn, an owl the trumpet, a squirrel the harp, a raccoon the drum and a mouse the cymbals. Each of them plays when their voice of the song does. The clarinet is Kouzy, and the flute is a secret until the fifth scene.
 
+## Roadmap: a reusable movie player
+
+The next major milestone is to separate the firmware from its movie data, so Fox Studio can export an `.espmovie` package and update the scenes, artwork and music on LittleFS without recompiling the player. See the [roadmap](ROADMAP.md), [playback format design](docs/espmovie-format.md) and [content loader design](docs/content-loader.md). These are proposed milestones, not available firmware features yet.
+
 ## Help with it
 
 Want to animate a fox without any code, or change the demo itself? Open the [Fox studio](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/) in your browser, or [`studio/index.html`](studio) from a copy of this repository. The **Fox studio** plays and edits the whole demo, and has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
