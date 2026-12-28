@@ -34,6 +34,7 @@ uint32_t live_art_dot(const Art *a, uint32_t frame, int32_t x, int32_t y) {
 }
 #endif
 // Dot for dot, from its top left corner. Only inside x0 <= x < x1, and not above `ceiling`.
+static int32_t whiten = 0; // only the portal traveller
 static int32_t veil = 256;                              // less than 256: stretch() lets the picture behind shine through
 #ifdef LIVE
 uint32_t hi_on; static int32_t hi_fx, hi_fy;            // parts of a dot, which only the big picture can show
@@ -153,11 +154,12 @@ static void stretch(uint8_t *px, const Art *a, uint32_t frame, int32_t mid, int3
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, dw = w * zx >> 8, dh = h * zy >> 8;
   if (dw < 1 || dh < 1 || light <= 0) return;
   const int32_t sx = w * 256 / dw, sy = h * 256 / dh, x = mid - dw / 2, y = bottom - dh;
-  HI(hi_clip(0, -99, W, H); hi_image(a, 0, frame, 0, 0, w, h, mid * 256 - w * zx / 2 + hi_fx, bottom * 256 - h * zy + hi_fy, w * zx, h * zy, light, veil, 0));
+  HI(hi_clip(0, -99, W, H); hi_image(a, 0, frame, 0, 0, w, h, mid * 256 - w * zx / 2 + hi_fx, bottom * 256 - h * zy + hi_fy, w * zx, h * zy, light, veil, (uint32_t)whiten << 16));
   for (int32_t j = most(0, -y); j < dh && y + j < H; ++j) {
     const Row row = row_of(a, frame, least(j * sy >> 8, h - 1));
     for (int32_t i = most(0, -x); i < dw && x + i < W; ++i) {
       uint32_t c = dot_of(&row, least(i * sx >> 8, w - 1));
+      if (whiten) c = (c & 240u) | ((c & 15u) + ((15u - (c & 15u)) * (uint32_t)whiten + 127u) / 255u);
       if (veil < 256) c = (c & 15u) | ((c >> 4) * (uint32_t)veil >> 8) << 4;
       if (c > 15u) dab(&px[(y + j) * W + x + i], c, light);
     }
@@ -698,6 +700,11 @@ static void where(void) {
   // A half-step back at the last pair of eyes, then room for the shadow to chase him.
   at.camx += (fade(b, B(142.5), B(143.5)) - fade(b, B(143.8), B(144.7))) * 6 >> 8;
   at.camx -= (fade(b, B(145), B(150)) - fade(b, B(157), B(160))) * 12 >> 8;
+  // An authored, seek-safe loose follow: allow the scenery to lead the shot.
+  if (b >= B(48) && b < B(94)) {
+    const int32_t loose = fade(b, B(48), B(53)) - fade(b, B(85), B(94));
+    at.camx += ((sn((uint32_t)b / 5u) * 9 >> 14) * loose) >> 8;
+  }
   at.fx = wx - at.camx; at.fy = at.foot - at.camy;
 }
 // Blend the sky layers by coverage. Scaling their brightness alone turns
@@ -759,7 +766,12 @@ static void world_shadow(uint8_t *px, int32_t x) {       // somebody else is run
 }
 static void world_kouzy(uint8_t *px) {
   const Sync *s = music; const int32_t b = beat, wx = at.wx, fx = at.fx, fy = at.fy, moving = at.moving, steps = wx * 8 / 26; const uint32_t how = at.how;   // eight frames are two steps
-  if (b >= B(142.85) && b < B(143.8)) {
+  if (b >= B(48) && b < B(51.5)) {
+    // A little disorientation: look left, blink, then discover the hills.
+    const uint32_t head = b < B(49.5) ? 2u : b < B(50) ? 5u : b < B(50.7) ? 3u : 6u;
+    sightseeing(px, 0, head, fx, fy + 2);
+  }
+  else if (b >= B(142.85) && b < B(143.8)) {
     const int32_t flinch = sn((uint32_t)(b - B(142.85)) * 2u) * 3 >> 14;
     place(px, &kouzy_poses, 2, fx, fy + 2 - flinch, 256);
   }
@@ -1022,7 +1034,7 @@ void demo_layer(uint8_t *px, const FoxSprite *q) {
     case GRADIENT_LAYER: sky(px, x, y, H); break;
     case BOX_LAYER: box(px, 0, y, W, H, (uint32_t)light); break;
     case DIM_LAYER: dim(px, share(q->x)); break;
-    case FLASH_LAYER: flash(px, share(q->x)); break;
+    case FLASH_LAYER: if (share(q->x) >= 255) fill(px, 255); else flash(px, share(q->x)); break;
     case GLOW_LAYER: glow(px, x, y, clip(most(r * z >> 8, 2)), light); break;
     case RAYS_LAYER: rays(px, x, y, (uint32_t)(b * r), (uint32_t)n, light + (q->mirror ? fades(s->voice_since[15], 260) / 8 : 0)); break;
     case RING_LAYER: ring(px, x, y, n < 16 ? s->voice_since[n] : (int32_t)(s->ms % 700u) + 100); break;
@@ -1076,6 +1088,8 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
     (a == &kouzy_asleep || a == &cutiedot_asleep);
   if ((q->repeats & 8u) && !sleeper) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
   const uint32_t frame = (uint32_t)f % a->frames;
+  const int32_t portal = a == &kouzy_back && beat >= B(44) && beat < B(48);
+  if (portal) { whiten = least(255, fade(beat, B(44.5), B(46.8))); veil = light; }
   HI(hi_fx = q->x & 255; hi_fy = q->y & 255; if (q->repeats & 1u) hi_fx = 0);
   if (q->repeats & 1u) {
     if (size > 253 && size < 259) strip(px, a, (int32_t)a->w / 2 - x, y - (int32_t)a->h, light, ALWAYS); else band(px, a, x * 256 + (q->x & 255), y, size, light);
@@ -1085,7 +1099,8 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
     if (size == 256 && sy == 256) place(px, a, frame, x, y, light);
     else stretch(px, a, frame, x, y, size, sy, light);
   } else if (size == 256) { mirror = q->mirror; place(px, a, frame, x, y, light); mirror = 0; }
-  else stretch(px, a, frame, x, y, size, size, light);
+  else stretch(px, a, frame, x, y, size, size, portal ? 256 : light);
+  if (portal) { whiten = 0; veil = 256; }
   HI(hi_fx = hi_fy = 0);
   demo_poll();
 }
