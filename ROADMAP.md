@@ -87,7 +87,7 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 
 ### R1 result
 
-29 December 2026, 07:40 WITA, pull request R1 (branch `movie-r1`). **Host and simulated only; nothing has run on a board.**
+29 December 2026, 07:40 WITA, [pull request 11](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/pull/11). **Host and simulated only; nothing has run on a board.**
 
 - `overture/gen.py`, `studio/build.mjs` (with `studio/pack.js`) and `music/song-of-show.mjs` first make plain content, `build/overture/movie/{art,show,music}.json`, then the same C as before from it. `art.c`, `art.h`, `studio.c`'s scene tables, `story.c`, `cues.c` and the exported C of every scene in `overture/studio` and `studio/projects` are byte for byte what they were.
 - `studio/export-movie.mjs` packs that content and the songs (as ESPTB) into `build/overture/overture.espmovie` (657.9 KB for the stock show). The same inputs give the same bytes; no C is read.
