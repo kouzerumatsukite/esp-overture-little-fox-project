@@ -115,12 +115,16 @@ jobs:
             espemu/build/esp8266emu --flash "$name-flash.bin" --flash-out "$name-after.bin" --no-stdin --speed 0 --max-seconds 6 \
               --uart-log "$name-uart.txt" --ssd1306-sda 13 --ssd1306-scl 12 > /dev/null 2> "$name-emulator.log"
             echo "--- $name: serial (start)"; head -c 1500 "$name-uart.txt" | tr -d '\r'; echo; echo "--- $name: emulator (end)"; tail -n 15 "$name-emulator.log"
+            for pc in $(grep -o 'CRASH.*' "$name-uart.txt" | grep -o '[P0-3]=4[0-9A-F]*' | cut -d= -f2); do
+              echo "  0x$pc: $(xtensa-lx106-elf-addr2line -f -e build/overture/demo.elf 0x$pc | tr '\n' ' ')"; done
             sed -n '/Movie loader/,/nothing written/p' "$name-uart.txt" > "$name-loader.txt"
             grep -q "$want" "$name-loader.txt"
             grep -q "nothing written" "$name-loader.txt"
             grep -q "a demo for ESP8266 and SSD1306" "$name-uart.txt"            # and the show went on
             if [ -e "$name-after.bin" ]; then echo "$name: the emulator saw a flash write"; cmp "$name-flash.bin" "$name-after.bin"; exit 1; fi
           }
+          espemu/build/esp8266emu --flash build/overture-demo.bin --no-stdin --speed 0 --max-seconds 3 --uart-log plain-uart.txt --ssd1306-sda 13 --ssd1306-scl 12 > /dev/null 2>&1 || true
+          echo "--- the same firmware, flash image without padding:"; head -c 1200 plain-uart.txt | tr -d '\r'; echo
           boot ready "the cache is an exact copy of the file" --file overture.esptb
           boot waits "a different valid file waits" --file overture.esptb --cache sounds.esptb
           boot only-file "nothing bound, the built-in show plays" --file overture.esptb --no-cache
