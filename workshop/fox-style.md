@@ -6,4 +6,4 @@ The older `kouzy-walk` asset name is retained for existing Studio projects but p
 
 Next asset review: CutieDot's upright walk, idle, front/back turns and instrument poses; use the same proportions with her own cream fur, cyan halo, teal scarf and blue eyes. Do not simply replace distinct expressions. Keep consistent paw baselines and silhouette sizes. The four-legged cycles are a separate locomotion mode and are unchanged.
 
-The draft needs a fresh host/Studio build and visual review.
+The integrated host/Studio checks and sampled OLED preview passed. Full-colour visual and physical hardware review remain open.

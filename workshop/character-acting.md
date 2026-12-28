@@ -6,7 +6,7 @@
 - The speaking pose keeps its original expression, with a small syllable-driven head and halo accent on non-distressed poses.
 - During the orchestra, non-playing listeners react after a short delay to the conductor, thanks, and encore request. Instrument-playing and jump cues remain unchanged.
 - Sleeping poses breathe with a fixed bottom anchor and independent phases.
-- No artwork deleted or duplicated; no song or story edits; no persistent animation state.
+- No song or dialogue edits; no persistent animation state. The portal arrival uses an authored white fade and camera descent rather than the old iris transition.
 
 ## Checks
 
@@ -20,4 +20,4 @@ bash studio/make-live.sh
 ./workshop/test/compare-art.sh
 ```
 
-The standalone timing test passed locally. The integrated renderer, visual shots, regenerated Studio bundle, and real chip timing must be checked before merging. The existing published bundle is deliberately unchanged in this draft. Review beats 193–198, 234–249, and 278–289 in both OLED and full art modes; compare audio against the base revision. The artwork stays at its original resolution.
+Integrated checks: GitHub Actions Build run 52312160459 passed the three firmware builds, PC layout equivalence and Studio round-trip tests. Character acting preview run 52312160430 passed the full host render, clocks and byte-identical soundtrack comparison. The committed Studio WASM is the exact bundle from the successful Build run. Sampled the OLED preview at the portal arrival, dark forest, concert and sleeping scenes. The full-colour playback still needs visual review, and the merged build has not been tested on physical hardware. Artwork stays at its original resolution.
