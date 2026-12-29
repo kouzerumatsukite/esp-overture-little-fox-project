@@ -11,16 +11,19 @@ extern const Cue *cues; extern uint32_t cues_many;      // the page mixes the so
 #define SOUNDS_ROOM 0
 #elif MOVIE
 #include "movie.h"
-#include "cues.h"                                       // SOUNDS_ROOM, still from the build
-extern Song movie_songs[];
+#define SOUNDS_ROOM 3                                  // maximum runtime SFX voices
+#define SOUNDS_ACTIVE movie.sfx
 #define cues ((const Cue *)(const void *)movie.cues)   // in the movie, three words each as here
 #define cues_many movie.cues_many
 #define bank ((const Song *)movie.bank)
-static inline const Song *show_song(uint32_t i) { return &movie_songs[i]; }
+const Song *show_song(uint32_t i); // active header, valid until the next song selection
 #else
 #include "cues.h"                                       // SOUNDS_ROOM: so many sounds at once, 0 if the show has none. A 4th takes the place of the one that is over first
 extern const Cue cues[]; extern const uint32_t cues_many; extern const Song *const bank;
 static inline const Song *show_song(uint32_t i) { return &songs[i]; }
+#endif
+#ifndef SOUNDS_ACTIVE
+#define SOUNDS_ACTIVE SOUNDS_ROOM
 #endif
 void cues_start(uint32_t rate_num, uint32_t rate_den, uint32_t volume);
 int32_t cues_block(uint32_t block);                     // before a block is rendered. Returns the number of the song that begins now, or -1

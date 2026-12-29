@@ -99,6 +99,8 @@ jobs:
         run: ./workshop/test/compare-art.sh
       - name: The roles of a movie agree (movie-roles.mjs)
         run: node workshop/test/movie-roles.mjs build/overture
+      - name: Unpacked movie round trip and isolated edit
+        run: node workshop/test/movie-unpacked.mjs build/overture
       - name: The show from C and from a movie package match (movie-parity.sh)
         run: |
           ./workshop/test/movie-parity.sh

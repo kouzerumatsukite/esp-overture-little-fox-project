@@ -2,6 +2,7 @@
 // PLANES 0: every frame as the scenes make it, before any display sees it: W x H bytes as the eye sees them, then the 16 rows of the scroller (256 bytes)
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "story.h"
 #include "sync.h"
 #include "sounds.h"
@@ -13,13 +14,38 @@ extern const uint32_t movie_pack[], movie_pack_bytes;   // the movie inside, mad
 void demo_poll(void) {}
 int main(int c, char **a) {
   static Player p; static int32_t mix[SIDES][AUDIO_BLOCK]; static uint8_t px[W * H] __attribute__((aligned(4))); static uint32_t rows[16][4]; static Planes shown;
-  if (c < 4) return 2;
 #if MOVIE
-  const uint32_t bad = movie_open(movie_pack, movie_pack_bytes);
-  if (bad) { fprintf(stderr, "movie: %s\n", movie_error(bad)); return 1; }
+  uint32_t *owned_movie = NULL;
+  // Development only until R2 finishes validation. Keep the external package
+  // alive throughout playback, exactly like the embedded movie.
+  const uint32_t *pack = movie_pack; uint32_t bytes = movie_pack_bytes;
+  if (c > 1 && !strcmp(a[1], "--movie")) {
+    if (c < 6) { fprintf(stderr, "host --movie FILE VIDEO SOUND PLANES [FROM TO]\n"); return 2; }
+    FILE *f = fopen(a[2], "rb"); long n;
+    if (!f || fseek(f, 0, SEEK_END) || (n = ftell(f)) <= 0 || (unsigned long)n > UINT32_MAX || fseek(f, 0, SEEK_SET) ||
+        !(owned_movie = malloc((size_t)n)) || fread(owned_movie, 1, (size_t)n, f) != (size_t)n) {
+      if (f) fclose(f);
+      free(owned_movie); fprintf(stderr, "movie: cannot read %s\n", a[2]); return 1;
+    }
+    fclose(f); pack = owned_movie; bytes = (uint32_t)n;
+    a += 2; c -= 2;
+  }
+  const uint32_t bad = movie_open(pack, bytes);
+  if (bad) { fprintf(stderr, "movie: %s\n", movie_error(bad)); free(owned_movie); return 1; }
 #endif
+  if (c < 4) return 2;
   FILE *v = fopen(a[1], "wb"), *w = fopen(a[2], "wb");
-  const unsigned bits = (unsigned)atoi(a[3]); const double from = c > 4 ? atof(a[4]) : 0, to = c > 5 ? atof(a[5]) : DEMO_MS / 1000.;
+  if (!v || !w) { if (v) fclose(v); if (w) fclose(w);
+#if MOVIE
+    free(owned_movie);
+#endif
+    return 1; }
+  const unsigned bits = (unsigned)atoi(a[3]); const double from = c > 4 ? atof(a[4]) : 0, to = c > 5 ? atof(a[5]) :
+#if MOVIE
+    movie.ms / 1000.;
+#else
+    DEMO_MS / 1000.;
+#endif
   player_start(&p, show_song(0), 625000, 13, 100); cues_start(625000, 13, 100);
   Sync s; sync_start(&s); if (bits) quant_start(bits);
   for (int block = 0; block < to * 100.16; ++block) {
@@ -40,5 +66,9 @@ int main(int c, char **a) {
     }
     fwrite(out, 1, sizeof out, v);
   }
+  fclose(v); fclose(w);
+#if MOVIE
+  free(owned_movie);
+#endif
   return 0;
 }

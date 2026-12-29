@@ -1,5 +1,5 @@
 // Opens a movie package (.espmovie): checks it, then points the view of engine/movie.h at it. The bytes stay where they are
-// (memory on the PC, mapped flash on the chip); only the song headers are copied, because the player wants Song with pointers.
+// (memory on the PC, mapped flash on the chip); only the active song and bank headers are copied, because the player wants Song with pointers.
 // Nothing here writes into the movie, and a movie that fails a check changes nothing. docs/espmovie-format.md has the layout.
 #include "movie.h"
 #if MOVIE
@@ -12,7 +12,8 @@ const uint32_t *world_cells, *world_path, *beat_ms, *letter_widths;
 const Thing *world_things;
 const Effect *effect; const Say *story; const Step *walk; const Heaven *heaven; const Shout *shouts; const Show *shows;
 uint32_t effect_many, story_many, walk_many, heaven_many, shouts_many, shows_many;
-Song movie_songs[MOVIE_SONGS];
+static Song active_song SPARE, bank_song SPARE; // whole words, filled before use
+static const uint32_t *song_records;
 
 static const char *const errors[MOVIE_ERRORS] = {"fine", "its size is wrong", "it is no movie", "it is a version that this player does not know",
   "its header is broken", "its checksum is wrong", "its list of sections is broken", "a section is broken", "a section is missing",
@@ -58,6 +59,18 @@ static int inside(const Sec *s, uint32_t at, uint32_t many, uint32_t stride) {
 static const uint32_t *rec(const File *f, const Sec *s, uint32_t i) { return f->w + ((s->table + i * s->stride) >> 2); }
 static int read_mem(void *ctx, uint32_t i, uint32_t *out) { *out = ((const uint32_t *)ctx)[i]; return 1; }
 
+// The active music and the SFX bank are independent. The only music selection
+// callers immediately restart the Player; its song pointer remains valid until
+// the next selection. The SFX bank stays bound throughout the movie.
+static const Song *movie_song_header(uint32_t i, Song *g) {
+  const uint32_t *h = movie_words(song_records[i * 2u]), *d = h + 24;
+  g->name = 0; g->bytes = d + h[4]; g->macros = d + h[5]; g->patterns = d + h[6]; g->order = d + h[7]; g->curves_at = h[8]; g->notes_at = h[9];
+  g->order_count = h[10]; g->voices = h[11]; g->hz_milli = h[12]; g->frames_per_row = h[13]; g->tempo = h[14]; g->seconds = h[15]; g->unit = SIDES == 1u ? h[16] : h[17];
+  g->groove = h[18] == MOVIE_NONE ? 0 : d + h[18]; g->groove_count = h[19]; g->data = d; g->slot_grooves = h[20] == MOVIE_NONE ? 0 : d + h[20]; g->mix = h[21] == MOVIE_NONE ? 0 : d + h[21]; g->wide = h[23] >> 31;
+  return g;
+}
+const Song *show_song(uint32_t i) { return movie_song_header(i, &active_song); }
+
 uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   if (!w || ((uintptr_t)w & 3u) || bytes < MOVIE_HEADER_BYTES || (bytes & 3u)) return MOVIE_BAD_SIZE;
   if (w[0] != MOVIE_MAGIC) return MOVIE_BAD_MAGIC;
@@ -67,9 +80,19 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   if (crc32_words(w, 0, bytes, 52u) != w[13]) return MOVIE_BAD_CHECKSUM;
   const File f = {w, bytes, w[5]};
   uint32_t last = MOVIE_HEADER_BYTES + f.sections * MOVIE_DIR_STRIDE;
+  if (last > bytes) return MOVIE_BAD_DIRECTORY;
   for (uint32_t i = 0; i < f.sections; ++i) {             // in the order of the file, one after the other, nothing outside
     const uint32_t e = MOVIE_HEADER_BYTES + i * MOVIE_DIR_STRIDE, at = word_at(&f, e + 8u), n = word_at(&f, e + 12u);
-    if (word_at(&f, e + 4u) > 1u || at < last || at & 3u || n & 3u || n < MOVIE_PREFIX_BYTES || n > bytes - at) return MOVIE_BAD_DIRECTORY;
+    if (word_at(&f, e + 4u) > 1u || at < last || at > bytes || at & 3u || n & 3u || n < MOVIE_PREFIX_BYTES || n > bytes - at) return MOVIE_BAD_DIRECTORY;
+    if (word_at(&f, e + 4u)) {
+      switch (word_at(&f, e)) {
+        case MOVIE_TAG('M','E','T','A'): case MOVIE_TAG('A','R','T','S'): case MOVIE_TAG('P','A','R','T'):
+        case MOVIE_TAG('R','O','L','E'): case MOVIE_TAG('W','R','L','D'): case MOVIE_TAG('T','I','M','E'):
+        case MOVIE_TAG('S','T','R','Y'): case MOVIE_TAG('S','C','E','N'): case MOVIE_TAG('P','L','A','Y'):
+        case MOVIE_TAG('S','O','N','G'): case MOVIE_TAG('C','U','E','S'): break;
+        default: return MOVIE_BAD_SECTION; // unknown mandatory content
+      }
+    }
     for (uint32_t k = 0; k < i; ++k) if (word_at(&f, MOVIE_HEADER_BYTES + k * MOVIE_DIR_STRIDE) == word_at(&f, e)) return MOVIE_BAD_DIRECTORY;
     if (crc32_words(w, at, at + n, MOVIE_NONE) != word_at(&f, e + 20u)) return MOVIE_BAD_CHECKSUM;
     last = at + n;
@@ -85,7 +108,7 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   // ---- Pictures and parts ----
   for (uint32_t i = 0; i < arts.count; ++i) {
     const Art *a = (const Art *)(const void *)rec(&f, &arts, i);
-    if (!a->w || !a->h || !a->frames || a->w > 4096u || a->h > 4096u || a->frames > 4096u || !inside(&arts, a->boxes, a->frames * 3u, 4u) || !inside(&arts, a->data, (a->bytes + 3u) / 4u, 4u)) return MOVIE_BAD_RECORD;
+    if (!a->w || !a->h || !a->frames || a->w > 4096u || a->h > 4096u || a->frames > 4096u || !inside(&arts, a->boxes, a->frames * 3u, 4u) || !inside(&arts, a->data, a->bytes / 4u + (a->bytes % 4u != 0), 4u)) return MOVIE_BAD_RECORD;
   }
   for (uint32_t i = 0; i < part.count; ++i) {
     const Part *p = (const Part *)(const void *)rec(&f, &part, i);
@@ -113,16 +136,43 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   const uint32_t *t = rec(&f, &time, 0);
   if (!t[0] || t[0] > 60000u || !t[1] || !inside(&time, t[2], (t[0] + 2u) / 2u, 4u) || !inside(&time, t[3], t[4], 16u)) return MOVIE_BAD_RECORD;
   const uint32_t *s = rec(&f, &stry, 0);
-  if (!s[1] || !inside(&stry, s[0], (s[1] + 3u) / 4u, 4u) || !inside(&stry, s[2], s[3], sizeof(Say)) || !inside(&stry, s[4], s[5], sizeof(Shout)) || !inside(&stry, s[6], s[7], sizeof(Step)) ||
+  if (!s[1] || !inside(&stry, s[0], s[1] / 4u + (s[1] % 4u != 0), 4u) || !inside(&stry, s[2], s[3], sizeof(Say)) || !inside(&stry, s[4], s[5], sizeof(Shout)) || !inside(&stry, s[6], s[7], sizeof(Step)) ||
       !inside(&stry, s[8], s[9], sizeof(Heaven)) || !inside(&stry, s[10], s[11], sizeof(Effect))) return MOVIE_BAD_RECORD;
   const uint32_t *m = rec(&f, &meta, 0);
-  if (!inside(&meta, m[0], (m[1] + 4u) / 4u, 4u) || m[1] > 80u || m[3] > 3u || !inside(&meta, m[5], m[6], 4u)) return MOVIE_BAD_RECORD;
+  if (m[1] > 80u || !inside(&meta, m[0], (m[1] + 4u) / 4u, 4u) || m[3] > 3u || !inside(&meta, m[5], m[6], 4u)) return MOVIE_BAD_RECORD;
+  // Bound the native scene cache before any caller can bind it. Full nested
+  // record semantics (keys, references, text, etc.) are still R2 work.
+  for (uint32_t i = 0; i < scen.count; ++i) {
+    const uint32_t *r = rec(&f, &scen, i);
+    if (r[8] > MOVIE_ITEMS || r[10] > 8u || r[12] > MOVIE_RIGS || r[14] > MOVIE_GROUNDS) return MOVIE_TOO_BIG;
+    if (!r[3] || !inside(&scen, r[7], r[8], 60u) || !inside(&scen, r[9], r[10], 56u) ||
+        !inside(&scen, r[11], r[12], 16u) || !inside(&scen, r[13], r[14], 16u) ||
+        !inside(&scen, r[15], r[16], 52u) || !inside(&scen, r[17], r[18], 60u) ||
+        !inside(&scen, r[19], r[20], 4u) || !inside(&scen, r[22], 1u, 92u)) return MOVIE_BAD_RECORD;
+    const uint32_t *a = w + (r[22] >> 2);
+    if (a[11] > MOVIE_TILES) return MOVIE_TOO_BIG;
+    if (!inside(&scen, a[10], a[11], 44u)) return MOVIE_BAD_RECORD;
+  }
+  for (uint32_t i = 0; i < play.count; ++i) {
+    const uint32_t *r = rec(&f, &play, i);
+    if (r[0] >= scen.count || !inside(&play, r[1], r[2], 60u)) return MOVIE_BAD_RECORD;
+  }
   // ---- Songs: ESPTB, each one checked as the tracker checks it ----
   if (!song.count || song.count > MOVIE_SONGS) return MOVIE_TOO_BIG;
   if (m[3] ? m[4] != song.count - 1u : m[4] != MOVIE_NONE) return MOVIE_BAD_RECORD;
   for (uint32_t i = 0; i < song.count; ++i) {
     const uint32_t *r = rec(&f, &song, i);
     if (!inside(&song, r[0], r[1], 4u) || r[1] < 25u || !esptb_valid(read_mem, (void *)(uintptr_t)movie_words_of(w, r[0]), r[1])) return MOVIE_BAD_SONG;
+  }
+  const uint32_t songs_many = m[3] ? song.count - 1u : song.count;
+  if (!songs_many) return MOVIE_BAD_RECORD;
+  if (m[3]) {
+    const uint32_t *h = movie_words_of(w, rec(&f, &song, song.count - 1u)[0]);
+    if (h[11] != m[3]) return MOVIE_BAD_RECORD; // prevent SFX voice pool overflow
+  }
+  for (uint32_t i = 0; i < cues.count; ++i) {
+    const uint32_t *r = rec(&f, &cues, i);
+    if ((r[1] & 0x10000u) ? (r[1] & 0xFFFFu) >= songs_many : !m[3]) return MOVIE_BAD_RECORD;
   }
   // ---- All is well: point everything at it ----
   movie.base = w; movie.bytes = bytes;
@@ -136,14 +186,9 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   movie.title = w + (m[0] >> 2); movie.ms = m[2]; movie.sfx = m[3]; movie.hit_kinds = w + (m[5] >> 2); movie.hit_kinds_many = m[6];
   movie.scenes = rec(&f, &scen, 0); movie.scenes_many = scen.count; movie.played = rec(&f, &play, 0); movie.played_many = play.count;
   movie.cues = cues.count ? rec(&f, &cues, 0) : 0; movie.cues_many = cues.count;
-  movie.songs_many = m[3] ? song.count - 1u : song.count;
-  for (uint32_t i = 0; i < song.count; ++i) {
-    const uint32_t *h = movie_words_of(w, rec(&f, &song, i)[0]), *d = h + 24; Song *g = &movie_songs[i];
-    g->name = 0; g->bytes = d + h[4]; g->macros = d + h[5]; g->patterns = d + h[6]; g->order = d + h[7]; g->curves_at = h[8]; g->notes_at = h[9];
-    g->order_count = h[10]; g->voices = h[11]; g->hz_milli = h[12]; g->frames_per_row = h[13]; g->tempo = h[14]; g->seconds = h[15]; g->unit = SIDES == 1u ? h[16] : h[17];
-    g->groove = h[18] == MOVIE_NONE ? 0 : d + h[18]; g->groove_count = h[19]; g->data = d; g->slot_grooves = h[20] == MOVIE_NONE ? 0 : d + h[20]; g->mix = h[21] == MOVIE_NONE ? 0 : d + h[21]; g->wide = h[23] >> 31;
-  }
-  movie.bank = m[3] ? &movie_songs[song.count - 1u] : 0;
+  movie.songs_many = songs_many;
+  song_records = rec(&f, &song, 0);
+  movie.bank = m[3] ? movie_song_header(song.count - 1u, &bank_song) : 0;
   show_forget();
   return MOVIE_OK;
 }

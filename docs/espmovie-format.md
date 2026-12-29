@@ -132,3 +132,36 @@ What `studio/export-movie.mjs` writes and `engine/movie.c` reads today. The head
 | CUES | 12 | at, what, how, as `engine/sounds.h` | — |
 
 The player keeps fixed room (`MOVIE_ITEMS` 48 things in a scene, 8 triggers, 16 rigs, 8 grounds and maps, 8 songs, 3 sounds at once) and the exporter refuses a movie that needs more. R1 checks the header, the checksums, the directory, every section prefix, the pictures, parts, roles, world, time, story tables and every song with the tracker's own ESPTB validator; the scene tables are not yet checked field by field (R2).
+
+
+## Unpacked development format (manifest v1)
+
+The unpacked directory is an independently editable **development** representation, not the optimized runtime file. It preserves exactly the normalized inputs to the binary packer. It is intentionally larger than the binary; the runtime layout, 32-bit offsets, per-section deduplication and checksums are generated only when packing. No JSON parser or file-by-file drawing is added to the ESP8266 player.
+
+```text
+movie-dev/
+  manifest.json
+  art.json                 # schema, packed-row setting, letter widths, firmware tables
+  assets/pictures/*.json   # one named picture/strip; pixels are hex, boxes and size explicit
+  assets/parts/*.json      # one part with its frames
+  assets/joints/*.json     # one joint/shade table
+  world.json
+  beats.json
+  show.json
+  scenes/*.json            # one normalized scene (keys, local art, camera, triggers)
+  timeline.json            # ordered scene uses
+  story/*.json             # dialogue, shouts, walk, heavens, effects, show timings
+  sounds.json              # cue list and sound-room metadata
+  music/meta.json
+  music/songs/*.json        # one tracker song
+  music/bank.json          # optional SFX bank
+```
+
+The manifest contains ordered relative file lists, format `espmovie-unpacked`, version 1. Keep the order of scene/song entries because timeline and cues reference their indices. The packer resolves named images/roles into binary indices. The export refuses nonempty output folders to protect edits, imports only manifest-listed JSON, and rejects invalid/duplicate paths and unsupported versions. It does not attempt to reconstruct full-color PNGs or the original visual Studio project from reduced assets. A changed source asset can be rebuilt independently and its normalized picture file replaced; repacking recomputes offsets and checksums. The unchanged folder must reproduce the original binary byte-for-byte.
+
+```sh
+node studio/export-movie.mjs build/overture --unpacked build/movie-dev
+node studio/export-movie.mjs --from-unpacked build/movie-dev --out build/edited.espmovie
+```
+
+A MOVIE=1 PC build can play a trusted external package using `host --movie FILE VIDEO SOUND PLANES [FROM TO]`, no C regeneration. R2 has not finished semantic validation; do not treat arbitrary external content as safe yet. R4–R7 will add the firmware and upload flow: separate file updates in LittleFS during development, and a packed binary for optimized deployment; resolve/stage before playback so the hot path stays mapped, not filesystem-bound.

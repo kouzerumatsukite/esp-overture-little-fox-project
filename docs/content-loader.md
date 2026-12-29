@@ -12,7 +12,7 @@ A historical local ELF had roughly 738 KiB of linked mapped text/data (including
 
 Use two distinct storage roles:
 
-- **LittleFS:** authoritative editable/deployable movie file. Mount read-only for playback/activation.
+- **LittleFS:** authoritative movie content. Support a per-file unpacked development directory for targeted updates, and one portable packed binary for optimized deployment. Mount read-only for playback/activation.
 - **Active pack:** one explicitly owned, contiguous, memory-mapped flash slot inside the first MiB. A verified exact copy of the portable package, with its own commit metadata. Artwork, scene records and songs can be read as mapped words without the filesystem in the rendering/audio hot path.
 
 No live reads from filesystem, no entire movie in DRAM, no arbitrary executable payload. A large pack that doesn't fit is rejected with its required and available sizes. Streaming larger assets or moving the mapping window is a different experiment, not silently enabled.
@@ -42,6 +42,8 @@ Recommended path: `/movies/overture.espmovie`, selected by explicit loader confi
 - Provision the standalone player and cache layout **once**, after backing up existing data and checking actual board geometry. Initially use an offline uploader that targets the verified partition; document and test preservation of other files. A whole filesystem image replacement destroys existing files in that partition; never prescribe it as a routine movie-only update.
 - Replace the selected movie in LittleFS; use write-to-temporary + verify + rename where the uploader supports safe file replacement. Reboot or select **Apply/reload while stopped**. If unchanged, reuse the active cache without flash writes.
 - The firmware verifies the new pack, activates it safely, binds the new content, resets timeline/audio state, then starts playback. The same firmware executable is kept across those edits.
+
+For development, `studio/export-movie.mjs --unpacked DIR` produces separate normalized files and a manifest; `--from-unpacked DIR` repacks them on the host. The desired device development workflow uploads only the changed file(s), verifies a coherent manifest and stages a fresh optimized active pack before playback. How to stage that folder without a large JSON parser or repacker on the ESP8266 remains R4–R7 design work (a host-assisted staging protocol or compact per-file binary representation are candidates). Do not advertise direct folder loading until that works. The production binary path always stays optimized and contiguous.
 
 A USB file manager inside the player is later R7 work; an initial external uploader is enough to achieve no-recompile iteration. The ESP8266 player itself mounts the source read-only. A stopped reload must drain/stop audio DMA and display activity, reset queues and quiesce all interrupts that need flash before stage/erase; until target testing proves this safe, support cold-boot activation only.
 

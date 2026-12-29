@@ -9,7 +9,11 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 export PC=1 SANITIZE=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ASAN_OPTIONS=detect_leaks=0
 for movie in 0 1; do
   OUT_DIR="$tmp/$movie" MOVIE=$movie ./build.sh >"$tmp/build-$movie.log" 2>&1 || { cat "$tmp/build-$movie.log"; exit 1; }
-  for bits in 0 3; do "$tmp/$movie/overture/host" "$tmp/video-$bits.$movie" "$tmp/sound-$bits.$movie" "$bits"; done
+  if [ "$movie" = 1 ]; then
+    node workshop/test/movie-bounds.mjs "$tmp/$movie/overture/host" "$tmp/$movie/overture/overture.espmovie"
+    args=(--movie "$tmp/$movie/overture/overture.espmovie")
+  else args=(); fi
+  for bits in 0 3; do "$tmp/$movie/overture/host" "${args[@]}" "$tmp/video-$bits.$movie" "$tmp/sound-$bits.$movie" "$bits"; done
 done
 frames=$(( $(wc -c < "$tmp/video-0.0") / (128 * 48 + 256) )); [ "$frames" -gt 8000 ] || { echo "only $frames frames"; exit 1; }
 for f in video-0 sound-0 video-3 sound-3; do

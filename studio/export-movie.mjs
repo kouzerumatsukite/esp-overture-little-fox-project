@@ -7,6 +7,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import {Section, writeMovie, bytesToWords, halvesToWords, ROLE_ART, ROLE_PART, ROLE_WORDS, NONE} from './movie.mjs';
 import {ROLES} from './movie-roles.mjs';
 import {songWords, bankWords} from '../music/esptb.mjs';
+import {readUnpacked, writeUnpacked} from './unpacked-movie.mjs';
 
 export const LIMITS = {items: 48, rigs: 16, grounds: 8, tiles: 8, triggers: 8, songs: 8, sfx: 3};   // what the player has room for, engine/movie.h
 
@@ -84,10 +85,25 @@ export function movieC(bytes, name = 'movie_pack') {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
-  const a = process.argv.slice(2), out = a[0], opt = k => { const i = a.indexOf(k); return i > 0 ? a[i + 1] : null; };
-  if (!out) { console.error('node studio/export-movie.mjs OUT [--out FILE] [--c FILE]'); process.exit(2); }
-  let bytes; try { bytes = packMovie(loadInputs(out)); } catch (e) { console.error(e.message); process.exit(1); }
-  const file = opt('--out') || path.join(out, 'overture.espmovie'); fs.writeFileSync(file, bytes);
-  if (opt('--c')) fs.writeFileSync(opt('--c'), movieC(bytes));
-  console.log(`  movie: ${path.basename(file)}, ${(bytes.length / 1024).toFixed(1)} KB`);
+  const a = process.argv.slice(2), from = a.shift(), unpacked = from === '--from-unpacked', out = unpacked ? a.shift() : from;
+  const opts = {};
+  while (a.length) {
+    const key = a.shift(), value = a.shift();
+    if (!['--out', '--c', '--unpacked'].includes(key) || !value || value.startsWith('--') || opts[key]) {
+      console.error('movie: invalid option ' + key); process.exit(2);
+    }
+    opts[key] = value;
+  }
+  if (!out || out.startsWith('--') || (unpacked && opts['--unpacked'])) {
+    console.error('node studio/export-movie.mjs OUT [--unpacked DIR] [--out FILE] [--c FILE]\n' +
+      'node studio/export-movie.mjs --from-unpacked DIR [--out FILE] [--c FILE]'); process.exit(2);
+  }
+  try {
+    const input = unpacked ? readUnpacked(out) : loadInputs(out), bytes = packMovie(input);
+    if (opts['--unpacked']) writeUnpacked(opts['--unpacked'], input);
+    const file = opts['--out'] || (unpacked ? path.resolve(out) + '.espmovie' : path.join(out, 'overture.espmovie'));
+    fs.writeFileSync(file, bytes);
+    if (opts['--c']) fs.writeFileSync(opts['--c'], movieC(bytes));
+    console.log(`  movie: ${path.basename(file)}, ${(bytes.length / 1024).toFixed(1)} KB`);
+  } catch (e) { console.error(e.message); process.exit(1); }
 }

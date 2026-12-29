@@ -25,7 +25,10 @@ _Static_assert(sizeof(FoxKey) == 52 && sizeof(FoxArgs) == 52 && sizeof(FoxCue) =
 static struct {
   uint32_t which; const uint32_t *arts;
   FoxScene scene; FoxArt art; FoxItem item[MOVIE_ITEMS]; FoxTrigger trigger[FOX_MAX_TRIGGERS]; FoxRig rig[MOVIE_RIGS]; FoxGround ground[MOVIE_GROUNDS]; FoxTiles tiles[MOVIE_TILES];
-} bound = {.which = 0xFFFFFFFFu};
+} bound SPARE; // word-only, initialized by show_forget() after a successful movie_open()
+#ifdef __XTENSA__
+_Static_assert(sizeof(bound) % 4 == 0, "IRAM scene cache must be whole words");
+#endif
 #define AT(type, offset) ((const type *)(const void *)movie_words(offset))
 static void words(void *to, const void *from, uint32_t many) {   // whole words: the flash of the ESP8266 gives nothing smaller
   uint32_t *t = (uint32_t *)to; const volatile uint32_t *f = (const volatile uint32_t *)from; for (uint32_t i = 0; i < many; ++i) t[i] = f[i];

@@ -83,7 +83,8 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 3. Replace positional asset name assumptions in `scenes.c`, `draw.h` and procedural layers with validated semantic roles; convert world extents, beat counts/step, duration and title to movie fields. Preserve row-pack sharing, clipping, rig joints, actor poses, screen attachment, parallax, flash/opacity and all story/cue semantics.
 4. Define one stable registry for existing C layers and hooks (IDs and arguments); reject unsupported required IDs at export/load rather than silently rendering the wrong thing. Overture's special layers can remain in firmware for v1; making general-purpose replacements is R8.
 5. Replace the generated song array and cue bank pointers with validated ESPTB-backed song views. Allocate a fixed, measured runtime sound-effect voice budget instead of compiling it from the movie; reject movies needing more. Keep audio-led synchronization and reset behavior.
-6. Golden tests: compiled vs packed host render and sound for the complete stock show. Export two projects with changed asset counts/lengths, world/story and song; they must use exactly the same standalone player binary.
+6. Development folder: independently replace individual normalized asset, scene, story, or song files; use a versioned manifest and deterministic repacking. The packed binary is the optimized delivery form; support incremental folder uploads in the future LittleFS workflow.
+7. Golden tests: compiled vs packed host render and sound for the complete stock show. Export two projects with changed asset counts/lengths, world/story and song; they must use exactly the same standalone player binary.
 
 ### R1 result
 
@@ -95,6 +96,12 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 - `workshop/test/movie-parity.sh` (CI, PC job): the full show, 8,890 logical frames (picture and scroller), the 3-bit planes and 8,533,920 samples are identical from C and from the package, nearest and `BILINEAR=1 AA=2`, built with ASan and UBSan. CI also builds `MOVIE=1` firmware for all three screens; it has not been flashed.
 - Still compiled in from the build with `MOVIE=1`: `DEMO_NAME`, `DEMO_MS`, `SOUNDS_ROOM`, the layer and hook numbers (`layers.h`), `gamma.h` and the firmware tables (R3). Scene records are bound but not yet checked field by field (R2).
 
+### R1 continuation — unpacked development and memory budget
+
+- Export a manifest-based development folder and repack it without regeneration of C or other assets. The normalized folder round trip is checked in CI. The PC player accepts an external trusted binary to preview an edit without rebuilding.
+- Bound scene cache moved into word-only spare IRAM; only one active music header and the SFX bank header are retained. MOVIE=1 now reserves a fixed three-voice SFX pool and chooses active voices from the package; the PC host uses package duration. This targets the initial MOVIE=1 chip link failures (DRAM/stack reservation); actual chip CI and profile are required before marking target playback passed.
+- The directory bounds check and initial scene-cache capacity checks were hardened; full nested validation, remaining runtime constants, LittleFS activation and direct folder updates remain R2–R7.
+
 ### R4–R7 — deployment and regression gates
 
 - No writes from automatic mount/discovery, no autoformat, no guessing partitions; explicitly provision a safe layout. See [loader design](docs/content-loader.md).
@@ -102,7 +109,7 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 - Keep the normal `./build.sh` all-in-one build and published ready-to-flash binary during migration; add an opt-in standalone build. The eventual documented player + movie release must be independently versioned.
 - CI: golden image/audio comparison, malformed package/fuzz tests, power-cut and partition guard simulations, size/stack checks, all three target builds and complete espemu profiles. Real SSD1306, ST7735 and ILI9341 sign-off must be distinguished from simulated tests.
 - R6 regression target: no new over-budget SSD1306 frames on the nearest baseline, no new audio underruns or OLED plane timing violations, no material ILI/ST regression. Investigate any repeatable increase beyond 1 percentage point in p95/total frame budget or >2% drop in throughput; these thresholds are planning targets, not measured results. Report absolute worst frames and missed-budget counts even when percentiles pass. Optional filters get their own budgets.
-- R7 introduce `Export → Movie for the chip`, independent package inspect/verify, then device upload. No per-edit C build. Only write to the named movie path on supported, verified storage; external flashing must preserve unrelated content. A reboot or explicit stopped reload selects the new movie; seamless hot swapping is not a v1 promise.
+- R7 introduce `Export → Movie for the chip`, unpacked development folder export / individual file updates, independent package inspect/verify, then device upload. No per-edit C build. Only write to the named movie path on supported, verified storage; external flashing must preserve unrelated content. A reboot or explicit stopped reload selects the new movie; seamless hot swapping is not a v1 promise.
 
 ## What edits need a firmware rebuild?
 
