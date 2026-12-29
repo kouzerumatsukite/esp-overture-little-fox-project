@@ -1,0 +1,49 @@
+// The chip side of R4: a read-only look at the movie on LittleFS and the active-pack cache, at power-up.
+// Built only into the probe firmware (loader/build-probe.sh) and the PC tests; nothing else links it.
+//
+// It checks the chip against the candidate layout of engine/tlfs-layout.h, probes the TLFC cache with
+// engine/tlfs-cache.c, mounts the LittleFS partition read-only with the exact block size and count, preflights
+// the selected .tlfsmovie with engine/tlfs-source.c, and compares the two byte for byte. It never erases,
+// programs or formats flash, never searches for a partition, and leaves nothing mounted.
+#pragma once
+#include <stdint.h>
+#include "tlfs-layout.h"
+
+#ifndef TLFS_DEVICE_PATH
+#define TLFS_DEVICE_PATH "/movies/overture.tlfsmovie"
+#endif
+#define TLFS_DEVICE_FS_BLOCK 4096u         // Minespclone's no-SDK LittleFS: 504 blocks of 4 KiB in 0x200000..0x3F8000
+_Static_assert((TLFS_LAYOUT_FS_END - TLFS_LAYOUT_FS_START) % TLFS_DEVICE_FS_BLOCK == 0u, "whole LittleFS blocks");
+
+enum {                                     // what is bound
+  TLFS_NONE,                               // nothing: the firmware's own content, or a recovery screen later
+  TLFS_READY,                              // the committed cache is a byte-for-byte copy of the file
+  TLFS_CACHED_NO_SOURCE,                   // the file or the filesystem is gone; the valid cache stays bound
+  TLFS_CACHED_SOURCE_BAD,                  // the file was refused; the valid cache stays bound
+  TLFS_CACHED_NEW_WAITS,                   // a different valid file waits; copying it in is R5, not enabled
+};
+enum {                                     // the chip and the layout
+  TLFS_CHIP_OK, TLFS_CHIP_CAPACITY, TLFS_CHIP_IMAGE, TLFS_CHIP_WORK
+};
+enum {                                     // the selected file
+  TLFS_FILE_NOT_LOOKED, TLFS_FILE_NO_FS, TLFS_FILE_MISSING, TLFS_FILE_FOLDER, TLFS_FILE_SIZE, TLFS_FILE_IO,
+  TLFS_FILE_HEADER, TLFS_FILE_DIRECTORY, TLFS_FILE_CHECKSUM, TLFS_FILE_VALID
+};
+// The cache keeps TlfsCacheResult (engine/tlfs-cache.h) + 1, so that 0 means not looked at.
+
+typedef struct {
+  const uint32_t *words;                   // the bound movie in mapped flash; 0 = none. movie_open() must still pass (R6)
+  uint32_t bytes, checksum;                // its length and TLFM checksum
+  uint32_t state, chip, file, cache;       // TLFS_* above; cache = TlfsCacheResult + 1
+  uint32_t file_bytes;                     // the file's length, when there is one
+  uint32_t flash_reads, flash_read_bytes, us;   // what the look cost; nothing is ever written
+} TlfsDeviceView;
+
+// Borrows `work` (word-aligned, at least tlfs_device_work_bytes()) only while it runs. Prints a short report on
+// the serial line and returns view->state. `path` 0 means TLFS_DEVICE_PATH.
+uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, TlfsDeviceView *view);
+uint32_t tlfs_device_work_bytes(void);
+const char *tlfs_device_why(uint32_t state);
+const char *tlfs_device_chip_why(uint32_t chip);
+const char *tlfs_device_file_why(uint32_t file);
+const char *tlfs_device_cache_why(uint32_t cache);
