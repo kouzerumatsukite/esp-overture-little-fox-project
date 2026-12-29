@@ -29,3 +29,10 @@ From [Minespclone](https://github.com/kouzerumatsukite/Minespclone), Copyright (
 `player/esptb.c` and `player/esptb.h`, the checks of a song file (ESPTB), are from the same repository at commit `5f189b6`, unchanged.
 
 The small font "kouzuNx7" in `player/font.c` is by Kouzerumatsukite, from Minespclone.
+
+## R4 loader (`loader/`)
+
+`loader/littlefs/` is [LittleFS](https://github.com/littlefs-project/littlefs) 2.9.3, unchanged, under the BSD 3-Clause License; its notice is in [loader/littlefs/LICENSE.md](loader/littlefs/LICENSE.md). Copyright (c) 2022, The littlefs authors. Copyright (c) 2017, Arm Limited. All rights reserved.
+
+`loader/tlfs-device.c` adapts the LittleFS mount and reader of the ESP32 Macro Tracker's `esp8266/src/files.c` at commit `5f189b6` (Copyright (c) 2026 Kouzerumatsukite, MIT License, above). The LittleFS place and block size follow Minespclone's `platforms/nosdk8266/shim/FS.h` at commit `7264fb4` (MIT). [loader/README.md](loader/README.md) lists what was changed.
+
