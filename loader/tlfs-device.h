@@ -3,7 +3,9 @@
 //
 // It checks the chip against the candidate layout of engine/tlfs-layout.h, probes the TLFC cache with
 // engine/tlfs-cache.c, mounts the LittleFS partition read-only with the exact block size and count, preflights
-// the selected .tlfsmovie with engine/tlfs-source.c, and compares the two byte for byte. It never erases,
+// the selected .tlfsmovie with engine/tlfs-source.c, and compares the two byte for byte. The path may also be a
+// movie folder (loader/tools/split-movie.mjs: head.tlfs and one file per section), which is checked as the movie
+// it joins into, without joining it anywhere. It never erases,
 // programs or formats flash, never searches for a partition, and leaves nothing mounted.
 #pragma once
 #include <stdint.h>
@@ -26,7 +28,7 @@ enum {                                     // the chip and the layout
   TLFS_CHIP_OK, TLFS_CHIP_CAPACITY, TLFS_CHIP_IMAGE, TLFS_CHIP_WORK
 };
 enum {                                     // the selected file
-  TLFS_FILE_NOT_LOOKED, TLFS_FILE_NO_FS, TLFS_FILE_MISSING, TLFS_FILE_FOLDER, TLFS_FILE_SIZE, TLFS_FILE_IO,
+  TLFS_FILE_NOT_LOOKED, TLFS_FILE_NO_FS, TLFS_FILE_MISSING, TLFS_FILE_FOLDER_SET, TLFS_FILE_SIZE, TLFS_FILE_IO,
   TLFS_FILE_HEADER, TLFS_FILE_DIRECTORY, TLFS_FILE_CHECKSUM, TLFS_FILE_VALID
 };
 // The cache keeps TlfsCacheResult (engine/tlfs-cache.h) + 1, so that 0 means not looked at.
@@ -35,7 +37,9 @@ typedef struct {
   const uint32_t *words;                   // the bound movie in mapped flash; 0 = none. movie_open() must still pass (R6)
   uint32_t bytes, checksum;                // its length and TLFM checksum
   uint32_t state, chip, file, cache;       // TLFS_* above; cache = TlfsCacheResult + 1
-  uint32_t file_bytes;                     // the file's length, when there is one
+  uint32_t file_bytes;                     // the file's length (a folder: the movie it joins into), when there is one
+  uint32_t parts, changed;                 // a folder: its files, and how many of them differ from the cache
+  char refused[16];                        // a folder: the first file that does not belong or does not fit
   uint32_t flash_reads, flash_read_bytes, us;   // what the look cost; nothing is ever written
 } TlfsDeviceView;
 

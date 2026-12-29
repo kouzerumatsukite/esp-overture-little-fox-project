@@ -41,6 +41,8 @@ jobs:
           PC=1 MOVIE=1 ./build.sh
           ls -l build/overture/overture.tlfsmovie
           TLFS_MOVIE=build/overture/overture.tlfsmovie node loader/test/device.mjs
+          echo "The show as a folder for the chip (bytes per file):"
+          node loader/tools/split-movie.mjs build/overture/overture.tlfsmovie "$RUNNER_TEMP/show-folder" && ls -l "$RUNNER_TEMP/show-folder"
       - uses: actions/upload-artifact@v6
         with:
           name: overture-tlfsmovie
@@ -109,7 +111,12 @@ jobs:
           boot cache-only "the file is not there" --cache "$show"
           boot uncommitted "not committed" --file "$show" --uncommitted
           boot blank "no LittleFS with this layout" --no-fs --no-cache
+          # the same movie as a folder: head.tlfs and one file per section
+          node loader/tools/split-movie.mjs "$show" show-folder && node loader/tools/split-movie.mjs "$small" small-folder
+          boot folder "the cache is an exact copy of the file" --folder show-folder --cache "$show"
+          boot folder-waits "a different valid file waits" --folder small-folder --cache "$show"
           grep -q "bound: $(stat -c %s "$show") bytes" ready-loader.txt
+          grep -q "folder: [0-9]* files, 0 differ" folder-loader.txt
       - uses: actions/upload-artifact@v6
         if: always()
         with:
