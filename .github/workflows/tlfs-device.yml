@@ -77,11 +77,12 @@ jobs:
         run: |
           loader/build-probe.sh
           nm=$(xtensa-lx106-elf-nm build/tlfs-probe/probe.elf)
-          grep -q ' tlfs_device_boot$' <<<"$nm" && grep -q ' lfs_mount$' <<<"$nm" && grep -q ' tlfs_cache_probe$' <<<"$nm"
+          grep -E ' (tlfs_device_boot|lfs_mount|tlfs_cache_probe|tlfs_source_probe|flash_do|flash_jedec_id)' <<<"$nm" || true
+          for f in tlfs_device_boot lfs_mount tlfs_cache_probe; do grep -q " $f\$" <<<"$nm" || { echo "no $f in the probe"; exit 1; }; done
           # LittleFS is read-only: nothing in the image can format, write, remove or rename
           if grep -E ' (lfs_format|lfs_file_write|lfs_remove|lfs_rename|lfs_mkdir|lfs_fs_grow)$' <<<"$nm"; then exit 1; fi
           # what turns the flash cache off must itself run from IRAM (0x401...), never be folded into flash code
-          for f in flash_do flash_jedec_id; do grep -qE "^4010[0-9a-f]{4} [tT] $f(\.[a-z0-9.]+)?$" <<<"$nm"; done
+          for f in flash_do flash_jedec_id; do grep -qE "^4010[0-9a-f]{4} [tT] $f(\.[a-z0-9.]+)?$" <<<"$nm" || { echo "$f is not in IRAM"; exit 1; }; done
           if grep -E '^402[0-9a-f]{5} [tT] (flash_do|flash_jedec_id)' <<<"$nm"; then echo "a cache-off helper is in flash"; exit 1; fi
           ls -l build/tlfs-probe.bin
       - name: Build the emulator and the provisioning tool, make small movies
