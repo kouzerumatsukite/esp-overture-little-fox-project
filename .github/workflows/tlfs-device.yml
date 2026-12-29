@@ -31,6 +31,11 @@ jobs:
           python-version: '3.12'
       - name: Small movies (device.mjs)
         run: node loader/test/device.mjs
+      - name: R5 host transaction, simulated power cuts and read errors
+        run: |
+          mkdir -p build
+          gcc -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Iengine -Iloader engine/tlfs-source.c engine/tlfs-cache.c loader/stage-model.c loader/test/stage-model.c -o build/tlfs-stage-test
+          build/tlfs-stage-test
       - name: Install the tools for the show
         run: |
           sudo apt-get update
@@ -41,6 +46,7 @@ jobs:
           PC=1 MOVIE=1 ./build.sh
           ls -l build/overture/overture.tlfsmovie
           TLFS_MOVIE=build/overture/overture.tlfsmovie node loader/test/device.mjs
+          build/tlfs-stage-test build/overture/overture.tlfsmovie
           echo "The show as a folder for the chip (bytes per file):"
           node loader/tools/split-movie.mjs build/overture/overture.tlfsmovie "$RUNNER_TEMP/show-folder" && ls -l "$RUNNER_TEMP/show-folder"
       - uses: actions/upload-artifact@v6
