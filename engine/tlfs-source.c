@@ -48,7 +48,7 @@ TlfsSourceResult tlfs_source_probe(const TlfsSource *s, uint32_t max_bytes,
   uint32_t count=le(p+20), checksum=le(p+52), crc;
   if (le(p)!=TAG('T','L','F','M') || le(p+4)!=1u || le(p+8)!=HEADER ||
       le(p+12)!=s->bytes || le(p+16)!=HEADER || !count ||
-      count>TLFS_SOURCE_MAX_SECTIONS || le(p+24)!=ENTRY || le(p+28) ||
+      count>TLFS_SOURCE_MAX_SECTIONS || le(p+24)!=ENTRY || le(p+28) || le(p+32) ||
       le(p+36)!=128u || le(p+40)!=48u || le(p+48)!=256u ||
       le(p+56) || le(p+60)) return TLFS_SOURCE_HEADER;
   uint32_t last=HEADER+count*ENTRY, seen=0, tags[TLFS_SOURCE_MAX_SECTIONS];

@@ -43,9 +43,10 @@ export class Section {
 }
 
 // Lays the sections out one after the other and writes the file: header, directory, then every section with its prefix, its records and its words.
-export function writeMovie(sections, {durationMs, required = 0, optional = 0, onBlock}) {
+export function writeMovie(sections, {durationMs, required = 0, optional = 0, onBlock, maxBytes = Infinity}) {
   const dirAt = HEADER_BYTES, dirBytes = sections.length * DIR_STRIDE; if (sections.length > DIR_MAX) throw Error('too many sections');
   let at = dirAt + dirBytes; const placed = sections.map(s => { const start = at, table = start + PREFIX_BYTES, words = table + s.records.length * s.stride, end = words + s.words.length * 4; at = end; return {s, start, table, words, end}; });
+  if (!Number.isSafeInteger(at) || at > maxBytes) throw Error(`movie: package is ${at} bytes; target cache limit is ${maxBytes} bytes`);
   const out = new Uint32Array(at / 4), file = new Uint8Array(out.buffer), put = (byte, v) => { out[byte / 4] = word(v); };
   const resolve = (p, v) => v instanceof Offset ? p.words + v.at * 4 : v;
   for (const p of placed) {
