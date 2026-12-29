@@ -1,0 +1,2244 @@
+{
+ "milestone": "R0",
+ "sampling": "nearest",
+ "measured_utc": "2026-12-28T23:49:11Z",
+ "revision": {
+  "head": "1cedbc71db13f31b68c52d6aba268485222c50a1",
+  "base": "c9ba85a5e68e3865d7c025419e70be77fd798ba5",
+  "measured_tree": "d25c217d30b9854fc10cd20bb395ad04ed3969b7",
+  "run": "https://github.com/kouzerumatsukite/esp-overture-little-fox-project/actions/runs/52409466389"
+ },
+ "simulated": "espemu and the PC build only; no physical board was run",
+ "tools": {
+  "xtensa_gcc": "xtensa-lx106-elf-gcc (GCC) 10.3.0",
+  "xtensa_toolchain_url": "https://github.com/earlephilhower/esp-quick-toolchain/releases/download/3.2.0-gcc10.3/x86_64-linux-gnu.xtensa-lx106-elf-c791b74.230224.tar.gz",
+  "esptool": "5.7.0",
+  "node": "v22.23.5",
+  "python": "Python 3.12.3",
+  "numpy": "2.6.0",
+  "opencv": "5.1.0.95",
+  "cairocffi": "1.7.1",
+  "matplotlib": "3.11.2",
+  "espemu": "dfd88cf4e295c3f012d30606e703bec1ffb7e976",
+  "host_gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+ },
+ "show": {
+  "note": "PC build (engine/host.c): logical frames and PCM before the panel and the PDM encoder; volume 100",
+  "inputs": {
+   "overture/studio/overture.fox.json": "859964ee9af18c6002c31b2d135606dc26a76ee76dedff340717e238a94353f5",
+   "overture/beats.json": "8294b35ba029f39d0b951e6e9223b49750fb9765f657de6ba3b212322f2b79dd",
+   "build/overture/bank.json": "063899dccf01f129c7b455092c6e5c83692fc0b9e6ad4e75bd0c500410eb2c66",
+   "build/overture/beats.json": "84c0c23a572e5e8f59c1effa60486a29100876b32e823414cd3546039e26ebd5",
+   "build/overture/music.json": "0e4011789d5bd81e11a88f2ced1330dead2c5d4c6f64f6f9c97bd27115f519fb",
+   "build/overture/parts.json": "a06ab94b070021586150c6af1cbbd930e02b7472b7677d6bbc64730ff92841a8",
+   "build/overture/song.json": "8c9e732f3f172dd230fc60ad4b8801c8350d761df99a2602c3761fb3c7dac83a",
+   "build/overture/songs.list": "859479a11ca81a7ad3a52634e0e3e70acb6842558676d93ddf5a6f514fba35a0",
+   "build/overture/song.h": "79e4d09d41cf6bc8c304921d57294a07ef45a08100b279e43c142fc069d91e6c",
+   "build/overture/art.c": "d6f5224b50adb8aecb2a4c4d491b6672fa9a23fc8b908a90afb2166d96242bd5",
+   "build/overture/songs.c": "07a5b24558de61805da0e2bc4594d19d149c8ffcf5102647366371c66b194cac",
+   "build/overture/cues.c": "6dfcc253323463302b63cb20bcd52125c69d74c60f045bae25dfc06c05a5b823",
+   "build/overture/story.c": "20365b02baee975345b5ee905f138d71067caa9bac69fa677d5db3ec96ea8634",
+   "build/overture/studio.c": "57a4b39529f106fc7194a8242b46417164f3d8e5cd469968d7f4da75bc045ba3"
+  },
+  "video": {
+   "4_shades": {
+    "bits": 2,
+    "frames": 8890,
+    "sha256": "4fe50c16b18592b28935732a8d68f247a94fa919a7e40f55d81b1acfe5d07c56",
+    "per_second": [
+     "097211b4056254a6",
+     "de49a602eae500f9",
+     "3afeff9f7ecc8335",
+     "171d85af1fc70849",
+     "dabd35769d91409f",
+     "223d867b0203093e",
+     "978c7a16803eff5f",
+     "ed6d1acfc0267495",
+     "0be66904ab8c9b4d",
+     "4222b37e2456c829",
+     "d944ce7ef78ac5b1",
+     "4dc84fca8d680793",
+     "844bda74670e1de3",
+     "9ed7b2780467e27f",
+     "e24bc71f2795f456",
+     "d54e8c1042a995df",
+     "060f1fa614d8aa4d",
+     "5a74832a389cc28b",
+     "f9b36f2c56afd467",
+     "933d013b81a444de",
+     "4f4eb838b368ac9e",
+     "88ece43a3e8925d2",
+     "5f72356e095679ee",
+     "866a7b0ed97892fd",
+     "5f656ff183f4c608",
+     "8ce95714a797234a",
+     "990582d54477a858",
+     "573b0742bb0a34b1",
+     "daf237abc40dd3e9",
+     "faf7d24a8323a9cb",
+     "d6e84d4571adc841",
+     "55527ba71ab02db2",
+     "9b9bc6c111b64572",
+     "8fa38753833b54e0",
+     "a098caa6e0f4e6c4",
+     "ece59337b9265163",
+     "ed472cf5a38bbf59",
+     "f788eae7f438a523",
+     "e8cca636f774b16f",
+     "bb29542ee6bd3792",
+     "0216ae31549d38bf",
+     "d622eb70d6064d2e",
+     "a0d0252146eeea92",
+     "2d3f11670d12ec19",
+     "e53bbccc9c3da41d",
+     "3bd0f22dc8474df0",
+     "4cefe7a8eefd8b46",
+     "ed6505bc6d69d25e",
+     "5ef3cade96599c43",
+     "8d1f15cc673b1f1a",
+     "d057a643c2f5b250",
+     "05f94ce2632ca812",
+     "c257937f3cc005ca",
+     "a9f2e682ed02061e",
+     "9dae2461a0726f96",
+     "0a1beadf11afccfb",
+     "8cf5c94b70ca74d0",
+     "c0a45cc58c6b5d33",
+     "83ec4342a84ebf13",
+     "2d6adcff7daea2f3",
+     "026d73d01681185a",
+     "d08ee3ed8df781f7",
+     "695c503e29910df0",
+     "cdd2c13abe58bde9",
+     "1a04d595b193c3c9",
+     "65fe09a9e16ccb3b",
+     "1ae7011162b94e6a",
+     "e04ddaf428e8b361",
+     "e5f9483d85398aab",
+     "5f615e5254cfb1f1",
+     "48cf8347db010f53",
+     "8d307dc66274ec29",
+     "088513de47020b47",
+     "53e3d592b59b1a9b",
+     "580f9391b99a7be8",
+     "c1fd10fd53d781cb",
+     "086352a1966719a6",
+     "9874c083fbff37cb",
+     "84f3cfb488ee117b",
+     "1820f9c6c3718e5c",
+     "bbf283a9b7381848",
+     "b7b7f2bd739401b1",
+     "15acd7a89dedbff0",
+     "260b8cd6e86185fd",
+     "357a7d5e51afc1b7",
+     "9e1c03afb3dc11d2",
+     "d3c870fc3d632cb8",
+     "1a150c6e195c097d",
+     "d4d6c40ee83c2227",
+     "839bc7fe7c076c62",
+     "61fb1218de1baac5",
+     "c8d49605f77daae7",
+     "c44bc04f9cbd802f",
+     "2697e38c8cd0e4f4",
+     "34651a8f66080452",
+     "1c1a0c390bf510e3",
+     "08bc87def684254d",
+     "c322a28f64b9aa89",
+     "71dfe0e770b641c6",
+     "ee57adcac074911c",
+     "bc3b077144a2caf9",
+     "df79f99bfce951f6",
+     "823e9e6beef87e47",
+     "5fe748c6e402513c",
+     "fa787ab95800f51a",
+     "f3ef74d008d51cd7",
+     "992f1b1d94d0af02",
+     "e19a6439ce9c1ece",
+     "a335b8ec863e97b1",
+     "6e2c8a47d1b6fd15",
+     "2a26c6750b4b53e6",
+     "f13adb76838613bf",
+     "24802e50ee6bd492",
+     "783a651590c5084c",
+     "31812ce5d452cfda",
+     "53fa82851faa1e63",
+     "48072bda6c3ffe3b",
+     "4a93cce36f6d1f32",
+     "e1502dae2ebf5f4b",
+     "a05b9bcefec8cb5e",
+     "7a4d566ac30a2f77",
+     "a4599911271c5703",
+     "7755b2a77d708e0a",
+     "b8640a33c1fa3236",
+     "510f337802cd9310",
+     "750eebbe61006ac0",
+     "722a384b4d146aa2",
+     "ec6de5eec3b4c472",
+     "6a5c9bc5c6e5f0ef",
+     "b96d18417918a732",
+     "5f612531ab053020",
+     "48055893d377f0e2",
+     "3f9bd381e8ac6f33",
+     "c15ef2f89ecc4671",
+     "63921c5ce61060b3",
+     "92a130edd8f273c9",
+     "ab423b687a235992",
+     "1a84abe8f8d16f74",
+     "31ad9e103db6100b",
+     "add2fafeab379ede",
+     "9d2ec2473b6ac4b4",
+     "e84f255590a25ab7",
+     "f68de487253acfa5",
+     "8cffe1d72b9f27b3",
+     "1112e49447669542",
+     "50b76a8c27c84b17",
+     "0837a9cc55a467ee",
+     "310e5fd0173c9f26",
+     "d39c334c0d9cbc96",
+     "d867ee87e06d9281",
+     "cf0329a38d1938ba",
+     "4eb35e5f4eabf0ac",
+     "1deedf3344216167",
+     "d9f7e41cb2107fdb",
+     "fcdfb90876334bb5",
+     "9a2273dca068e15e",
+     "2294b0b8f5760136",
+     "c2aabb180445df4f",
+     "de8b87f81f6f7818",
+     "f8b25dec34e0803c",
+     "bba93c17401b3c01",
+     "7862e7627be85cd2",
+     "fb140b695eb6b381",
+     "1945813456c796f8",
+     "7b32b30f81e623ae",
+     "4490d55b14bc2313",
+     "65ee079d1126c6d2",
+     "8eabe906a6982cd2",
+     "b4fce2f7281865a2",
+     "0dd1f3b43da7a628",
+     "a8b3f750ca69b808",
+     "58ae5e08e9b47e05",
+     "a4fc20e8bb463a38",
+     "f22f735bb1be60f0",
+     "d2e2145b5ec5c401",
+     "8de444a444c669a9",
+     "ac28fff67343161a",
+     "a3f88863747d19ba"
+    ]
+   },
+   "8_shades": {
+    "bits": 3,
+    "frames": 8890,
+    "sha256": "4adc654acfd1cdadb465ccf99dfb37fb7e2f0a4e86b3df486ef0c3081d8b62c3",
+    "per_second": [
+     "173560b096ea8e67",
+     "31ad04299369bfd0",
+     "25fa59c49f385284",
+     "f5097a7a36c8c909",
+     "5f999f552e58dd34",
+     "5d3fea507dbbb641",
+     "35f216b57793df6e",
+     "411e2b008ba6fafd",
+     "6ba1d6b4b68ddaf3",
+     "aafdc7c9a6a7f905",
+     "90c649d0606205aa",
+     "93bff56cd8dfd1ef",
+     "ba926c0dc6444d0b",
+     "d71347a248ae7037",
+     "722aa5cef1bc4772",
+     "ef4b4cde1b1f4504",
+     "251c2aaf80504749",
+     "06d5b138c635f977",
+     "d4c2509770e37af8",
+     "53d3194638790e55",
+     "78a0fcc4ae46974a",
+     "de05e8e7183e6888",
+     "7a577c9635de6335",
+     "2c663bbb6dce7fc7",
+     "2953665a77f5271f",
+     "0802c1cfcab8aafb",
+     "561ecb3779bf5245",
+     "9f0e590a09439b31",
+     "70fb8d4a38d7dcfc",
+     "a289cf257f6e71bf",
+     "0206a145e8add7e5",
+     "fadb2ea184fe0e86",
+     "5a4b1969bee7c9b8",
+     "b368c140df94e5dc",
+     "e36cf51177b5450c",
+     "e7fb61710a8f3fc2",
+     "f51a360be0da2ade",
+     "cbf3eddeeb80c683",
+     "9cd43e3f18d5dffa",
+     "8b62c16e9edf6676",
+     "e076e3d293510c58",
+     "85b39d4e4d217652",
+     "98f776ec20829875",
+     "b60acc23ee611c58",
+     "5c56f715fa5f96c4",
+     "089b1de2b7cf8806",
+     "6676d8bcd2cca7d6",
+     "7a6ae1ab26df1596",
+     "27fe679b2bb42aa4",
+     "26fe522e8a308476",
+     "927ac1eb24a171b7",
+     "16c1d84dade4b257",
+     "2dafa4e026d92f30",
+     "2cecf51816211de8",
+     "2db148c164f66569",
+     "3e52ec255ef015c6",
+     "c65abfe1f4d7df7d",
+     "e088693c162a7a38",
+     "cc5a20f2849444e9",
+     "a2c4bb36c5cef165",
+     "2c6e4f3198daf830",
+     "59d98cef300679dd",
+     "6aa37b3f5dc2c6bb",
+     "35808406b60fc076",
+     "99b825f48dee20a7",
+     "f121d9c529333932",
+     "664e3415eaf0183a",
+     "37fffc94d49a3df1",
+     "424f448511346aa2",
+     "86dd47b951a561ef",
+     "4eea419c56554071",
+     "eaca23db1714a302",
+     "9c62dbee51e55777",
+     "9d5c7c9d087b1248",
+     "447e1aa5fb6eca00",
+     "b5d529680c93dcde",
+     "5d2274892d3d712e",
+     "fce81b3dbbd9f33f",
+     "4d1bb74cd6783437",
+     "9fa4132951c2aef1",
+     "8cfccb0e7b4dc8de",
+     "79ae78e08038defe",
+     "7eda6b08d905a1be",
+     "a1a5106c4bde79ea",
+     "2f51bf20e28a6f0a",
+     "077f6097a49f7e03",
+     "1524004bede6b14c",
+     "63c56eefcf2a7a60",
+     "89105106a5945732",
+     "84a0d0cb44026aaf",
+     "8fa2d0bcc7f11926",
+     "6889214e86a4719b",
+     "50d33c6e79646595",
+     "8e553edc2a3f1d5e",
+     "cff56df4d30ade84",
+     "5bb885e1b0c5e305",
+     "4f4c2eb35c4b3e20",
+     "af77e8f87ac77d96",
+     "bb1503c263a672a6",
+     "a4980d36b01611c0",
+     "07f09f3d956ea8ae",
+     "fa1a4c3d3dc7b34a",
+     "0c977206182455c4",
+     "acf01b46632f40c1",
+     "4079faeb7f511a24",
+     "6506042cb7847b1c",
+     "4ac598df79db7e45",
+     "adbe30e48b559f52",
+     "de65eb2ffda58641",
+     "c447eaec4e4a4ea0",
+     "e0214723fe7d560f",
+     "c07b493f41340bf7",
+     "4d161d368bede096",
+     "a1a340fe5d6626c8",
+     "d5723cc4f657cadb",
+     "062df777a60dfc85",
+     "9b5b9788e0bd6640",
+     "ed6a3912b4955241",
+     "5a16ec342b6197a4",
+     "62166fe8e45ee290",
+     "7546d045770873b9",
+     "8a186992f4fbbdc1",
+     "385b19dde5279a05",
+     "a363b995fcbaf7ea",
+     "b1adac417eac65af",
+     "ce137a6fc0617dbe",
+     "beb412807e97b2f9",
+     "3794ce67d0c0745c",
+     "f24a8dfe011260e3",
+     "6701c778933d57fc",
+     "25519089cce87da5",
+     "b7d57495e14a3a0d",
+     "a70fbdc165ec672f",
+     "3e058f1ea5989f70",
+     "253b35334edfb13e",
+     "cf8a386bf0bcb0be",
+     "e4a9044035e2efe3",
+     "2444ada2b67db9e5",
+     "c66902670b11186b",
+     "23c22acb13c944e1",
+     "47e37abdc817dbd5",
+     "85e310f03053bdd4",
+     "71fa9a0c38a0db89",
+     "50e32002a7832b2b",
+     "787288f8e006ff3b",
+     "c7131e1546fb6a44",
+     "0c4cb067f84b4563",
+     "2062fe20c9674ad5",
+     "13d611d57d77748d",
+     "03f85fcfe52ad2b1",
+     "6f8581637472c521",
+     "4718749e3ea3b62d",
+     "2ba5f2d257dbd8a1",
+     "bb05b44d8cd38be8",
+     "30cb11e1b8014f49",
+     "82cae3320713c460",
+     "11da6edb8bc9611b",
+     "0817bf57ba14963b",
+     "76fe060289d63622",
+     "e38130107c2ffa2d",
+     "c55215d17f85312a",
+     "99ca5b63454e64f7",
+     "9f67a197363a84a2",
+     "034a0f57942eb663",
+     "2a9950a6f3b9c976",
+     "f7cfd69ac27fe5d9",
+     "cd45833954960a3f",
+     "2f0327a4a5fd893b",
+     "eab88ff8b9433c36",
+     "817fa81876aaab96",
+     "b8d2c251002cc91b",
+     "32a6b1853a3f47aa",
+     "79f8a6123a38e0bb",
+     "5adc2b55ab987491",
+     "b7d46d58f8e1011a",
+     "cbe1a225beca3978",
+     "f9506346018c93ff",
+     "3d0491a4b58f7435"
+    ]
+   },
+   "16_shades": {
+    "bits": 4,
+    "frames": 8890,
+    "sha256": "9aa02d0dc33f2d8a9ea6ccecbfc1157e7bc4b1daddd90bcfe0b540f67460922d",
+    "per_second": [
+     "be5dc09763fec4f0",
+     "b8d4ab10db990477",
+     "7f96d5aa629c577a",
+     "2bdb80a1a515b118",
+     "377085b74aa44e7c",
+     "4eccede7bf9be374",
+     "4c984385c08cf3d0",
+     "432ec15bfb487c6d",
+     "d966e8b19a87d20a",
+     "68a4ba2a0d9b9e8a",
+     "95734cf761a8ec5c",
+     "c2a6bd29176b1a00",
+     "09c12de83d71ec72",
+     "ecb9da6643bbf165",
+     "e6c33835c5aadc17",
+     "c41f893a080089ec",
+     "d90479ea34d8e1f9",
+     "de2c5bae97b85edd",
+     "a3e8d374b1f15008",
+     "6d984cf1c3d1b8b5",
+     "12fd959a84d14196",
+     "056d70f9ed24e597",
+     "293f89481ba71dba",
+     "1096d5f517c5fdda",
+     "88bec2b0a6e5d10f",
+     "0ecd0b11c7704369",
+     "4e3b3049d3c3337c",
+     "79c8bbd1753bc97c",
+     "09fd36b739bcba79",
+     "de7be392104a859c",
+     "eee3730e5630e77f",
+     "9d19da4b476d07d9",
+     "737980e5d583a36c",
+     "6c539d14476ef0c9",
+     "96da67a255261ece",
+     "699cf77db9f27081",
+     "bb6165cdb70610c4",
+     "c620f39b08c14c44",
+     "174cd1428695817c",
+     "34d702a739922f35",
+     "3c2747f310e65aff",
+     "f9a869628a44b84a",
+     "20a154114922a252",
+     "b4a80a314a93308f",
+     "0d11a86f9235e0b0",
+     "186ed4248b40b36f",
+     "f05ff5f6e97ff01b",
+     "2f7dfda75de0430c",
+     "0c6e59c41e4f9190",
+     "4c17c763dc2c2834",
+     "c3d714f2ffbe94ac",
+     "579aaa599bf42e43",
+     "e65afab01903c504",
+     "c5b719b025814cb0",
+     "026b1bcece525fbd",
+     "5bf3253df6552ceb",
+     "fb562590e6b456af",
+     "376d0564c2f179f5",
+     "75b6dc0c19e5b1fd",
+     "bc6b9d0ecb41f372",
+     "ef71714b0aff67f2",
+     "47211eaa99d29eed",
+     "0a84f67750989c5e",
+     "3fb77b97c515e146",
+     "8fe7d55cadd7eae6",
+     "fa754d1948661738",
+     "6d6b85f928f961fb",
+     "7dd4e3e3d67d13f8",
+     "a08aab133f548269",
+     "928e0118e0772373",
+     "9792f2cc744a4576",
+     "a17a1e66bcf24476",
+     "2fa609c1324d1270",
+     "c3195f6a71b5a9ad",
+     "b354ab2961da557e",
+     "c9401019f0ae0ff4",
+     "e08f05e553070d75",
+     "89b6e4b97d78ad8f",
+     "1f15c1029424809d",
+     "1509b1fd5ebf19d8",
+     "957771560baf1e66",
+     "ff2d2c987b293e0b",
+     "210944e04661e203",
+     "a389cb2215fccc4a",
+     "e7fc3824784370c3",
+     "98c58532e23969eb",
+     "2486ea92d5a48908",
+     "619edcd98aab4f2a",
+     "1d5011337c1e1750",
+     "5b0beded06a360eb",
+     "7b3bafdd701ea8b3",
+     "d59c9f46810cfc56",
+     "3e1393d978888bdb",
+     "0f3c5af44e24a37a",
+     "f0490f2d13c06bfb",
+     "ce99ef38137c7b39",
+     "5ea084957b811338",
+     "9458e61f807fa8dc",
+     "8a72ef051dac7660",
+     "1f3c34f02060b1b3",
+     "846699657a0d8def",
+     "871339a932263863",
+     "b67eaaf49616bce4",
+     "c34fab3cd953f36b",
+     "a7eb12f11732a4da",
+     "869895a2041a0c26",
+     "bcd387a02f2f848d",
+     "554a0d0e1238bf90",
+     "ce7f163a9d40c86b",
+     "6a41f8c6fee6541d",
+     "751ab8946f681dfb",
+     "a7bf2e90dae738ed",
+     "699a3899fb25b215",
+     "7528d08a05ce223c",
+     "6cbdbe3c2659c123",
+     "a27c65ea9381e505",
+     "ff30d2450b5a6a31",
+     "3faee9b82fb20676",
+     "fa765e7d61fc0572",
+     "6087f364a20bc061",
+     "53354f48e3746719",
+     "71ccd5ba4b5ff70f",
+     "2950bc49c3aaf38d",
+     "88a7a0f13a3e911a",
+     "a0a0e8270554dfb4",
+     "00f223b7c55d73f7",
+     "69923e1d920a0567",
+     "169df3140b225cb4",
+     "eba29cdbb0d65038",
+     "3f79d4f9e1085bef",
+     "ce89b68ce4ba5061",
+     "a94f64b035d16e68",
+     "18d75f0cd93cd77b",
+     "2ba627c6d2ad2403",
+     "e9323d09cbc0e08b",
+     "e886a66cc5d741ef",
+     "8a0de15e6def138e",
+     "b1c17654aa31f7bd",
+     "f60dc468dd99ba58",
+     "abd10f4f709b76cb",
+     "4048c46ae6f26c39",
+     "2657b9f313dca3a3",
+     "7470ffc6b35f257a",
+     "b79ba7474f20643c",
+     "a7d614388377c1e8",
+     "23f4066893d96d5c",
+     "91d31e0708ce58ce",
+     "530f7fdcc0f3e16a",
+     "e4bf4579ddb817bf",
+     "5652acdd85c07bf3",
+     "ef349deadf5bf39c",
+     "1477942cf5cdc1ee",
+     "307b385b446a9e4d",
+     "b6f9a4aad6608ce8",
+     "1fb795afc2b225ec",
+     "9720802844adcc3f",
+     "b5bb37d451b00ea9",
+     "0891eeecad857812",
+     "7ce6c239f36a68e5",
+     "140acd1e9768c18a",
+     "0314642f867d6b1e",
+     "0fbff61db11c0fc4",
+     "b46536072360b48f",
+     "b1fe71554e8b2a62",
+     "d54d43dccd8220a8",
+     "8a82fe2df375ec3a",
+     "d1fe6f5f5e22a696",
+     "7e9779a380f207a3",
+     "a8d7e773ae1ab4c5",
+     "43c26625306a5ac8",
+     "8f2ef49cade921f6",
+     "0021cc25a8ec06f3",
+     "b880566afc9075a0",
+     "f538d30e99484f93",
+     "7fe3eba27c403fb0",
+     "c3df913533c2e5b5",
+     "98245c632013afd4",
+     "f2ba35db119d4553"
+    ]
+   }
+  },
+  "audio": {
+   "blocks": 17779,
+   "samples": 8533920,
+   "sha256": "f4c70b563aef8d775451c7437846e5a51f1b60f34414b13acf8b0ef49eb8c2f1",
+   "per_second": [
+    "4b2c110524c7cfee",
+    "d4cc5beb0331b520",
+    "b09cc30865dbbb6f",
+    "13bff148c065e846",
+    "47e14041c9e4562e",
+    "96b866cd0e4a6289",
+    "f1e6d6fbd1f33366",
+    "920ef311f6743d44",
+    "f5d08736b07e1b55",
+    "fa4396501b4f3826",
+    "af5aafc02065f627",
+    "523056b3a11cfc16",
+    "188bb526bc3ce119",
+    "a5c16a7723d782db",
+    "fe7558ef349cb00d",
+    "ef910922b6ecea49",
+    "0ecf163eeb277607",
+    "7b37f7ffde6176c8",
+    "29412352571c5388",
+    "018717111a786907",
+    "1fd34bcc30959886",
+    "ecbba573243be43c",
+    "cc497c42ce2797a0",
+    "87b0c87849897ed8",
+    "fcdf7d6d41d0da7b",
+    "2ea3c61e3f543c9f",
+    "c2366c8d07f9d721",
+    "c0ac133de45e771c",
+    "01d47758f972c844",
+    "cd721a2776d9dfd6",
+    "1959aecc9d6d72cf",
+    "b3a7b2ca44e3c314",
+    "b4803d79faa841d4",
+    "3235b95a051f9802",
+    "c895d0149b0fde1d",
+    "011e525a834f7bd9",
+    "ce2609c1bf5672b9",
+    "3900e1a69994aa41",
+    "4f68e0580e7d5a14",
+    "0d8e741f1a2a6ed1",
+    "4ade435b63368aca",
+    "52991b4fc96c0a91",
+    "76dfe9205d35f30f",
+    "7fae0b9541fe895b",
+    "3e810e69cc93c206",
+    "5324e4d2a63838d9",
+    "b9ed771fac339632",
+    "7cf6239055c08a93",
+    "d3f187a669be2ca3",
+    "2d5016963e5990fb",
+    "33c7e0e6e75e22d9",
+    "1d7246a3291207f9",
+    "0023af3fd6303503",
+    "73316ce7d56104c6",
+    "b319ad88132ff9da",
+    "b996ea46b470db73",
+    "ddb94611487a870f",
+    "0d6ddce26b78365b",
+    "2e6d520c39151814",
+    "43c6887e681aedef",
+    "1fa553605d5c611d",
+    "65ef90b149bd8f53",
+    "2df596536db2665d",
+    "be02fae7e46fe0cc",
+    "01cd145b361e23df",
+    "c5f496955713e31b",
+    "6346d249ab3fa141",
+    "80781a09b6aabca8",
+    "6d65d283b9ab63dc",
+    "9b4d937dbc7936d1",
+    "552770f2cb2ce91e",
+    "f86ce6b468dfa113",
+    "6fc59dd118216cdd",
+    "07ac2346a3b2f21b",
+    "d8fa1fbd246c5dd2",
+    "5fc07567fc42b78c",
+    "6e1ea6a341340a16",
+    "8b327a5414e48b1e",
+    "d10608c913a6fa55",
+    "452d62ae83e28af0",
+    "dadded5a2112c370",
+    "3db22fc81c1477e0",
+    "8ff0f29a025d764c",
+    "479fbb0315cdfb57",
+    "c25b33884032cc53",
+    "2d2082678e57d03f",
+    "c2c0bd861ab31a5f",
+    "16f8a5a0ecfcc004",
+    "53e0c15a65715d0f",
+    "9b1d51c2cf2c80d6",
+    "e537b6ae3c774e3f",
+    "6660d036aa66e22f",
+    "55ca5969021c7eda",
+    "cfac18e4988af25d",
+    "cfbcdc48f786c7af",
+    "00eb0c1b82aca6c4",
+    "8e4679a52afbc981",
+    "17ecbc83094a2a27",
+    "26de2050d7ed2dfd",
+    "f317a7f5efc4580c",
+    "e5332a72ff8f306a",
+    "cc015a1c1a93800c",
+    "742a30810ed0e107",
+    "2331d494c3df896d",
+    "3e3f54dd122d8fdc",
+    "9692e9dbd0bab9d4",
+    "8d84cb984e983805",
+    "ebf204f9053523f6",
+    "1bb0eef03f876158",
+    "efba32db15c2f0af",
+    "5724122c12a4a737",
+    "9c3fffcdd261be93",
+    "6b9c218ed46f0a45",
+    "153e0936e3e055c5",
+    "bf97c3535fab4a1a",
+    "8600ceb8dcb21747",
+    "12c4aea0de6ce4c4",
+    "d774e98e64b72d88",
+    "786d417c9f05f9c7",
+    "275da023b774d6bb",
+    "f459e0af536606f3",
+    "4301d50cdbc20e4b",
+    "ff047512b3a0ff12",
+    "3a4caecf531c9805",
+    "21d01209cdcff7bd",
+    "31a1e0fa08c555e3",
+    "2379422c7c19360f",
+    "ba5e5e4040533a71",
+    "a30dc26dd40fb550",
+    "439410fa981cc896",
+    "2691a00603f6a257",
+    "e4cbc4cd0c694027",
+    "13701d4f20b84107",
+    "7de10462b493b43a",
+    "666e1ae4fcd7c782",
+    "734ce289d08f096b",
+    "f87df601c38dee6d",
+    "e2d608fcb55026fa",
+    "d68dc25a05666278",
+    "f68a92b51956f195",
+    "44d32bf1d9d24280",
+    "261117cd9d057512",
+    "9a4d0adb9a1243e5",
+    "bca5af731a2eea9e",
+    "f587ccae17cbbb1c",
+    "c52d4c9a93a87d3b",
+    "5d89dbe7d969bff8",
+    "56ffeac94f8af1b3",
+    "5d5e8eb938da2a27",
+    "739440a7a9ce5ed8",
+    "df4ea243d749f0ef",
+    "c46224b829be29a1",
+    "a5bfcc7715901147",
+    "5977451217fa19e5",
+    "f78b2c890c120507",
+    "9611726ea6467560",
+    "c236eed178d3c689",
+    "d3f7ab71c88f1aec",
+    "8a10780caed18551",
+    "117560502045731d",
+    "de0d0b0d67f0eae1",
+    "2a7efbad42ff1097",
+    "679d5b28cece3246",
+    "e88327f78528fc3d",
+    "240a51d2e128f11a",
+    "153a1139d170477f",
+    "b868a943e7fa9df2",
+    "b9a011feda7c0a1b",
+    "6b02081239b2c8f8",
+    "4c1eb9abaf29e23e",
+    "7a2c59fd6eda74d0",
+    "8cafd19c1caa11a9",
+    "25d8fb94646cff1a",
+    "55873fecc61a79e8",
+    "7e75a89b615b054d",
+    "75a073d3742344d3",
+    "55873fecc61a79e8",
+    "c7f05e1a7d65cfbb"
+   ]
+  }
+ },
+ "screens": {
+  "ssd1306": {
+   "build": {
+    "screen": "ssd1306",
+    "image": {
+     "bin": "overture-demo.bin",
+     "bin_bytes": 812212,
+     "bin_sha256": "a32432d332e7b4c6ee9050e55706ea3bece53ef1fb57061866be6cff69bbe7dc",
+     "elf_bytes": 791224,
+     "elf_sha256": "b8dc41785578090ebaa6cc3e8fa7ed60bc8c46934f957df7b8097ceeec91ecab"
+    },
+    "sections": {
+     ".text": 5564,
+     ".spare": 22016,
+     ".irom0.text": 746676,
+     ".data": 48,
+     ".bss": 77328
+    },
+    "iram": {
+     "size": 32768,
+     "text": 5564,
+     "spare_for_words": 22016,
+     "free": 5188
+    },
+    "dram": {
+     "size": 81920,
+     "data": 48,
+     "bss": 77328,
+     "bss_end": "0x3fffae40",
+     "free_below_rom_data": 4544,
+     "stack": "starts at 0x3FFFFFF0, above the ROM data; workshop/test/stack-depth.py measures its deepest point"
+    },
+    "flash": {
+     "mapped_window": 1048576,
+     "image_offset": 65536,
+     "irom0_end": "0x402c64b4",
+     "first_free_sector": "0xc7000",
+     "free_mapped_bytes": 233472
+    },
+    "composition": {
+     ".text": {
+      "code": 5557,
+      "padding": 7
+     },
+     ".spare": {
+      "code": 22016
+     },
+     ".irom0.text": {
+      "code": 78209,
+      "padding": 157,
+      "generated_code": 12600,
+      "song": 62282,
+      "timeline": 31848,
+      "asset": 561580
+     },
+     ".data": {
+      "code": 48
+     },
+     ".bss": {
+      "code": 77320,
+      "padding": 4,
+      "timeline": 4
+     },
+     ".comment": {
+      "code": 246,
+      "asset": 19,
+      "song": 38,
+      "timeline": 38
+     },
+     ".xtensa.info": {
+      "code": 56
+     },
+     ".debug_line": {
+      "code": 242
+     },
+     ".debug_info": {
+      "code": 38
+     },
+     ".debug_abbrev": {
+      "code": 20
+     },
+     ".debug_aranges": {
+      "code": 32
+     },
+     ".debug_str": {
+      "code": 121
+     }
+    },
+    "movie_data_in_flash": {
+     "asset": 561580,
+     "song": 62282,
+     "timeline": 31848,
+     "generated_code": 12600,
+     "total": 668310,
+     "note": "bytes in .irom0.text that come from the generated art/songs/cues/story/studio objects"
+    },
+    "mapped_slot": {
+     "free_after_this_image": 233472,
+     "estimate_if_movie_data_moved_out": 901782,
+     "note": "estimate only: a standalone player still needs its loader and runtime accessors (R1-R4)"
+    },
+    "loader_scratch": {
+     "TRACKER_SCRATCH_START": "0u",
+     "bytes": 0,
+     "note": "no movie loader yet; the tracker scratch area is disabled in default builds"
+    },
+    "objects": {
+     "*fill*": {
+      ".text": 7,
+      ".irom0.text": 157,
+      ".bss": 4
+     },
+     "art.o": {
+      ".irom0.text": 561580,
+      ".comment": 19
+     },
+     "audio.o": {
+      ".irom0.text": 823,
+      ".bss": 30836,
+      ".comment": 19
+     },
+     "boot.o": {
+      ".text": 1033,
+      ".irom0.text": 358,
+      ".bss": 1032,
+      ".comment": 18,
+      ".xtensa.info": 56
+     },
+     "cues.o": {
+      ".irom0.text": 1184,
+      ".comment": 19
+     },
+     "encode.o": {
+      ".text": 566,
+      ".irom0.text": 30514,
+      ".data": 4,
+      ".bss": 30476,
+      ".comment": 19
+     },
+     "font.o": {
+      ".irom0.text": 760,
+      ".comment": 19
+     },
+     "grey.o": {
+      ".spare": 8704,
+      ".irom0.text": 1969,
+      ".data": 8,
+      ".bss": 84,
+      ".comment": 19
+     },
+     "libgcc.a(_modsi3.o)": {
+      ".irom0.text": 73,
+      ".debug_line": 242,
+      ".debug_info": 38,
+      ".debug_abbrev": 20,
+      ".debug_aranges": 32,
+      ".debug_str": 121
+     },
+     "main.o": {
+      ".irom0.text": 2079,
+      ".data": 4,
+      ".bss": 12900,
+      ".comment": 19
+     },
+     "oled.o": {
+      ".irom0.text": 642,
+      ".bss": 1048,
+      ".comment": 19
+     },
+     "oled_port.o": {
+      ".irom0.text": 1216,
+      ".bss": 8,
+      ".comment": 19
+     },
+     "player.o": {
+      ".text": 3652,
+      ".irom0.text": 784,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "quant.o": {
+      ".text": 306,
+      ".spare": 1024,
+      ".irom0.text": 832,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "scenes.o": {
+      ".spare": 12288,
+      ".irom0.text": 36506,
+      ".data": 32,
+      ".bss": 104,
+      ".comment": 19
+     },
+     "songs.o": {
+      ".irom0.text": 61098,
+      ".comment": 19
+     },
+     "sounds.o": {
+      ".irom0.text": 478,
+      ".bss": 744,
+      ".comment": 19
+     },
+     "story.o": {
+      ".irom0.text": 4960,
+      ".comment": 19
+     },
+     "studio.o": {
+      ".irom0.text": 39488,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "sync.o": {
+      ".irom0.text": 1175,
+      ".bss": 80,
+      ".comment": 19
+     }
+    }
+   },
+   "profile_build": {
+    "screen": "ssd1306",
+    "image": {
+     "bin": "overture-demo.bin",
+     "bin_bytes": 812416,
+     "bin_sha256": "87e66d49e4d7230ef47b52dfd07f2d73fbab464481b27e8e1784eacdcbbb3145",
+     "elf_bytes": 791508,
+     "elf_sha256": "84eee1cc29fa00b99996aef2e366c760f887b020fdee24959848993c71c73f08"
+    },
+    "sections": {
+     ".text": 5564,
+     ".spare": 22016,
+     ".irom0.text": 746880,
+     ".data": 48,
+     ".bss": 77344
+    },
+    "iram": {
+     "size": 32768,
+     "text": 5564,
+     "spare_for_words": 22016,
+     "free": 5188
+    },
+    "dram": {
+     "size": 81920,
+     "data": 48,
+     "bss": 77344,
+     "bss_end": "0x3fffae50",
+     "free_below_rom_data": 4528,
+     "stack": "starts at 0x3FFFFFF0, above the ROM data; workshop/test/stack-depth.py measures its deepest point"
+    },
+    "flash": {
+     "mapped_window": 1048576,
+     "image_offset": 65536,
+     "irom0_end": "0x402c6580",
+     "first_free_sector": "0xc7000",
+     "free_mapped_bytes": 233472
+    },
+    "composition": {
+     ".text": {
+      "code": 5557,
+      "padding": 7
+     },
+     ".spare": {
+      "code": 22016
+     },
+     ".irom0.text": {
+      "code": 78418,
+      "padding": 152,
+      "generated_code": 12600,
+      "song": 62282,
+      "timeline": 31848,
+      "asset": 561580
+     },
+     ".data": {
+      "code": 48
+     },
+     ".bss": {
+      "code": 77340,
+      "timeline": 4
+     },
+     ".comment": {
+      "code": 246,
+      "asset": 19,
+      "song": 38,
+      "timeline": 38
+     },
+     ".xtensa.info": {
+      "code": 56
+     },
+     ".debug_line": {
+      "code": 242
+     },
+     ".debug_info": {
+      "code": 38
+     },
+     ".debug_abbrev": {
+      "code": 20
+     },
+     ".debug_aranges": {
+      "code": 32
+     },
+     ".debug_str": {
+      "code": 121
+     }
+    },
+    "movie_data_in_flash": {
+     "asset": 561580,
+     "song": 62282,
+     "timeline": 31848,
+     "generated_code": 12600,
+     "total": 668310,
+     "note": "bytes in .irom0.text that come from the generated art/songs/cues/story/studio objects"
+    },
+    "mapped_slot": {
+     "free_after_this_image": 233472,
+     "estimate_if_movie_data_moved_out": 901782,
+     "note": "estimate only: a standalone player still needs its loader and runtime accessors (R1-R4)"
+    },
+    "loader_scratch": {
+     "TRACKER_SCRATCH_START": "0u",
+     "bytes": 0,
+     "note": "no movie loader yet; the tracker scratch area is disabled in default builds"
+    },
+    "objects": {
+     "*fill*": {
+      ".text": 7,
+      ".irom0.text": 152
+     },
+     "art.o": {
+      ".irom0.text": 561580,
+      ".comment": 19
+     },
+     "audio.o": {
+      ".irom0.text": 823,
+      ".bss": 30836,
+      ".comment": 19
+     },
+     "boot.o": {
+      ".text": 1033,
+      ".irom0.text": 358,
+      ".bss": 1032,
+      ".comment": 18,
+      ".xtensa.info": 56
+     },
+     "cues.o": {
+      ".irom0.text": 1184,
+      ".comment": 19
+     },
+     "encode.o": {
+      ".text": 566,
+      ".irom0.text": 30514,
+      ".data": 4,
+      ".bss": 30476,
+      ".comment": 19
+     },
+     "font.o": {
+      ".irom0.text": 760,
+      ".comment": 19
+     },
+     "grey.o": {
+      ".spare": 8704,
+      ".irom0.text": 1969,
+      ".data": 8,
+      ".bss": 84,
+      ".comment": 19
+     },
+     "libgcc.a(_modsi3.o)": {
+      ".irom0.text": 73,
+      ".debug_line": 242,
+      ".debug_info": 38,
+      ".debug_abbrev": 20,
+      ".debug_aranges": 32,
+      ".debug_str": 121
+     },
+     "main.o": {
+      ".irom0.text": 2288,
+      ".data": 4,
+      ".bss": 12920,
+      ".comment": 19
+     },
+     "oled.o": {
+      ".irom0.text": 642,
+      ".bss": 1048,
+      ".comment": 19
+     },
+     "oled_port.o": {
+      ".irom0.text": 1216,
+      ".bss": 8,
+      ".comment": 19
+     },
+     "player.o": {
+      ".text": 3652,
+      ".irom0.text": 784,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "quant.o": {
+      ".text": 306,
+      ".spare": 1024,
+      ".irom0.text": 832,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "scenes.o": {
+      ".spare": 12288,
+      ".irom0.text": 36506,
+      ".data": 32,
+      ".bss": 104,
+      ".comment": 19
+     },
+     "songs.o": {
+      ".irom0.text": 61098,
+      ".comment": 19
+     },
+     "sounds.o": {
+      ".irom0.text": 478,
+      ".bss": 744,
+      ".comment": 19
+     },
+     "story.o": {
+      ".irom0.text": 4960,
+      ".comment": 19
+     },
+     "studio.o": {
+      ".irom0.text": 39488,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "sync.o": {
+      ".irom0.text": 1175,
+      ".bss": 80,
+      ".comment": 19
+     }
+    }
+   },
+   "profile": {
+    "screen": "ssd1306",
+    "frames": 5926,
+    "ignored_next_show_frames": 48,
+    "show_ms": 177500,
+    "first_s": 0.019,
+    "last_s": 177.485,
+    "budget_cycles": 4792320,
+    "mean_pct": 67.808,
+    "p50_pct": 67.089,
+    "p95_pct": 78.507,
+    "p99_pct": 84.532,
+    "peak_pct": 99.658,
+    "peak_at_s": 27.605,
+    "over_budget_frames": 0,
+    "timestamp_reversals": 0,
+    "max_reversal_ms": 0,
+    "mean_stage_pct": {
+     "render": 32.526,
+     "audio": 16.119,
+     "display": 19.163
+    },
+    "slowest_loop_ms": 21.879,
+    "pictures_per_s": 33.392
+   },
+   "stack": {
+    "deepest_stack_bytes": 2160,
+    "lowest_stack_address": "0x3ffff790",
+    "stack_start": "0x3FFFFFF0",
+    "room_above_rom_data": 6032,
+    "floor": "0x3fffe000",
+    "writes_between_bss_and_rom_data": 0,
+    "lowest_free_dram_write": null,
+    "line_profile_dropped_accesses": 129069,
+    "note": "espemu line counters over the whole run; the measured program is the unchanged profile build"
+   },
+   "espemu_report": {
+    "end": "quit",
+    "halt": "",
+    "stage": "app",
+    "boots": 1,
+    "virtual_us": 182000637,
+    "instructions_since_boot": 29119981203,
+    "loop_task_dispatches": 0,
+    "setup_calls": 0,
+    "loop_calls": 0,
+    "loop_calls_all_boots": 0,
+    "uart0_bytes": 327286,
+    "uart1_bytes": 0,
+    "uart0_bytes_on_wire": 327286,
+    "cpu_mhz": 160,
+    "flash_size": 4194304,
+    "chip": "esp8266",
+    "flash_id": 1458415,
+    "hspi_tx_bytes": 118063267,
+    "st7735_pixels": 0,
+    "i2c_tx_bytes": 16550244,
+    "ssd1306_data_bytes": 15553792,
+    "icache": {
+     "model": true,
+     "enabled": true,
+     "spi_emu": true,
+     "size_kib": 32,
+     "misses": 9857317,
+     "data_misses": 5916463,
+     "spi_xfers": 9857317,
+     "data_spi_xfers": 5916463,
+     "spi_bytes": 315434144,
+     "miss_ns": 1900,
+     "stall_us": 18728902,
+     "refused": 0
+    }
+   },
+   "runner": "ubuntu24 20261129.29.1"
+  },
+  "st7735": {
+   "build": {
+    "screen": "st7735",
+    "image": {
+     "bin": "overture-demo-st7735.bin",
+     "bin_bytes": 809272,
+     "bin_sha256": "fe344b712eea6ee86ade2393720d3a78d88038d86c50e0ae03c167ebeec909fb",
+     "elf_bytes": 787644,
+     "elf_sha256": "350e94e6ac484785ca6e141f4d0b4d3d21dda43337bc55d21cbc0e4fd9877328"
+    },
+    "sections": {
+     ".text": 5860,
+     ".spare": 20736,
+     ".irom0.text": 743736,
+     ".data": 40,
+     ".bss": 76224
+    },
+    "iram": {
+     "size": 32768,
+     "text": 5860,
+     "spare_for_words": 20736,
+     "free": 6172
+    },
+    "dram": {
+     "size": 81920,
+     "data": 40,
+     "bss": 76224,
+     "bss_end": "0x3fffa9e8",
+     "free_below_rom_data": 5656,
+     "stack": "starts at 0x3FFFFFF0, above the ROM data; workshop/test/stack-depth.py measures its deepest point"
+    },
+    "flash": {
+     "mapped_window": 1048576,
+     "image_offset": 65536,
+     "irom0_end": "0x402c5938",
+     "first_free_sector": "0xc6000",
+     "free_mapped_bytes": 237568
+    },
+    "composition": {
+     ".text": {
+      "code": 5854,
+      "padding": 6
+     },
+     ".spare": {
+      "code": 20736
+     },
+     ".irom0.text": {
+      "code": 75271,
+      "padding": 151,
+      "generated_code": 12604,
+      "song": 62282,
+      "timeline": 31848,
+      "asset": 561580
+     },
+     ".data": {
+      "code": 40
+     },
+     ".bss": {
+      "code": 76216,
+      "padding": 4,
+      "timeline": 4
+     },
+     ".comment": {
+      "code": 189,
+      "asset": 19,
+      "song": 38,
+      "timeline": 38
+     },
+     ".xtensa.info": {
+      "code": 56
+     },
+     ".debug_line": {
+      "code": 242
+     },
+     ".debug_info": {
+      "code": 38
+     },
+     ".debug_abbrev": {
+      "code": 20
+     },
+     ".debug_aranges": {
+      "code": 32
+     },
+     ".debug_str": {
+      "code": 121
+     }
+    },
+    "movie_data_in_flash": {
+     "asset": 561580,
+     "song": 62282,
+     "timeline": 31848,
+     "generated_code": 12604,
+     "total": 668314,
+     "note": "bytes in .irom0.text that come from the generated art/songs/cues/story/studio objects"
+    },
+    "mapped_slot": {
+     "free_after_this_image": 237568,
+     "estimate_if_movie_data_moved_out": 905882,
+     "note": "estimate only: a standalone player still needs its loader and runtime accessors (R1-R4)"
+    },
+    "loader_scratch": {
+     "TRACKER_SCRATCH_START": "0u",
+     "bytes": 0,
+     "note": "no movie loader yet; the tracker scratch area is disabled in default builds"
+    },
+    "objects": {
+     "*fill*": {
+      ".text": 6,
+      ".irom0.text": 151,
+      ".bss": 4
+     },
+     "art.o": {
+      ".irom0.text": 561580,
+      ".comment": 19
+     },
+     "audio.o": {
+      ".irom0.text": 823,
+      ".bss": 30836,
+      ".comment": 19
+     },
+     "boot.o": {
+      ".text": 1033,
+      ".irom0.text": 358,
+      ".bss": 1032,
+      ".comment": 18,
+      ".xtensa.info": 56
+     },
+     "cues.o": {
+      ".irom0.text": 1184,
+      ".comment": 19
+     },
+     "encode.o": {
+      ".text": 566,
+      ".irom0.text": 30514,
+      ".data": 4,
+      ".bss": 30476,
+      ".comment": 19
+     },
+     "font.o": {
+      ".irom0.text": 760,
+      ".comment": 19
+     },
+     "libgcc.a(_modsi3.o)": {
+      ".irom0.text": 73,
+      ".debug_line": 242,
+      ".debug_info": 38,
+      ".debug_abbrev": 20,
+      ".debug_aranges": 32,
+      ".debug_str": 121
+     },
+     "main.o": {
+      ".irom0.text": 1708,
+      ".data": 4,
+      ".bss": 12900,
+      ".comment": 19
+     },
+     "player.o": {
+      ".text": 3652,
+      ".irom0.text": 784,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "scenes.o": {
+      ".spare": 12288,
+      ".irom0.text": 36510,
+      ".data": 32,
+      ".bss": 104,
+      ".comment": 19
+     },
+     "songs.o": {
+      ".irom0.text": 61098,
+      ".comment": 19
+     },
+     "sounds.o": {
+      ".irom0.text": 478,
+      ".bss": 744,
+      ".comment": 19
+     },
+     "story.o": {
+      ".irom0.text": 4960,
+      ".comment": 19
+     },
+     "studio.o": {
+      ".irom0.text": 39492,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "sync.o": {
+      ".irom0.text": 1175,
+      ".bss": 80,
+      ".comment": 19
+     },
+     "tft.o": {
+      ".text": 603,
+      ".spare": 8448,
+      ".irom0.text": 2088,
+      ".bss": 40,
+      ".comment": 19
+     }
+    }
+   },
+   "profile_build": {
+    "screen": "st7735",
+    "image": {
+     "bin": "overture-demo-st7735.bin",
+     "bin_bytes": 809528,
+     "bin_sha256": "1ea45c1b108105b96490d8d6d586b3fa04ad93380e5ae703735097ad3b03bf06",
+     "elf_bytes": 787940,
+     "elf_sha256": "b43fee48451b9e1770b1ab542e8a9be3bac52c17bae7a94594933da07c54240e"
+    },
+    "sections": {
+     ".text": 5860,
+     ".spare": 20736,
+     ".irom0.text": 743992,
+     ".data": 40,
+     ".bss": 76232
+    },
+    "iram": {
+     "size": 32768,
+     "text": 5860,
+     "spare_for_words": 20736,
+     "free": 6172
+    },
+    "dram": {
+     "size": 81920,
+     "data": 40,
+     "bss": 76232,
+     "bss_end": "0x3fffa9f0",
+     "free_below_rom_data": 5648,
+     "stack": "starts at 0x3FFFFFF0, above the ROM data; workshop/test/stack-depth.py measures its deepest point"
+    },
+    "flash": {
+     "mapped_window": 1048576,
+     "image_offset": 65536,
+     "irom0_end": "0x402c5a38",
+     "first_free_sector": "0xc6000",
+     "free_mapped_bytes": 237568
+    },
+    "composition": {
+     ".text": {
+      "code": 5854,
+      "padding": 6
+     },
+     ".spare": {
+      "code": 20736
+     },
+     ".irom0.text": {
+      "code": 75532,
+      "padding": 146,
+      "generated_code": 12604,
+      "song": 62282,
+      "timeline": 31848,
+      "asset": 561580
+     },
+     ".data": {
+      "code": 40
+     },
+     ".bss": {
+      "code": 76228,
+      "timeline": 4
+     },
+     ".comment": {
+      "code": 189,
+      "asset": 19,
+      "song": 38,
+      "timeline": 38
+     },
+     ".xtensa.info": {
+      "code": 56
+     },
+     ".debug_line": {
+      "code": 242
+     },
+     ".debug_info": {
+      "code": 38
+     },
+     ".debug_abbrev": {
+      "code": 20
+     },
+     ".debug_aranges": {
+      "code": 32
+     },
+     ".debug_str": {
+      "code": 121
+     }
+    },
+    "movie_data_in_flash": {
+     "asset": 561580,
+     "song": 62282,
+     "timeline": 31848,
+     "generated_code": 12604,
+     "total": 668314,
+     "note": "bytes in .irom0.text that come from the generated art/songs/cues/story/studio objects"
+    },
+    "mapped_slot": {
+     "free_after_this_image": 237568,
+     "estimate_if_movie_data_moved_out": 905882,
+     "note": "estimate only: a standalone player still needs its loader and runtime accessors (R1-R4)"
+    },
+    "loader_scratch": {
+     "TRACKER_SCRATCH_START": "0u",
+     "bytes": 0,
+     "note": "no movie loader yet; the tracker scratch area is disabled in default builds"
+    },
+    "objects": {
+     "*fill*": {
+      ".text": 6,
+      ".irom0.text": 146
+     },
+     "art.o": {
+      ".irom0.text": 561580,
+      ".comment": 19
+     },
+     "audio.o": {
+      ".irom0.text": 823,
+      ".bss": 30836,
+      ".comment": 19
+     },
+     "boot.o": {
+      ".text": 1033,
+      ".irom0.text": 358,
+      ".bss": 1032,
+      ".comment": 18,
+      ".xtensa.info": 56
+     },
+     "cues.o": {
+      ".irom0.text": 1184,
+      ".comment": 19
+     },
+     "encode.o": {
+      ".text": 566,
+      ".irom0.text": 30514,
+      ".data": 4,
+      ".bss": 30476,
+      ".comment": 19
+     },
+     "font.o": {
+      ".irom0.text": 760,
+      ".comment": 19
+     },
+     "libgcc.a(_modsi3.o)": {
+      ".irom0.text": 73,
+      ".debug_line": 242,
+      ".debug_info": 38,
+      ".debug_abbrev": 20,
+      ".debug_aranges": 32,
+      ".debug_str": 121
+     },
+     "main.o": {
+      ".irom0.text": 1969,
+      ".data": 4,
+      ".bss": 12912,
+      ".comment": 19
+     },
+     "player.o": {
+      ".text": 3652,
+      ".irom0.text": 784,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "scenes.o": {
+      ".spare": 12288,
+      ".irom0.text": 36510,
+      ".data": 32,
+      ".bss": 104,
+      ".comment": 19
+     },
+     "songs.o": {
+      ".irom0.text": 61098,
+      ".comment": 19
+     },
+     "sounds.o": {
+      ".irom0.text": 478,
+      ".bss": 744,
+      ".comment": 19
+     },
+     "story.o": {
+      ".irom0.text": 4960,
+      ".comment": 19
+     },
+     "studio.o": {
+      ".irom0.text": 39492,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "sync.o": {
+      ".irom0.text": 1175,
+      ".bss": 80,
+      ".comment": 19
+     },
+     "tft.o": {
+      ".text": 603,
+      ".spare": 8448,
+      ".irom0.text": 2088,
+      ".bss": 40,
+      ".comment": 19
+     }
+    }
+   },
+   "profile": {
+    "screen": "st7735",
+    "frames": 13167,
+    "ignored_next_show_frames": 75,
+    "show_ms": 177500,
+    "first_s": 0.0,
+    "last_s": 177.495,
+    "budget_cycles": 4792320,
+    "mean_pct": 44.753,
+    "p50_pct": 43.346,
+    "p95_pct": 55.812,
+    "p99_pct": 65.128,
+    "peak_pct": 88.911,
+    "peak_at_s": 111.94,
+    "over_budget_frames": 0,
+    "timestamp_reversals": 0,
+    "max_reversal_ms": 0,
+    "mean_stage_pct": {
+     "render": 26.611,
+     "audio": 7.405,
+     "display": 10.736
+    },
+    "slowest_loop_ms": 26.652,
+    "pictures_per_s": 74.182
+   },
+   "stack": {
+    "deepest_stack_bytes": 2096,
+    "lowest_stack_address": "0x3ffff7d0",
+    "stack_start": "0x3FFFFFF0",
+    "room_above_rom_data": 6096,
+    "floor": "0x3fffe000",
+    "writes_between_bss_and_rom_data": 0,
+    "lowest_free_dram_write": null,
+    "line_profile_dropped_accesses": 2062,
+    "note": "espemu line counters over the whole run; the measured program is the unchanged profile build"
+   },
+   "espemu_report": {
+    "end": "quit",
+    "halt": "",
+    "stage": "app",
+    "boots": 1,
+    "virtual_us": 182000835,
+    "instructions_since_boot": 29120014579,
+    "loop_task_dispatches": 0,
+    "setup_calls": 0,
+    "loop_calls": 0,
+    "loop_calls_all_boots": 0,
+    "uart0_bytes": 710795,
+    "uart1_bytes": 0,
+    "uart0_bytes_on_wire": 710795,
+    "cpu_mhz": 160,
+    "flash_size": 4194304,
+    "chip": "esp8266",
+    "flash_id": 1458415,
+    "hspi_tx_bytes": 223038286,
+    "st7735_pixels": 111444320,
+    "i2c_tx_bytes": 0,
+    "ssd1306_data_bytes": 0,
+    "icache": {
+     "model": true,
+     "enabled": true,
+     "spi_emu": true,
+     "size_kib": 32,
+     "misses": 18586021,
+     "data_misses": 11948549,
+     "spi_xfers": 18586021,
+     "data_spi_xfers": 11948549,
+     "spi_bytes": 594752672,
+     "miss_ns": 1900,
+     "stall_us": 35313439,
+     "refused": 0
+    }
+   },
+   "runner": "ubuntu24 20261129.29.1"
+  },
+  "ili9341": {
+   "build": {
+    "screen": "ili9341",
+    "image": {
+     "bin": "overture-demo-ili9341.bin",
+     "bin_bytes": 809372,
+     "bin_sha256": "30c914058ce5eb9a255cdaf7655f9d587d6cf071d75edd1397ab84c44ebf0c54",
+     "elf_bytes": 787868,
+     "elf_sha256": "1d9c1f86c6d68b1d337087d02a97e7fc92137516a5c9abbb3805c94c08981990"
+    },
+    "sections": {
+     ".text": 5860,
+     ".spare": 20736,
+     ".irom0.text": 743836,
+     ".data": 40,
+     ".bss": 76224
+    },
+    "iram": {
+     "size": 32768,
+     "text": 5860,
+     "spare_for_words": 20736,
+     "free": 6172
+    },
+    "dram": {
+     "size": 81920,
+     "data": 40,
+     "bss": 76224,
+     "bss_end": "0x3fffa9e8",
+     "free_below_rom_data": 5656,
+     "stack": "starts at 0x3FFFFFF0, above the ROM data; workshop/test/stack-depth.py measures its deepest point"
+    },
+    "flash": {
+     "mapped_window": 1048576,
+     "image_offset": 65536,
+     "irom0_end": "0x402c599c",
+     "first_free_sector": "0xc6000",
+     "free_mapped_bytes": 237568
+    },
+    "composition": {
+     ".text": {
+      "code": 5855,
+      "padding": 5
+     },
+     ".spare": {
+      "code": 20736
+     },
+     ".irom0.text": {
+      "code": 75358,
+      "padding": 164,
+      "generated_code": 12604,
+      "song": 62282,
+      "timeline": 31848,
+      "asset": 561580
+     },
+     ".data": {
+      "code": 40
+     },
+     ".bss": {
+      "code": 76216,
+      "padding": 4,
+      "timeline": 4
+     },
+     ".comment": {
+      "code": 189,
+      "asset": 19,
+      "song": 38,
+      "timeline": 38
+     },
+     ".xtensa.info": {
+      "code": 56
+     },
+     ".debug_line": {
+      "code": 242
+     },
+     ".debug_info": {
+      "code": 38
+     },
+     ".debug_abbrev": {
+      "code": 20
+     },
+     ".debug_aranges": {
+      "code": 32
+     },
+     ".debug_str": {
+      "code": 121
+     }
+    },
+    "movie_data_in_flash": {
+     "asset": 561580,
+     "song": 62282,
+     "timeline": 31848,
+     "generated_code": 12604,
+     "total": 668314,
+     "note": "bytes in .irom0.text that come from the generated art/songs/cues/story/studio objects"
+    },
+    "mapped_slot": {
+     "free_after_this_image": 237568,
+     "estimate_if_movie_data_moved_out": 905882,
+     "note": "estimate only: a standalone player still needs its loader and runtime accessors (R1-R4)"
+    },
+    "loader_scratch": {
+     "TRACKER_SCRATCH_START": "0u",
+     "bytes": 0,
+     "note": "no movie loader yet; the tracker scratch area is disabled in default builds"
+    },
+    "objects": {
+     "*fill*": {
+      ".text": 5,
+      ".irom0.text": 164,
+      ".bss": 4
+     },
+     "art.o": {
+      ".irom0.text": 561580,
+      ".comment": 19
+     },
+     "audio.o": {
+      ".irom0.text": 823,
+      ".bss": 30836,
+      ".comment": 19
+     },
+     "boot.o": {
+      ".text": 1033,
+      ".irom0.text": 358,
+      ".bss": 1032,
+      ".comment": 18,
+      ".xtensa.info": 56
+     },
+     "cues.o": {
+      ".irom0.text": 1184,
+      ".comment": 19
+     },
+     "encode.o": {
+      ".text": 566,
+      ".irom0.text": 30514,
+      ".data": 4,
+      ".bss": 30476,
+      ".comment": 19
+     },
+     "font.o": {
+      ".irom0.text": 760,
+      ".comment": 19
+     },
+     "libgcc.a(_modsi3.o)": {
+      ".irom0.text": 73,
+      ".debug_line": 242,
+      ".debug_info": 38,
+      ".debug_abbrev": 20,
+      ".debug_aranges": 32,
+      ".debug_str": 121
+     },
+     "main.o": {
+      ".irom0.text": 1712,
+      ".data": 4,
+      ".bss": 12900,
+      ".comment": 19
+     },
+     "player.o": {
+      ".text": 3652,
+      ".irom0.text": 784,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "scenes.o": {
+      ".spare": 12288,
+      ".irom0.text": 36510,
+      ".data": 32,
+      ".bss": 104,
+      ".comment": 19
+     },
+     "songs.o": {
+      ".irom0.text": 61098,
+      ".comment": 19
+     },
+     "sounds.o": {
+      ".irom0.text": 478,
+      ".bss": 744,
+      ".comment": 19
+     },
+     "story.o": {
+      ".irom0.text": 4960,
+      ".comment": 19
+     },
+     "studio.o": {
+      ".irom0.text": 39492,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "sync.o": {
+      ".irom0.text": 1175,
+      ".bss": 80,
+      ".comment": 19
+     },
+     "tft.o": {
+      ".text": 604,
+      ".spare": 8448,
+      ".irom0.text": 2171,
+      ".bss": 40,
+      ".comment": 19
+     }
+    }
+   },
+   "profile_build": {
+    "screen": "ili9341",
+    "image": {
+     "bin": "overture-demo-ili9341.bin",
+     "bin_bytes": 809628,
+     "bin_sha256": "4caac927c29b593c44cb5b7da92d594aba94b0b281a91fed38b209ded1ac14cd",
+     "elf_bytes": 788168,
+     "elf_sha256": "c119958e294d37677e7c1691d634c590c5d5823e5f9c1d00fbdedfba66be9b53"
+    },
+    "sections": {
+     ".text": 5860,
+     ".spare": 20736,
+     ".irom0.text": 744092,
+     ".data": 40,
+     ".bss": 76232
+    },
+    "iram": {
+     "size": 32768,
+     "text": 5860,
+     "spare_for_words": 20736,
+     "free": 6172
+    },
+    "dram": {
+     "size": 81920,
+     "data": 40,
+     "bss": 76232,
+     "bss_end": "0x3fffa9f0",
+     "free_below_rom_data": 5648,
+     "stack": "starts at 0x3FFFFFF0, above the ROM data; workshop/test/stack-depth.py measures its deepest point"
+    },
+    "flash": {
+     "mapped_window": 1048576,
+     "image_offset": 65536,
+     "irom0_end": "0x402c5a9c",
+     "first_free_sector": "0xc6000",
+     "free_mapped_bytes": 237568
+    },
+    "composition": {
+     ".text": {
+      "code": 5855,
+      "padding": 5
+     },
+     ".spare": {
+      "code": 20736
+     },
+     ".irom0.text": {
+      "code": 75619,
+      "padding": 159,
+      "generated_code": 12604,
+      "song": 62282,
+      "timeline": 31848,
+      "asset": 561580
+     },
+     ".data": {
+      "code": 40
+     },
+     ".bss": {
+      "code": 76228,
+      "timeline": 4
+     },
+     ".comment": {
+      "code": 189,
+      "asset": 19,
+      "song": 38,
+      "timeline": 38
+     },
+     ".xtensa.info": {
+      "code": 56
+     },
+     ".debug_line": {
+      "code": 242
+     },
+     ".debug_info": {
+      "code": 38
+     },
+     ".debug_abbrev": {
+      "code": 20
+     },
+     ".debug_aranges": {
+      "code": 32
+     },
+     ".debug_str": {
+      "code": 121
+     }
+    },
+    "movie_data_in_flash": {
+     "asset": 561580,
+     "song": 62282,
+     "timeline": 31848,
+     "generated_code": 12604,
+     "total": 668314,
+     "note": "bytes in .irom0.text that come from the generated art/songs/cues/story/studio objects"
+    },
+    "mapped_slot": {
+     "free_after_this_image": 237568,
+     "estimate_if_movie_data_moved_out": 905882,
+     "note": "estimate only: a standalone player still needs its loader and runtime accessors (R1-R4)"
+    },
+    "loader_scratch": {
+     "TRACKER_SCRATCH_START": "0u",
+     "bytes": 0,
+     "note": "no movie loader yet; the tracker scratch area is disabled in default builds"
+    },
+    "objects": {
+     "*fill*": {
+      ".text": 5,
+      ".irom0.text": 159
+     },
+     "art.o": {
+      ".irom0.text": 561580,
+      ".comment": 19
+     },
+     "audio.o": {
+      ".irom0.text": 823,
+      ".bss": 30836,
+      ".comment": 19
+     },
+     "boot.o": {
+      ".text": 1033,
+      ".irom0.text": 358,
+      ".bss": 1032,
+      ".comment": 18,
+      ".xtensa.info": 56
+     },
+     "cues.o": {
+      ".irom0.text": 1184,
+      ".comment": 19
+     },
+     "encode.o": {
+      ".text": 566,
+      ".irom0.text": 30514,
+      ".data": 4,
+      ".bss": 30476,
+      ".comment": 19
+     },
+     "font.o": {
+      ".irom0.text": 760,
+      ".comment": 19
+     },
+     "libgcc.a(_modsi3.o)": {
+      ".irom0.text": 73,
+      ".debug_line": 242,
+      ".debug_info": 38,
+      ".debug_abbrev": 20,
+      ".debug_aranges": 32,
+      ".debug_str": 121
+     },
+     "main.o": {
+      ".irom0.text": 1973,
+      ".data": 4,
+      ".bss": 12912,
+      ".comment": 19
+     },
+     "player.o": {
+      ".text": 3652,
+      ".irom0.text": 784,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "scenes.o": {
+      ".spare": 12288,
+      ".irom0.text": 36510,
+      ".data": 32,
+      ".bss": 104,
+      ".comment": 19
+     },
+     "songs.o": {
+      ".irom0.text": 61098,
+      ".comment": 19
+     },
+     "sounds.o": {
+      ".irom0.text": 478,
+      ".bss": 744,
+      ".comment": 19
+     },
+     "story.o": {
+      ".irom0.text": 4960,
+      ".comment": 19
+     },
+     "studio.o": {
+      ".irom0.text": 39492,
+      ".bss": 4,
+      ".comment": 19
+     },
+     "sync.o": {
+      ".irom0.text": 1175,
+      ".bss": 80,
+      ".comment": 19
+     },
+     "tft.o": {
+      ".text": 604,
+      ".spare": 8448,
+      ".irom0.text": 2171,
+      ".bss": 40,
+      ".comment": 19
+     }
+    }
+   },
+   "profile": {
+    "screen": "ili9341",
+    "frames": 6548,
+    "ignored_next_show_frames": 40,
+    "show_ms": 177500,
+    "first_s": 0.0,
+    "last_s": 177.495,
+    "budget_cycles": 4792320,
+    "mean_pct": 90.244,
+    "p50_pct": 90.038,
+    "p95_pct": 100.362,
+    "p99_pct": 107.259,
+    "peak_pct": 118.054,
+    "peak_at_s": 64.955,
+    "over_budget_frames": 365,
+    "timestamp_reversals": 1494,
+    "max_reversal_ms": 130,
+    "mean_stage_pct": {
+     "render": 27.044,
+     "audio": 14.558,
+     "display": 48.642
+    },
+    "slowest_loop_ms": 35.381,
+    "pictures_per_s": 36.891
+   },
+   "stack": {
+    "deepest_stack_bytes": 2080,
+    "lowest_stack_address": "0x3ffff7e0",
+    "stack_start": "0x3FFFFFF0",
+    "room_above_rom_data": 6112,
+    "floor": "0x3fffe000",
+    "writes_between_bss_and_rom_data": 0,
+    "lowest_free_dram_write": null,
+    "line_profile_dropped_accesses": 3912,
+    "note": "espemu line counters over the whole run; the measured program is the unchanged profile build"
+   },
+   "espemu_report": {
+    "end": "quit",
+    "halt": "",
+    "stage": "app",
+    "boots": 1,
+    "virtual_us": 182000253,
+    "instructions_since_boot": 29119921388,
+    "loop_task_dispatches": 0,
+    "setup_calls": 0,
+    "loop_calls": 0,
+    "loop_calls_all_boots": 0,
+    "uart0_bytes": 361525,
+    "uart1_bytes": 0,
+    "uart0_bytes_on_wire": 361525,
+    "cpu_mhz": 160,
+    "flash_size": 4194304,
+    "chip": "esp8266",
+    "flash_id": 1458415,
+    "hspi_tx_bytes": 442334413,
+    "st7735_pixels": 221130080,
+    "i2c_tx_bytes": 0,
+    "ssd1306_data_bytes": 0,
+    "icache": {
+     "model": true,
+     "enabled": true,
+     "spi_emu": true,
+     "size_kib": 32,
+     "misses": 9550206,
+     "data_misses": 6108324,
+     "spi_xfers": 9550206,
+     "data_spi_xfers": 6108324,
+     "spi_bytes": 305606592,
+     "miss_ns": 1900,
+     "stall_us": 18145391,
+     "refused": 0
+    }
+   },
+   "runner": "ubuntu24 20261129.29.1"
+  }
+ }
+}
