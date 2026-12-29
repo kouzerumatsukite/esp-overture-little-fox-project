@@ -1,4 +1,4 @@
-// Opens a movie package (.espmovie): checks it, then points the view of engine/movie.h at it. The bytes stay where they are
+// Opens a movie package (.tlfsmovie): checks it, then points the view of engine/movie.h at it. The bytes stay where they are
 // (memory on the PC, mapped flash on the chip); only the active song and bank headers are copied, because the player wants Song with pointers.
 // Nothing here writes into the movie, and a movie that fails a check changes nothing. docs/espmovie-format.md has the layout.
 #include "movie.h"

@@ -30,7 +30,7 @@ try {
   const original = fs.readFileSync(file);
   let tests = 0;
   function run(b, name, duration = '0') {
-    const bin = path.join(root, name + '.espmovie');
+    const bin = path.join(root, name + '.tlfsmovie');
     fs.writeFileSync(bin, b);
     return spawnSync(host, ['--movie', bin, path.join(root, 'v'), path.join(root, 'a'), '0', '0', duration], {encoding: 'utf8'});
   }
@@ -45,6 +45,7 @@ try {
   }
   const field = (tag, index, value) => b => change(b, tag, s => put(b, s.table, index, value));
   const child = (tag, offsetField, index, value) => b => change(b, tag, s => put(b, word(b, s.table, offsetField), index, value));
+  reject('old-draft-magic', b => put(b, 0, 0, 0x564d5345), 'it is no movie');
   reject('past-eof', b => put(b, 64, 2, 0xfffffffc), 'list of sections');
   reject('overflow-span', b => put(b, 64, 3, 0xfffffffc), 'list of sections');
   reject('unknown-required', b => put(b, 64, 0, tagWord('ZZZZ')), 'a section is broken');

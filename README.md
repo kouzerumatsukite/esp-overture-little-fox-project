@@ -1,8 +1,12 @@
 # Overture for a Small Fox
 
+**TLFS — The Little Fox Show** is the movie engine, Studio, player and shared asset format family. *Overture for a Small Fox* is its first show. ESP8266/ESP32 describe hardware targets, not the format namespace.
+
+New project exports use `.tlfs.json`; existing `.fox.json` projects remain readable. The draft playback formats are `.tlfsmovie` (TLFM), `.tlfsref` (TLFR), `.tlfslib` (TLFL) and headerless `.tlfsobj` shared objects. Re-export old draft binary packages and libraries from editable sources; renaming alone is not sufficient. Tracker `.esptm` and `.esptb` are unchanged.
+
 The beginning of a game that does not exist yet, for an **ESP8266** and a small **OLED**. Three minutes, sixteen voices of music, one small golden fox who follows a tune into a dark wood.
 
-**[▶ Play it in your browser](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/)**, with the original art, and change anything you like in the Fox studio.
+**[▶ Play it in your browser](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/)**, with the original art, and change anything you like in the TLFS Studio.
 
 ![Stills from the demo](docs/stills.png)
 
@@ -48,7 +52,7 @@ The same demo also runs on an **ILI9341** (320 × 240, twice as big) or an **ST7
 | TFT VCC, LED, GND | 3V3, 3V3, GND |
 | Sound | GPIO3 (RX) |
 
-A tap on FLASH gives other colours: warm light, yellow and blue as on the OLED, or white. Panels differ, so these can be changed when building: `TFT_SPI_DIV=4` (the speed, 80 MHz divided by it: try a bigger one if dots are wrong), `TFT_FLIP=1` (upside down), `TFT_RGB=1` (red and blue swapped), `TFT_INVERT=1` (light shown as dark), `TFT_X_OFF` and `TFT_Y_OFF` (ST7735 panels that begin a dot or two in), `TFT_DC` and `TFT_RST` (4, 5 or 12). The Fox studio shows it as the chip does: choose **ILI9341** or **ST7735, as the chip shows it** in the tab Show. It has not run on a real TFT yet.
+A tap on FLASH gives other colours: warm light, yellow and blue as on the OLED, or white. Panels differ, so these can be changed when building: `TFT_SPI_DIV=4` (the speed, 80 MHz divided by it: try a bigger one if dots are wrong), `TFT_FLIP=1` (upside down), `TFT_RGB=1` (red and blue swapped), `TFT_INVERT=1` (light shown as dark), `TFT_X_OFF` and `TFT_Y_OFF` (ST7735 panels that begin a dot or two in), `TFT_DC` and `TFT_RST` (4, 5 or 12). The TLFS Studio shows it as the chip does: choose **ILI9341** or **ST7735, as the chip shows it** in the tab Show. It has not run on a real TFT yet.
 
 ## Build it
 
@@ -60,19 +64,19 @@ Needs `xtensa-lx106-elf-gcc`, esptool, node, and python3 with numpy, opencv-pyth
 
 ### The show as a movie package
 
-`./build.sh` also writes the show as plain content (`build/overture/movie/`), and `node studio/export-movie.mjs build/overture` packs it into one file, `build/overture/overture.espmovie`: pictures, parts, the world, beats, story, the scenes of the Fox studio and the songs, without any C. `MOVIE=1 ./build.sh` builds the same firmware with that package inside it instead of the generated C; `MOVIE=1 PC=1 ./build.sh` does the same for the PC. `./workshop/test/movie-parity.sh` plays the whole show both ways and checks that every picture and every sample is the same. The format is in [docs/espmovie-format.md](docs/espmovie-format.md), the plan towards a player that loads movies by itself in the [roadmap](ROADMAP.md). The normal build stays as it was.
+`./build.sh` also writes the show as plain content (`build/overture/movie/`), and `node studio/export-movie.mjs build/overture` packs it into one file, `build/overture/overture.tlfsmovie`: pictures, parts, the world, beats, story, the scenes of the TLFS Studio and the songs, without any C. `MOVIE=1 ./build.sh` builds the same firmware with that package inside it instead of the generated C; `MOVIE=1 PC=1 ./build.sh` does the same for the PC. `./workshop/test/movie-parity.sh` plays the whole show both ways and checks that every picture and every sample is the same. The format is in [docs/espmovie-format.md](docs/espmovie-format.md), the plan towards a player that loads movies by itself in the [roadmap](ROADMAP.md). The normal build stays as it was.
 
-For **movie development** use a directory with separate JSON files for pictures, parts, joints, scenes, story and songs. For **optimized playback** repack it into one deterministic binary. The original Fox Studio and Macro Tracker projects remain the highest-level editable source.
+For **movie development** use a directory with separate JSON files for pictures, parts, joints, scenes, story and songs. For **optimized playback** repack it into one deterministic binary. The original TLFS Studio and Macro Tracker projects remain the highest-level editable source.
 
 ```sh
 # Generate the stock development folder (new/empty directory).
 PC=1 ./build.sh
 node studio/export-movie.mjs build/overture --unpacked build/movie-dev
 # After editing an individual file, repack without regenerating artwork or C.
-node studio/export-movie.mjs --from-unpacked build/movie-dev --out build/edited.espmovie
+node studio/export-movie.mjs --from-unpacked build/movie-dev --out build/edited.tlfsmovie
 # Build the PC player once, then test any trusted development package.
 PC=1 MOVIE=1 ./build.sh
-build/overture/host --movie build/edited.espmovie video.raw sound.raw 0
+build/overture/host --movie build/edited.tlfsmovie video.raw sound.raw 0
 ```
 
 The folder is normalized JSON, not a replacement for the original artwork or Studio projects. Direct LittleFS folder loading and the no-recompile device activation path are still planned; the embedded build is not yet a standalone device player.
@@ -101,7 +105,7 @@ The build shares identical rows of sprite pixels by default. Use `PACK_ROWS=0 ./
 No C needed for these, just build again:
 
 - [`overture/world.txt`](overture/world.txt) is the map, a letter for every tile.
-- **Story and scenes** are one project of the [Fox studio](studio), [`overture/studio/overture.fox.json`](overture/studio). Open [`studio/index.html`](studio) in a browser: the tab **Show** plays the whole demo with its music, and every change can be seen at once, because the page runs the same C code as the chip. **Full art** shows it with the original drawings, in colour and eight times as big. When you like it, export the whole project and run `./build.sh overture.fox.json`. Times are beats of the song, so the story slows down and rushes with the orchestra.
+- **Story and scenes** are one project of the [TLFS Studio](studio), [`overture/studio/overture.fox.json`](overture/studio). Open [`studio/index.html`](studio) in a browser: the tab **Show** plays the whole demo with its music, and every change can be seen at once, because the page runs the same C code as the chip. **Full art** shows it with the original drawings, in colour and eight times as big. When you like it, export the whole project and run `./build.sh overture.fox.json`. Times are beats of the song, so the story slows down and rushes with the orchestra.
 - **Your own song:** the studio opens `.esptm` files of the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker) and starts a new show for them, which builds for the chip in the same way. A scene can bring a song of its own, and a file of macros becomes a box of [sounds](studio#sounds) for the timeline.
 - [`overture/art/`](overture/art) has every picture as a PNG with transparency, frames side by side. `FRAMES` in `overture/gen.py` says how many.
 - Foxes who trot, run or walk on slopes are built from **parts**: head, tail, scarf, halo and a body for every step (`PARTS` in `gen.py`, and `overture/joints.json` for where they go). Kouzy runs happily and scared on the same legs, and CutieDot borrows his body, tail and halo in her own shades. Every different face has its own picture.
@@ -110,11 +114,11 @@ The orchestra: a fox plays the violin, a rabbit the cello, a badger the bass, a 
 
 ## Roadmap: a reusable movie player
 
-The next major milestone is to separate the firmware from its movie data, so Fox Studio can export an `.espmovie` package and update the scenes, artwork and music on LittleFS without recompiling the player. See the [roadmap](ROADMAP.md), [playback format design](docs/espmovie-format.md) and [content loader design](docs/content-loader.md). These are proposed milestones, not available firmware features yet.
+The next major milestone is to separate the firmware from its movie data, so TLFS Studio can export an `.tlfsmovie` package and update the scenes, artwork and music on LittleFS without recompiling the player. See the [roadmap](ROADMAP.md), [playback format design](docs/espmovie-format.md) and [content loader design](docs/content-loader.md). These are proposed milestones, not available firmware features yet.
 
 ## Help with it
 
-Want to animate a fox without any code, or change the demo itself? Open the [Fox studio](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/) in your browser, or [`studio/index.html`](studio) from a copy of this repository. The **Fox studio** plays and edits the whole demo, and has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
+Want to animate a fox without any code, or change the demo itself? Open the [TLFS Studio](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/) in your browser, or [`studio/index.html`](studio) from a copy of this repository. The **TLFS Studio** plays and edits the whole demo, and has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
 
 [`workshop/README.md`](workshop/README.md) has the state of things, open jobs for coders, writers and artists, and the tools for testing.
 
@@ -127,7 +131,7 @@ Want to animate a fox without any code, or change the demo itself? Open the [Fox
 | `player/` | Start-up code and the sound player, from the tracker |
 | `music/` | The song and what packs it, from the tracker |
 | `sheets/` | Kouzy's original sheets |
-| `studio/` | The Fox studio, a page for the whole demo, rigs, maps and scenes |
+| `studio/` | The TLFS Studio, a page for the whole demo, rigs, maps and scenes |
 | `workshop/` | Notes and tools |
 
 ## Licence

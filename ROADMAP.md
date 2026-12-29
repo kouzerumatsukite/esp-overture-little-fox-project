@@ -1,18 +1,20 @@
 # Overture — reusable movie player roadmap
 
+**Namespace:** TLFS — The Little Fox Show. The draft playback and shared-library formats now use TLFM/TLFR/TLFL magic and TLFS extensions; existing authoring inputs remain compatible.
+
 **Planning baseline:** 29 December 2026 (WITA, UTC+08:00) · main [`7344f07`](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/commit/7344f07262e00087f22d61c1178f318b72dba16a)
 
 **Status:** proposal, not a shipped file loader. Keep the existing build and playable demo working until the following milestones pass.
 
 ## Destination
 
-Fox Studio exports an editable project as today, or a compact `.espmovie` playback package. The device has a reusable, bare-metal player firmware. A new movie can replace the scene, art, animation, dialogue, maps, cameras, music and sound effects **without compiling or reflashing the executable**. The same movie is usable by all three supported displays. New rendering algorithms still require firmware changes.
+TLFS Studio exports an editable project as today, or a compact `.tlfsmovie` playback package. The device has a reusable, bare-metal player firmware. A new movie can replace the scene, art, animation, dialogue, maps, cameras, music and sound effects **without compiling or reflashing the executable**. The same movie is usable by all three supported displays. New rendering algorithms still require firmware changes.
 
 ```mermaid
 flowchart TD
-    A[Fox Studio / .fox.json] --> B[Host packer]
+    A[TLFS Studio / .fox.json] --> B[Host packer]
     M[Macro Tracker / .esptm] --> B
-    B --> C[.espmovie]
+    B --> C[.tlfsmovie]
     C --> D[LittleFS /movies]
     D --> E[Validate while stopped]
     E --> F[Reserved mapped active pack]
@@ -34,7 +36,7 @@ flowchart TD
 | Scene, story and timeline | `studio/build.mjs` writes `studio.c`, `story.c`, `layers.h`, `cues.c/h` | Scene records, keys, cameras, triggers, story and cue tables; one compiled runtime |
 | Music and sound bank | `music/song-of-show.mjs`, `song-to-c.mjs` generate C and build-dependent constants | Validated ESPTB data and song/cue metadata |
 | Display and effects | C in `engine/`, `player/`, `overture/scenes.c` | Keep algorithms in firmware; expose their supported parameters through movie data |
-| Preview | Fox Studio C/WASM live engine and full-colour art | Same movie semantics and package reader for chip preview; full-colour editing remains separate |
+| Preview | TLFS Studio C/WASM live engine and full-colour art | Same movie semantics and package reader for chip preview; full-colour editing remains separate |
 | Deployment | Build and flash one all-in-one image | Flash player once; update the movie separately |
 
 Not everything is data yet: several Overture-specific C layers, walking paths, art roles, hook argument conventions, beat timing and fonts are currently linked into the show. Runtime-loaded movies must preserve their semantics first, then gradually make them reusable. Do not substitute missing expressions or alter the movie merely to make packing easier.
@@ -50,7 +52,7 @@ Not everything is data yet: several Overture-specific C layers, walking paths, a
 | R4 | Bring up read-only LittleFS and the active-pack loader | Reuse tracker mount/reader and Minespclone flash primitives; explicit partition layout, validated placement, working cold boot from a preprovisioned pack; no erase/write by default | [ ] |
 | R5 | Implement safe content activation | Dedicated, opted-in managed cache; validate source before erase, verify copied bytes, commit last, recover after interrupted updates; no touch outside approved regions | [ ] |
 | R6 | Prove standalone device playback | Boot one unchanged firmware per display profile with two distinct movie packages, including new artwork and music; host/emulator parity and physical board tests; no filesystem work in frame/audio loops | [ ] |
-| R7 | Fox Studio export and board workflow | Export playback package without Xtensa toolchain, show compatibility/size issues, documented LittleFS uploader, preview and select/reload while stopped; USB integration only after safe upload tests | [ ] |
+| R7 | TLFS Studio export and board workflow | Export playback package without Xtensa toolchain, show compatibility/size issues, documented LittleFS uploader, preview and select/reload while stopped; USB integration only after safe upload tests | [ ] |
 | R8 | Generalize the demo engine | Reusable effect/layer registry, configurable story behavior and optional full-colour pack path; add new demo examples and capabilities without changing old packages | [ ] |
 | R9 | Shared asset libraries across movies | Immutable content-addressed binary objects, movie recipes, compact library archives, bounded source resolution into the same active cache, Studio revision/asset sharing and measured storage savings | [ ] |
 
@@ -78,7 +80,7 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 
 - Add machine-readable composition (code vs asset/song/timeline sections), peak stack, loader scratch and mapped-slot capacity to the build report.
 - Keep nearest, bilinear, 2×2 AA and TFT filtering results separate; nearest remains the initial regression reference. Keep defaults including 250% volume.
-- Use the approved latest Fox Studio project as the golden movie; compare PCM and logical frames before panel transfer, not only screenshots. Record font, expression, timing, movement, transition and camera checks.
+- Use the approved latest TLFS Studio project as the golden movie; compare PCM and logical frames before panel transfer, not only screenshots. Record font, expression, timing, movement, transition and camera checks.
 
 ### R1–R3 — data separation and semantics
 
@@ -95,7 +97,7 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 29 December 2026, 07:40 WITA, [pull request 11](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/pull/11). **Host and simulated only; nothing has run on a board.**
 
 - `overture/gen.py`, `studio/build.mjs` (with `studio/pack.js`) and `music/song-of-show.mjs` first make plain content, `build/overture/movie/{art,show,music}.json`, then the same C as before from it. `art.c`, `art.h`, `studio.c`'s scene tables, `story.c`, `cues.c` and the exported C of every scene in `overture/studio` and `studio/projects` are byte for byte what they were.
-- `studio/export-movie.mjs` packs that content and the songs (as ESPTB) into `build/overture/overture.espmovie` (657.9 KB for the stock show). The same inputs give the same bytes; no C is read.
+- `studio/export-movie.mjs` packs that content and the songs (as ESPTB) into `build/overture/overture.tlfsmovie` (657.9 KB for the stock show). The same inputs give the same bytes; no C is read.
 - `studio_picture()` is runtime code now (`engine/show.c`). `engine/movie.h` is the one view of the content for both paths: `MOVIE=0` reads the generated C, `MOVIE=1` the package through `engine/movie.c`, which checks it first. `overture/scenes.c` is the same source for both; the pictures it draws by name are roles (`engine/movie-roles.h`). With `MOVIE=0`, `scenes.o` compiles to the same machine code as before, and the studio's WebAssembly is unchanged.
 - `workshop/test/movie-parity.sh` (CI, PC job): the full show, 8,890 logical frames (picture and scroller), the 3-bit planes and 8,533,920 samples are identical from C and from the package, nearest and `BILINEAR=1 AA=2`, built with ASan and UBSan. CI also builds `MOVIE=1` firmware for all three screens; it has not been flashed.
 - At the initial R1 checkpoint, title/duration, SFX room and renderer constants remained build-generated; scene records had only shallow bounds checks. See the continuations below.
@@ -115,14 +117,14 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 
 ### R9 continuation — movies sharing a binary asset library
 
-29 December 2026 WITA: implemented the host prototype in `studio/movie-library.mjs` ([design and wire formats](docs/shared-assets.md)). No ESMV ABI change, no new per-frame CPU cost because the existing player opens the same reconstructed bytes.
+29 December 2026 WITA: implemented the host prototype in `studio/movie-library.mjs` ([design and wire formats](docs/shared-assets.md)). No TLFM ABI change, no new per-frame CPU cost because the existing player opens the same reconstructed bytes.
 
 - [x] Trace offset-free packed payload blocks and key them by SHA-256, independent of the raw object's movie-local offset/name. Preserve standalone and individually editable development exports.
-- [x] Store immutable shared objects and per-movie binary recipes (ESMR); replace a single recipe explicitly, keep old movies intact, verify every reconstructed byte.
-- [x] Export a deterministic compact library archive (ESLB) with a fixed-size sorted index, avoiding one filesystem allocation per object. Extract any movie as the original standalone ESMV.
+- [x] Store immutable shared objects and per-movie binary recipes (TLFR); replace a single recipe explicitly, keep old movies intact, verify every reconstructed byte.
+- [x] Export a deterministic compact library archive (TLFL) with a fixed-size sorted index, avoiding one filesystem allocation per object. Extract any movie as the original standalone TLFM.
 - [x] Host test: two related but distinct movies (title, camera, sprite pixel and artwork ordering changed) share 74 of 75 original objects; 1,347,492 standalone bytes become 764,856 compact library bytes, including its index (43.24% saved). File sizes are local normalized-input measurements, not LittleFS allocation or chip cache measurements.
 - [ ] Implement the bounded read-only library source resolver and validate a selected movie before any R5 cache mutation. Measure scratch, hashes, read time, allocated filesystem bytes and actual cache writes. The active cache still holds a complete one-movie image; no direct rendering from LittleFS.
-- [ ] Fox Studio asset revision/selection UI, incremental upload and explicit revision propagation, safe reachability/GC and physical-board multi-movie tests.
+- [ ] TLFS Studio asset revision/selection UI, incremental upload and explicit revision propagation, safe reachability/GC and physical-board multi-movie tests.
 
 ### R4–R7 — deployment and regression gates
 

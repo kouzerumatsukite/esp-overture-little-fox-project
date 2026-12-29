@@ -10,9 +10,15 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'movie-unpacked-'));
 try {
   const input = loadInputs(process.argv[2] || 'build/overture');
   const manifest = writeUnpacked(root, input);
+  assert.equal(manifest.format, 'tlfs-unpacked');
+  const manifestPath = path.join(root, 'manifest.json');
+  fs.writeFileSync(manifestPath, JSON.stringify({...manifest, format: 'espmovie-unpacked'}));
+  assert.deepEqual(readUnpacked(root), input, 'old authoring manifest remains readable');
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest));
   const loaded = readUnpacked(root);
   assert.deepEqual(loaded, input);
   const original = packMovie(input);
+  assert.equal(Buffer.from(original).subarray(0, 4).toString('ascii'), 'TLFM');
   assert.deepEqual(packMovie(loaded), original);
   assert.throws(() => writeUnpacked(root, input), /new or empty/);
   const sceneFile = path.join(root, manifest.scenes[0]);

@@ -1,10 +1,10 @@
-// Editable, normalized content for the movie packer. Unlike .espmovie, this
+// Editable, normalized content for the movie packer. Unlike .tlfsmovie, this
 // directory is for development: no flash layout, relocated offsets or CRCs.
 // The manifest preserves array order (scene/song indices are significant).
 import fs from 'node:fs';
 import path from 'node:path';
 
-const FORMAT = 'espmovie-unpacked', VERSION = 1;
+const FORMAT = 'tlfs-unpacked', VERSION = 1;
 const slug = s => String(s ?? 'unnamed').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'unnamed';
 const json = x => JSON.stringify(x, null, 2) + '\n';
 
@@ -57,7 +57,7 @@ export function readUnpacked(root) {
     return files.map(get);
   };
   const m = get('manifest.json');
-  if (m?.format !== FORMAT || m.version !== VERSION) throw Error('unpacked: unsupported manifest format/version');
+  if ((m?.format !== FORMAT && m?.format !== 'espmovie-unpacked') || m.version !== VERSION) throw Error('unpacked: unsupported manifest format/version');
   return {
     art: {...get(m.art), arts: list(m.pictures), parts: list(m.parts), joints: list(m.joints), world: get(m.world), beats: get(m.beats)},
     show: {...get(m.show), scenes: list(m.scenes), story: {...get(m.story), says: get(m.says), shouts: get(m.shouts),

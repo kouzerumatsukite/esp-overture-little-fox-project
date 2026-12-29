@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Shared binary movie source library. ESMR recipes reconstruct the *existing*
-// ESMV wire format byte for byte; the player never reads an ESMR or a hash.
+// Shared binary movie source library. TLFR recipes reconstruct the *existing*
+// TLFM wire format byte for byte; the player never reads an TLFR or a hash.
 // Host-side prototype: deliberately no device flash writes or GC.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,9 +10,9 @@ import {crc32, MAGIC, HEADER_BYTES} from './movie.mjs';
 import {loadInputs, packMovie} from './export-movie.mjs';
 import {readUnpacked} from './unpacked-movie.mjs';
 
-export const RECIPE_MAGIC = 0x524d5345; // ESMR
+export const RECIPE_MAGIC = 0x52464c54; // TLFR
 export const RECIPE_VERSION = 1, RECIPE_HEADER = 64;
-export const LIBRARY_MAGIC = 0x424c5345, LIBRARY_VERSION = 1, LIBRARY_HEADER = 64; // ESLB
+export const LIBRARY_MAGIC = 0x4c464c54, LIBRARY_VERSION = 1, LIBRARY_HEADER = 64; // TLFL
 const OBJECT_RECORD = 40, MOVIE_RECORD = 72;
 export const MIN_OBJECT_BYTES = 1024; // avoid many tiny LittleFS files
 export const MAX_FILE_BYTES = 64 * 1024 * 1024, MAX_RUNS = 65536; // host limits, not chip capacities
@@ -20,13 +20,13 @@ const INLINE = 0, OBJECT = 1;
 const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/, HASH = /^[a-f0-9]{64}$/;
 const fail = why => { throw Error('movie library: ' + why); };
 const sha256 = bytes => createHash('sha256').update(bytes).digest();
-const objectName = digest => digest.toString('hex') + '.bin';
+const objectName = digest => digest.toString('hex') + '.tlfsobj';
 const validSize = n => Number.isSafeInteger(n) && n > 0 && n <= MAX_FILE_BYTES && n % 4 === 0;
 
 function checkMovie(b) {
   if (!validSize(b.length) || b.length < HEADER_BYTES || b.readUInt32LE(0) !== MAGIC ||
       b.readUInt32LE(8) !== HEADER_BYTES || b.readUInt32LE(12) !== b.length ||
-      b.readUInt32LE(52) !== crc32(b, 0, b.length, 52)) fail('not a complete ESMV movie');
+      b.readUInt32LE(52) !== crc32(b, 0, b.length, 52)) fail('not a complete TLFM movie');
 }
 
 // A recipe is a stream of concatenation instructions, not relocations or
@@ -168,7 +168,7 @@ function getObject(d, digest, expected) {
 
 export function addMovie(root, id, input, {replace = false, minBytes = MIN_OBJECT_BYTES} = {}) {
   movieId(id);
-  const d = dirs(root, true), dest = path.join(d.movies, id + '.espmref');
+  const d = dirs(root, true), dest = path.join(d.movies, id + '.tlfsref');
   if (fileExists(dest)) {
     if (!replace) fail('movie already exists; use --replace explicitly');
     if (!fs.lstatSync(dest).isFile()) fail('refusing to replace a non-regular recipe');
@@ -203,7 +203,7 @@ export function readMovie(root, id) {
   movieId(id);
   if (fs.lstatSync(root).isFile()) return readArchiveMovie(root, id);
   const d = dirs(root);
-  return resolveRecipe(readFile(path.join(d.movies, id + '.espmref')), (digest, n) => getObject(d, digest, n));
+  return resolveRecipe(readFile(path.join(d.movies, id + '.tlfsref')), (digest, n) => getObject(d, digest, n));
 }
 export function extractMovie(root, id, dest) {
   const bytes = readMovie(root, id);
@@ -214,14 +214,14 @@ export function inspectLibrary(root) {
   if (fs.lstatSync(root).isFile()) return inspectArchive(root);
   const d = dirs(root), recipes = [], objects = new Map(), used = new Set();
   for (const name of fs.readdirSync(d.objects).sort()) {
-    if (name.endsWith('.bin') && HASH.test(name.slice(0, -4))) {
+    if (name.endsWith('.tlfsobj') && HASH.test(name.slice(0, -8))) {
       const b = readFile(path.join(d.objects, name));
-      if (!sha256(b).equals(Buffer.from(name.slice(0, -4), 'hex'))) fail('object hash mismatch: ' + name);
+      if (!sha256(b).equals(Buffer.from(name.slice(0, -8), 'hex'))) fail('object hash mismatch: ' + name);
       objects.set(name, b.length);
     }
   }
   for (const name of fs.readdirSync(d.movies).sort()) {
-    if (!name.endsWith('.espmref')) continue;
+    if (!name.endsWith('.tlfsref')) continue;
     const id = movieId(name.slice(0, -8)), b = readFile(path.join(d.movies, name)), r = parseRecipe(b);
     resolveRecipe(b, (digest, n) => { used.add(objectName(digest)); return getObject(d, digest, n); });
     recipes.push({id, movieBytes: r.movieBytes, recipeBytes: b.length, objectRefs: r.runs.filter(run => run.type === OBJECT).length});
@@ -235,8 +235,8 @@ export function inspectLibrary(root) {
     savedBytes: movieBytes - recipeBytes - objectBytes}; // actual payload bytes, excludes filesystem overhead
 }
 
-// The optional single-file ESLB archive removes one-file-per-object overhead
-// on the device filesystem. It keeps the ESMR recipes and the exact raw
+// The optional single-file TLFL archive removes one-file-per-object overhead
+// on the device filesystem. It keeps the TLFR recipes and the exact raw
 // objects, with sorted fixed-size indexes for a bounded-memory reader later.
 // Orphaned objects are omitted; the editable source library is NOT changed.
 export function packLibrary(root, dest) {
@@ -244,7 +244,7 @@ export function packLibrary(root, dest) {
   let budget = LIBRARY_HEADER;
   const reserve = n => { if (n > MAX_FILE_BYTES - budget) fail('archive file limit'); budget += n; };
   for (const name of fs.readdirSync(d.movies).sort()) {
-    if (!name.endsWith('.espmref')) continue;
+    if (!name.endsWith('.tlfsref')) continue;
     const id = movieId(name.slice(0, -8)), bytes = readFile(path.join(d.movies, name));
     if (recipes.length === MAX_RUNS) fail('archive movie count limit');
     reserve(bytes.length + MOVIE_RECORD);
@@ -361,6 +361,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if (cmd === 'pack' && root && id && source === undefined) console.log(JSON.stringify(packLibrary(root, id), null, 2));
     else if (cmd === 'inspect' && root && id === undefined) console.log(JSON.stringify(inspectLibrary(root), null, 2));
     else { console.error('node studio/movie-library.mjs add LIB ID OUT_OR_DEV_DIR [--unpacked] [--replace]\n' +
-      'node studio/movie-library.mjs pack LIB FILE.esplib\nnode studio/movie-library.mjs extract LIB_OR_ESPLIB ID MOVIE.espmovie\nnode studio/movie-library.mjs inspect LIB_OR_ESPLIB'); process.exitCode = 2; }
+      'node studio/movie-library.mjs pack LIB FILE.tlfslib\nnode studio/movie-library.mjs extract LIB_OR_TLFSLIB ID MOVIE.tlfsmovie\nnode studio/movie-library.mjs inspect LIB_OR_TLFSLIB'); process.exitCode = 2; }
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

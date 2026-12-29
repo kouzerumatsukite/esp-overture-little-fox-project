@@ -1,8 +1,8 @@
 # R9 — Shared assets across movies
 
-[Roadmap](../ROADMAP.md) · [ESPMovie format](espmovie-format.md) · [LittleFS loader design](content-loader.md)
+[Roadmap](../ROADMAP.md) · [TLFS Movie format](espmovie-format.md) · [LittleFS loader design](content-loader.md)
 
-29 December 2026 WITA. **Host prototype implemented; device activation is not implemented.** The shared source is deliberately separate from the existing ESMV playback ABI.
+29 December 2026 WITA. **Host prototype implemented; device activation is not implemented.** The shared source is deliberately separate from the existing TLFM playback ABI.
 
 ## Three levels of reuse
 
@@ -19,22 +19,22 @@ The regular packer traces each unique `Section.put()` block that does not contai
 | Form | Purpose | Editable | Directly played by the current engine |
 | --- | --- | --- | --- |
 | Original project + unpacked v1 directory | Authoring / per-file changes | Yes | No |
-| `.espmovie` (ESMV) | Self-contained, portable binary | Re-export | Yes |
-| Library directory (ESMR + SHA objects) | Incremental movie/object updates; shared binary source | Replace recipes through exporter | No |
-| `.esplib` (ESLB) | Compact single-file multi-movie deployment source | Repack entire archive | No |
+| `.tlfsmovie` (TLFM) | Self-contained, portable binary | Re-export | Yes |
+| Library directory (TLFR + SHA objects) | Incremental movie/object updates; shared binary source | Replace recipes through exporter | No |
+| `.tlfslib` (TLFL) | Compact single-file multi-movie deployment source | Repack entire archive | No |
 
 ```text
 library/
   movies/
-    overture.espmref
-    adventure.espmref
+    overture.tlfsref
+    adventure.tlfsref
   objects/
-    <sha256>.bin
-    <sha256>.bin
+    <sha256>.tlfsobj
+    <sha256>.tlfsobj
     ...
 ```
 
-The directory stores raw binary objects, not JSON or compressed whole movies. Each object file has an immutable 64-character lowercase SHA-256 filename plus `.bin`. In the current exporter, only unique raw spans of at least 1,024 bytes are externalized (host option `minBytes`, a multiple of four, at least 64). Smaller spans are kept in each recipe to avoid hundreds of tiny files on LittleFS. The threshold is a storage/overhead tradeoff, not part of the format's wire contract. Identical bytes can be shared between different categories: a block has no inherent role, and the final ESMV tables determine how it is used.
+The directory stores raw binary objects, not JSON or compressed whole movies. Each object file has an immutable 64-character lowercase SHA-256 filename plus `.tlfsobj`. In the current exporter, only unique raw spans of at least 1,024 bytes are externalized (host option `minBytes`, a multiple of four, at least 64). Smaller spans are kept in each recipe to avoid hundreds of tiny files on LittleFS. The threshold is a storage/overhead tradeoff, not part of the format's wire contract. Identical bytes can be shared between different categories: a block has no inherent role, and the final TLFM tables determine how it is used.
 
 The single-file archive stores the same objects and recipes with a compact binary index, without repeating unchanged assets or incurring a separate LittleFS allocation per object. Exporting a new archive is a whole-file operation; use the directory form for targeted uploads during development.
 
@@ -56,35 +56,35 @@ node studio/movie-library.mjs add build/library adventure build/adventure-dev --
 node studio/movie-library.mjs inspect build/library
 
 # Make an immutable compact archive, or recover a standalone movie.
-node studio/movie-library.mjs pack build/library build/movies.esplib
-node studio/movie-library.mjs inspect build/movies.esplib
-node studio/movie-library.mjs extract build/movies.esplib adventure build/adventure.espmovie
+node studio/movie-library.mjs pack build/library build/movies.tlfslib
+node studio/movie-library.mjs inspect build/movies.tlfslib
+node studio/movie-library.mjs extract build/movies.tlfslib adventure build/adventure.tlfsmovie
 # Extraction accepts the directory too:
-node studio/movie-library.mjs extract build/library overture build/overture-shared.espmovie
+node studio/movie-library.mjs extract build/library overture build/overture-shared.tlfsmovie
 
 # Existing MOVIE=1 PC player, unchanged.
-build/overture/host --movie build/adventure.espmovie video.raw sound.raw 0
+build/overture/host --movie build/adventure.tlfsmovie video.raw sound.raw 0
 ```
 
 An existing recipe is never overwritten unless `--replace` is supplied. Existing objects are verified byte for byte and never overwritten. New object/recipe files are written to temporary files and published by an exclusive same-directory link (or explicit recipe rename); the recipe is published only after the complete output resolves correctly. The host directory is intended for a single writer, with regular files and no symlink entries. The source directory may retain unreferenced objects after replacements or interrupted exports. Inspection reports the orphan bytes; the compact archive omits unreachable objects without deleting them from the source. Garbage collection is intentionally not implemented. Host publication is not a tested power-cut transaction on a device.
 
-## ESMR v1 — movie recipe
+## TLFR v1 — movie recipe
 
-All integer fields are unsigned little-endian 32-bit words. Hashes are the 32 raw digest bytes (not ASCII). The complete file and every reconstructed run are word-aligned; there is no implicit padding between runs. This format describes concatenation of already finalized movie-relative bytes, **not a relocation table**. The compiled ESMV header/directory/section checksums are unchanged. No runtime addresses are stored in ESMR.
+All integer fields are unsigned little-endian 32-bit words. Hashes are the 32 raw digest bytes (not ASCII). The complete file and every reconstructed run are word-aligned; there is no implicit padding between runs. This format describes concatenation of already finalized movie-relative bytes, **not a relocation table**. The compiled TLFM header/directory/section checksums are unchanged. No runtime addresses are stored in TLFR.
 
 ### Header (64 bytes)
 
 | Byte offset | Field |
 | ---: | --- |
-| 0 | Magic `ESMR` (0x524D5345) |
+| 0 | Magic `TLFR` (0x52464c54) |
 | 4 | Version = 1 |
 | 8 | Header size = 64 |
-| 12 | Reconstructed ESMV byte count |
+| 12 | Reconstructed TLFM byte count |
 | 16 | Run count |
 | 20 | Total recipe byte count |
 | 24 | Whole recipe CRC-32/ISO-HDLC, this field counted as zero |
 | 28 | Reserved = 0 |
-| 32 | SHA-256 of the exact reconstructed ESMV (32 bytes) |
+| 32 | SHA-256 of the exact reconstructed TLFM (32 bytes) |
 
 ### Runs (in output order)
 
@@ -95,9 +95,9 @@ Each run begins with two words: type, output byte count. The body immediately fo
 | 0 — inline | output byte count | Movie-local bytes, copied literally |
 | 1 — object | 32 bytes | SHA-256 object ID; copy whole object of exactly the declared output length |
 
-Output starts at byte 0. Each run appends bytes, so it is impossible to express overlapping or out-of-order destination offsets. Every run length is positive and divisible by four, and the run lengths must exactly sum to the declared ESMV size. The number of runs must exactly consume the recipe, with no trailing bytes. Unknown type/version/flags are rejected. The host reader checks CRC, run bounds and count **before** allocating the output or opening objects. Object length/hash, final movie length/hash and ESMV header/CRC are checked during resolution. The resulting movie still goes through the existing C semantic validator; correct hashes are not authentication or evidence that an untrusted movie is safe.
+Output starts at byte 0. Each run appends bytes, so it is impossible to express overlapping or out-of-order destination offsets. Every run length is positive and divisible by four, and the run lengths must exactly sum to the declared TLFM size. The number of runs must exactly consume the recipe, with no trailing bytes. Unknown type/version/flags are rejected. The host reader checks CRC, run bounds and count **before** allocating the output or opening objects. Object length/hash, final movie length/hash and TLFM header/CRC are checked during resolution. The resulting movie still goes through the existing C semantic validator; correct hashes are not authentication or evidence that an untrusted movie is safe.
 
-## ESLB v1 — single-file library archive
+## TLFL v1 — single-file library archive
 
 All integer fields are unsigned little-endian 32-bit words. Hashes are raw 32-byte digests. Layout is canonical:
 
@@ -106,12 +106,12 @@ All integer fields are unsigned little-endian 32-bit words. Hashes are raw 32-by
 object index (sorted by raw digest; 40 bytes per entry)
 movie index (sorted by ASCII ID; 72 bytes per entry)
 all raw objects, in index order
-all ESMR recipes, in index order
+all TLFR recipes, in index order
 ```
 
 | Byte offset | Header field |
 | ---: | --- |
-| 0 | Magic `ESLB` (0x424C5345) |
+| 0 | Magic `TLFL` (0x4c464c54) |
 | 4 | Version = 1 |
 | 8 | Header size = 64 |
 | 12 | Total archive bytes |
@@ -137,27 +137,27 @@ Using the existing normalized Overture build, the test created another movie wit
 | Adventure standalone | 673,760 | 658.0 |
 | Two standalone files | 1,347,492 | 1,315.9 |
 | Shared directory (75 + 1 unique objects, 2 recipes) | 761,608 | 743.8 |
-| Compact ESLB archive (including 3,248-byte index/header) | 764,856 | 746.9 |
+| Compact TLFL archive (including 3,248-byte index/header) | 764,856 | 746.9 |
 
-The second movie reused 74 of the first movie's 75 objects (593,156 bytes) and added one 9,100-byte object plus a 75,144-byte recipe. The compact archive saved 582,636 bytes (43.24%) vs the two standalone binaries. These are file payload sizes using the local generated data, not measured LittleFS allocation, flash wear or runtime memory. Movies with unrelated artwork/music will save much less; one movie alone is slightly larger because of recipe/index overhead. The active playback slot still needs room for **one full resolved ESMV**, in addition to storage for the authoritative library.
+The second movie reused 74 of the first movie's 75 objects (593,156 bytes) and added one 9,100-byte object plus a 75,144-byte recipe. The compact archive saved 582,636 bytes (43.24%) vs the two standalone binaries. These are file payload sizes using the local generated data, not measured LittleFS allocation, flash wear or runtime memory. Movies with unrelated artwork/music will save much less; one movie alone is slightly larger because of recipe/index overhead. The active playback slot still needs room for **one full resolved TLFM**, in addition to storage for the authoritative library.
 
 ## ESP8266 integration (future R4/R5/R9)
 
 ```mermaid
 flowchart TD
-    A[Unpacked authoring] --> B[Immutable shared objects and ESMR recipes]
-    B --> C[ESLB compact deployment archive]
-    A --> D[Standalone ESMV]
+    A[Unpacked authoring] --> B[Immutable shared objects and TLFR recipes]
+    B --> C[TLFL compact deployment archive]
+    A --> D[Standalone TLFM]
     B --> E[Select movie while stopped]
     C --> E
     D --> E
     E --> F[Verify source with bounded reader]
-    F --> G[Stage exact selected ESMV in owned mapped cache]
+    F --> G[Stage exact selected TLFM in owned mapped cache]
     G --> H[Existing movie_open and renderer]
 ```
 
-- Keep the [existing partition and commit rules](content-loader.md). The current no-SDK ESP8266 only has a fixed first-MiB mapped window: storing an object somewhere in LittleFS does **not** make it a render pointer. No direct ESMR/ESLB access in the frame/audio path. Do not split the renderer into per-asset file reads.
-- For the compact archive, read header/index in bounded chunks; for a directory, locate objects by their digest-derived filename. Validate sizes, IDs, checksums, object digests and final ESMV structure with a bounded source reader, then stream the selected movie into the contiguous cache with safe commit-last activation. The pre-erase semantic validation / source reader is still R4/R5 work, not implemented by the host-only prototype.
+- Keep the [existing partition and commit rules](content-loader.md). The current no-SDK ESP8266 only has a fixed first-MiB mapped window: storing an object somewhere in LittleFS does **not** make it a render pointer. No direct TLFR/TLFL access in the frame/audio path. Do not split the renderer into per-asset file reads.
+- For the compact archive, read header/index in bounded chunks; for a directory, locate objects by their digest-derived filename. Validate sizes, IDs, checksums, object digests and final TLFM structure with a bounded source reader, then stream the selected movie into the contiguous cache with safe commit-last activation. The pre-erase semantic validation / source reader is still R4/R5 work, not implemented by the host-only prototype.
 - No whole-library or whole-movie RAM preload. Hashing and filesystem operations occur only before the playback deadlines start, using a bounded buffer. Compare the selected reconstructed bytes to an existing valid active cache and skip writes if unchanged.
 - Separate library-source storage savings from the mapped cache limit. Direct shared mapped asset pools, compression/delta patches and changed-sector-only cache writes are possible future optimizations, not required for v1.
 - Provide an uploader that sends missing objects and a new/updated recipe last (not in-place mutation of shared objects). A compact archive is instead replaced as one verified file. Deletion and garbage collection need reachable-object checks and a separate explicit transaction. No automatic erase or formatting.

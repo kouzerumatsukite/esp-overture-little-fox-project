@@ -1,10 +1,12 @@
-# ESPMovie playback format (draft v1)
+# TLFS Movie playback format (draft v1)
+
+**Namespace migration (29 December 2026 WITA):** TLFS stands for The Little Fox Show. TLFM replaces the old draft ESMV magic, TLFR replaces ESMR, and TLFL replaces ESLB. The payload schema is unchanged, but old draft binaries must be repacked from authoring inputs (no automatic binary migration). New Studio exports use `.tlfs.json`; old `.fox.json` files and unpacked `espmovie-unpacked` manifests remain readable. New manifests use `tlfs-unpacked`. Shared objects use `.tlfsobj` and are still raw bytes, without a TLFO header. The separate music formats remain unchanged.
 
 Companion to the [roadmap](../ROADMAP.md) and [content loader](content-loader.md). Proposed wire contract for R1–R3, dated 29 December 2026 WITA. **Draft, not frozen.** Since R1 (29 December 2026) the exporter `studio/export-movie.mjs` writes it and `engine/movie.c` reads it; see [as built](#as-built-r1) below. Version 1 is assigned only when exporter, reader and independent fixtures agree; incompatible prototypes must not ship under the same version.
 
 ## Intent
 
-`.fox.json` stays editable in Fox Studio (including source artwork); `.esptm` remains the editable Macro Tracker song; `.esptb` is already the tracker playback format. `.espmovie` will contain the complete hardware-ready movie, including assets and packed songs. One package prevents a new scene from being paired accidentally with an old art pack. It is neither an ELF nor a script or firmware update.
+`.fox.json` stays editable in TLFS Studio (including source artwork); `.esptm` remains the editable Macro Tracker song; `.esptb` is already the tracker playback format. `.tlfsmovie` will contain the complete hardware-ready movie, including assets and packed songs. One package prevents a new scene from being paired accidentally with an old art pack. It is neither an ELF nor a script or firmware update.
 
 The initial target is a 128×48 **logical movie canvas** plus the 16-row scroller on a 128×64 SSD1306. The two TFT firmware profiles use that same logical luma movie and convert it to their own RGB565 output. Preserve the full-colour preview workflow but do not require high-resolution PNGs or a colour framebuffer on this ESP8266 player. Native full-colour sections are a future capability.
 
@@ -16,7 +18,7 @@ Every numeric field is explicit, little-endian, 32-bit unless identified otherwi
 
 | Word | Field | Meaning |
 | ---: | --- | --- |
-| 0 | magic | ASCII bytes `ESMV` (0x564d5345 as little-endian word) |
+| 0 | magic | ASCII bytes `TLFM` (0x4d464c54 as little-endian word) |
 | 1 | version | major in low 16 bits, minor in high 16 bits; draft 1.0 |
 | 2 | header_bytes | 64 for v1.0 |
 | 3 | file_bytes | entire package length including header and padding (multiple of 4) |
@@ -97,11 +99,11 @@ Keep the authoring format and C backend unchanged until parity is established. A
 
 ```sh
 # Proposed command names, not available today:
-node studio/export-movie.mjs overture/studio/overture.fox.json --out build/overture.espmovie
-node studio/inspect-movie.mjs build/overture.espmovie
+node studio/export-movie.mjs overture/studio/overture.fox.json --out build/overture.tlfsmovie
+node studio/inspect-movie.mjs build/overture.tlfsmovie
 ```
 
-If Python is needed for artwork reduction, allow a host-only Python/Node exporter first, then use the same rules in browser Fox Studio. No Xtensa build, C compiler, or JSON parser on the device is required to export/load a compatible movie. Reject missing assets, unsupported layer/effect, excessive RAM or slot usage at export; report the offending scene, record and bytes. Print section bytes, dedup savings, required features, logical target, song capabilities and total package size. Identical inputs must produce identical bytes, independent of output path, host endianness or wall clock. Store provenance outside the canonical package or make it explicit input.
+If Python is needed for artwork reduction, allow a host-only Python/Node exporter first, then use the same rules in browser TLFS Studio. No Xtensa build, C compiler, or JSON parser on the device is required to export/load a compatible movie. Reject missing assets, unsupported layer/effect, excessive RAM or slot usage at export; report the offending scene, record and bytes. Print section bytes, dedup savings, required features, logical target, song capabilities and total package size. Identical inputs must produce identical bytes, independent of output path, host endianness or wall clock. Store provenance outside the canonical package or make it explicit input.
 
 An independent bounded C reader consumes a `read_at` interface for preflight (host memory, LittleFS source or already mapped cache), then exposes an immutable `MovieView` backed by mapped words. The same C validator and view must run on PC, WASM if practical, and target. Activate only a complete validated view; failed loading must leave the previous view valid or enter recovery. No filesystem file handles, untrusted pointers, or hot-path allocations during playback.
 
@@ -126,7 +128,7 @@ What `studio/export-movie.mjs` writes and `engine/movie.c` reads today. The head
 | WRLD | 32 | 1: w, h, cells, cell bytes, things, things count, path, path words | cells, things (picture, x, y), path |
 | TIME | 32 | 1: beats, beat step, beat table (16-bit, beats + 1), shows, shows count | beat table, shows (from, to, how, beats) |
 | STRY | 64 | 1: letter widths, says, shouts, steps, heavens, effects (offset and count each) | the tables of `story-types.h`, texts as offsets of word-packed letters |
-| SCEN | 96 | a scene of the Fox studio: w, h, zoom, ms, loops, follow up, follow, then offset and count of items, triggers, rigs, grounds, camera keys, cues, pictures, hooks, and its `FoxArt` | the tables of `fox_scene.h` and `fox_art.h` with `FOX_WIDE`, every field a word, pointers as offsets |
+| SCEN | 96 | a scene of the TLFS Studio: w, h, zoom, ms, loops, follow up, follow, then offset and count of items, triggers, rigs, grounds, camera keys, cues, pictures, hooks, and its `FoxArt` | the tables of `fox_scene.h` and `fox_art.h` with `FOX_WIDE`, every field a word, pointers as offsets |
 | PLAY | 32 | a scene of the story: scene, fires offset and count, again, ms, from, fit | fires (ms, trigger, `FoxArgs`) |
 | SONG | 8 | a song: offset and words of an ESPTB container (versions 2 and 3); the bank of sounds is the last one | ESPTB |
 | CUES | 12 | at, what, how, as `engine/sounds.h` | — |
@@ -165,11 +167,11 @@ movie-dev/
   music/bank.json          # optional SFX bank
 ```
 
-The manifest contains ordered relative file lists, format `espmovie-unpacked`, version 1. Keep the order of scene/song entries because timeline and cues reference their indices. The packer resolves named images/roles into binary indices. The export refuses nonempty output folders to protect edits, imports only manifest-listed JSON, and rejects invalid/duplicate paths and unsupported versions. It does not attempt to reconstruct full-color PNGs or the original visual Studio project from reduced assets. A changed source asset can be rebuilt independently and its normalized picture file replaced; repacking recomputes offsets and checksums. The unchanged folder must reproduce the original binary byte-for-byte.
+The manifest contains ordered relative file lists, format `tlfs-unpacked`, version 1. Keep the order of scene/song entries because timeline and cues reference their indices. The packer resolves named images/roles into binary indices. The export refuses nonempty output folders to protect edits, imports only manifest-listed JSON, and rejects invalid/duplicate paths and unsupported versions. It does not attempt to reconstruct full-color PNGs or the original visual Studio project from reduced assets. A changed source asset can be rebuilt independently and its normalized picture file replaced; repacking recomputes offsets and checksums. The unchanged folder must reproduce the original binary byte-for-byte.
 
 ```sh
 node studio/export-movie.mjs build/overture --unpacked build/movie-dev
-node studio/export-movie.mjs --from-unpacked build/movie-dev --out build/edited.espmovie
+node studio/export-movie.mjs --from-unpacked build/movie-dev --out build/edited.tlfsmovie
 ```
 
 A MOVIE=1 PC build can play a trusted external package using `host --movie FILE VIDEO SOUND PLANES [FROM TO]`, no C regeneration. R2 has not finished semantic validation; do not treat arbitrary external content as safe yet. R4–R7 will add the firmware and upload flow: separate file updates in LittleFS during development, and a packed binary for optimized deployment; resolve/stage before playback so the hot path stays mapped, not filesystem-bound.
@@ -177,4 +179,4 @@ A MOVIE=1 PC build can play a trusted external package using `host --movie FILE 
 
 ## Cross-movie shared assets (R9)
 
-The [shared library design](shared-assets.md) intentionally leaves the ESMV format unchanged. Host tools can externalize identical offset-free binary payloads into immutable SHA-256 objects and produce ESMR recipes or a compact ESLB archive. Selecting/extracting a movie recreates the exact standalone ESMV, including its original file-relative offsets and CRCs. These separately versioned source formats are not accepted by `movie_open()`; a bounded LittleFS resolver and cache activation path remain future device work.
+The [shared library design](shared-assets.md) intentionally leaves the TLFM format unchanged. Host tools can externalize identical offset-free binary payloads into immutable SHA-256 objects and produce TLFR recipes or a compact TLFL archive. Selecting/extracting a movie recreates the exact standalone TLFM, including its original file-relative offsets and CRCs. These separately versioned source formats are not accepted by `movie_open()`; a bounded LittleFS resolver and cache activation path remain future device work.

@@ -1,6 +1,6 @@
 // What the scenes of the Overture see of a movie: its pictures, parts, world, beats, story, scenes and songs.
 // MOVIE=0 (./build.sh): all of it is C that the build made (art.h, story.c, studio.c, cues.c, songs.c), as it always was.
-// MOVIE=1: the same from a movie package (.espmovie, docs/espmovie-format.md), opened by movie_open() and read where it lies.
+// MOVIE=1: the same from a movie package (.tlfsmovie, docs/espmovie-format.md), opened by movie_open() and read where it lies.
 // scenes.c is the same file in both; the few places that follow a pointer of the content do it through the macros below.
 #pragma once
 #include <stdint.h>
@@ -29,7 +29,7 @@ typedef const uint32_t *FoxWordsRef;
 #include "scenes.h"
 #include "movie-roles.h"
 // ---- The package: header, directory and sections. All words, little endian, offsets from the start of the file ----
-#define MOVIE_MAGIC 0x564d5345u                           // "ESMV"
+#define MOVIE_MAGIC 0x4d464c54u                           // "TLFM"
 #define MOVIE_MAJOR 1u
 #define MOVIE_MINOR 0u
 #define MOVIE_HEADER_BYTES 64u
@@ -39,7 +39,7 @@ typedef const uint32_t *FoxWordsRef;
 #define MOVIE_NONE 0xFFFFFFFFu
 #define MOVIE_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
 // What the player has room for. A movie that needs more is refused (and studio/export-movie.mjs refuses to make it).
-#define MOVIE_ITEMS 48u                                   // things in one scene of the Fox studio
+#define MOVIE_ITEMS 48u                                   // things in one scene of the TLFS Studio
 #define MOVIE_RIGS 16u
 #define MOVIE_GROUNDS 8u
 #define MOVIE_TILES 8u

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the demo for the ESP8266: ./build.sh   ->  build/overture-demo.bin, flash it at 0x0
-# ./build.sh FILE.fox.json takes a project that you exported from the Fox studio first.
+# ./build.sh FILE.tlfs.json takes a project that you exported from the TLFS Studio first.
 # PC=1 builds build/overture/host instead: host VIDEO SOUND PLANES. The pictures come from overture/gen.py (python3 with numpy, opencv, cairocffi).
 # MOVIE=1 builds the same firmware with the show as one movie package inside (studio/export-movie.mjs, engine/movie.c), instead of as C.
 # TFT=ili9341 or TFT=st7735 builds build/overture-demo-ili9341.bin (or -st7735) for a colour TFT instead of the SSD1306; see engine/tft.c.
@@ -12,7 +12,7 @@ node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or th
 mode="${PACK_ROWS:-1}"
 [[ "$mode" = 0 || "$mode" = 1 ]] || { echo "PACK_ROWS must be 0 or 1" >&2; exit 2; }
 if [[ ! -f "$out/arts.json" || ! -f "$out/art.c" || ! -f "$out/tables.c" || ! -f "$out/movie/art.json" || ! -f "$out/pack-mode" || "$(<"$out/pack-mode")" != "$mode" ]] ||
-   [[ -n "$(find "$demo" "$here/build.sh" "$out/beats.json" "$out/song.json" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name 'chip-load.json' -type f -print -quit)" ]]; then
+   [[ -n "$(find "$demo" "$here/build.sh" "$out/beats.json" "$out/song.json" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name '*.tlfs.json' ! -name 'chip-load.json' -type f -print -quit)" ]]; then
   rm -f "$out/pack-mode"
   PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
   echo "$mode" > "$out/pack-mode"

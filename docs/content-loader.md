@@ -1,6 +1,6 @@
 # LittleFS content loader and mapped pack cache (design)
 
-[Roadmap](../ROADMAP.md) · [ESPMovie format](espmovie-format.md) · 29 December 2026 WITA
+[Roadmap](../ROADMAP.md) · [TLFS Movie format](espmovie-format.md) · 29 December 2026 WITA
 
 **Proposed, not implemented.** No addresses or commands on this page authorize erasing an existing device. A safe initial standalone firmware will have a recovery screen even without a movie. Keep the existing monolithic binary for users until the new flow is tested.
 
@@ -35,7 +35,7 @@ The LittleFS location matches the Minespclone adapter's documented 4 MiB default
 
 ## Content deployment model
 
-Recommended path: `/movies/overture.espmovie`, selected by explicit loader configuration (or future verified selection UI). Multiple movies can coexist on LittleFS if there is capacity. Starting with one selected movie avoids a directory iterator or file-order policy on the critical path.
+Recommended path: `/movies/overture.tlfsmovie`, selected by explicit loader configuration (or future verified selection UI). Multiple movies can coexist on LittleFS if there is capacity. Starting with one selected movie avoids a directory iterator or file-order policy on the critical path.
 
 - Author and preserve the editable `.fox.json` and `.esptm`.
 - Export a single canonical playback package (includes art, timeline and music). Run the compatibility/size checker for the selected player profile.
@@ -45,7 +45,7 @@ Recommended path: `/movies/overture.espmovie`, selected by explicit loader confi
 
 For development, `studio/export-movie.mjs --unpacked DIR` produces separate normalized files and a manifest; `--from-unpacked DIR` repacks them on the host. The desired device development workflow uploads only the changed file(s), verifies a coherent manifest and stages a fresh optimized active pack before playback. How to stage that folder without a large JSON parser or repacker on the ESP8266 remains R4–R7 design work (a host-assisted staging protocol or compact per-file binary representation are candidates). Do not advertise direct folder loading until that works. The production binary path always stays optimized and contiguous.
 
-R9 also introduces a content-addressed shared binary source: an ESMR recipe plus immutable SHA-256 objects in a directory, or a compact multi-movie ESLB archive. The host prototype can reconstruct the exact selected ESMV. See [shared assets and the separate wire formats](shared-assets.md). The future device resolver must treat recipes/objects as a bounded, read-only source byte stream, validate the entire selected ESMV before invalidating a committed cache, and stage the same contiguous image. Archive index/recipe hashes and object lengths must be checked without allocating the entire library or resolved movie. No direct shared-object rendering or filesystem access during playback; the full resolved movie must still fit the active slot. Neither device library loading nor automatic garbage collection is implemented.
+R9 also introduces a content-addressed shared binary source: an TLFR recipe plus immutable SHA-256 objects in a directory, or a compact multi-movie TLFL archive. The host prototype can reconstruct the exact selected TLFM. See [shared assets and the separate wire formats](shared-assets.md). The future device resolver must treat recipes/objects as a bounded, read-only source byte stream, validate the entire selected TLFM before invalidating a committed cache, and stage the same contiguous image. Archive index/recipe hashes and object lengths must be checked without allocating the entire library or resolved movie. No direct shared-object rendering or filesystem access during playback; the full resolved movie must still fit the active slot. Neither device library loading nor automatic garbage collection is implemented.
 
 A USB file manager inside the player is later R7 work; an initial external uploader is enough to achieve no-recompile iteration. The ESP8266 player itself mounts the source read-only. A stopped reload must drain/stop audio DMA and display activity, reset queues and quiesce all interrupts that need flash before stage/erase; until target testing proves this safe, support cold-boot activation only.
 
@@ -53,7 +53,7 @@ A USB file manager inside the player is later R7 work; an initial external uploa
 
 ### State and metadata
 
-One metadata sector, a sector-aligned data start immediately after it. The cache header is a separate format from ESPMovie: cache magic/version, package length, package checksum, loader layout ID, header checksum and a fixed-position commit word. Define exact record/marker/checksum layout in R4 before implementing R5. Metadata only describes the fixed reserved slot; it must never be interpreted as arbitrary flash addresses. Erased or partially programmed marker is invalid; only the exact final marker plus all validation gates accepts the cache. No dependence on an atomic 4 KiB sector write.
+One metadata sector, a sector-aligned data start immediately after it. The cache header is a separate format from TLFS Movie: cache magic/version, package length, package checksum, loader layout ID, header checksum and a fixed-position commit word. Define exact record/marker/checksum layout in R4 before implementing R5. Metadata only describes the fixed reserved slot; it must never be interpreted as arbitrary flash addresses. Erased or partially programmed marker is invalid; only the exact final marker plus all validation gates accepts the cache. No dependence on an atomic 4 KiB sector write.
 
 ```mermaid
 flowchart TD

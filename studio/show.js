@@ -1,4 +1,4 @@
-// Fox studio: the whole demo, with its music. What happens is written in the story on the right; the timeline shows the same lines as blocks,
+// TLFS Studio: the whole demo, with its music. What happens is written in the story on the right; the timeline shows the same lines as blocks,
 // and moving a block writes its line anew. The picture comes from the demo's own code, see live.js.
 'use strict';
 {

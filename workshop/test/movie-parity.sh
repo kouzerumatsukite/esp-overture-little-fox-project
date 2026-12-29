@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The show from C and the same show from a movie package must be the same, picture for picture and sample for sample.
-# Builds the PC player twice (./build.sh as it always was, and MOVIE=1 with the show in overture.espmovie), plays the whole show with both
+# Builds the PC player twice (./build.sh as it always was, and MOVIE=1 with the show in overture.tlfsmovie), plays the whole show with both
 # and compares every logical frame (the 128 x 48 picture as the scenes make it, and the 16 rows of the scroller), every planes frame
 # and all of the sound. BILINEAR=1 AA=2 compare the filtered pictures. Needs what ./build.sh PC=1 needs. Prints the hashes it compared.
 set -euo pipefail
@@ -10,11 +10,11 @@ export PC=1 SANITIZE=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ASAN_OPT
 for movie in 0 1; do
   OUT_DIR="$tmp/$movie" MOVIE=$movie ./build.sh >"$tmp/build-$movie.log" 2>&1 || { cat "$tmp/build-$movie.log"; exit 1; }
   if [ "$movie" = 1 ]; then
-    node workshop/test/movie-bounds.mjs "$tmp/$movie/overture/host" "$tmp/$movie/overture/overture.espmovie"
+    node workshop/test/movie-bounds.mjs "$tmp/$movie/overture/host" "$tmp/$movie/overture/overture.tlfsmovie"
     if [ "${BILINEAR:-0}" = 0 ] && [ "${AA:-0}" = 0 ]; then
       node workshop/test/movie-library.mjs "$tmp/$movie/overture" "$tmp/$movie/overture/host"
     fi
-    args=(--movie "$tmp/$movie/overture/overture.espmovie")
+    args=(--movie "$tmp/$movie/overture/overture.tlfsmovie")
   else args=(); fi
   for bits in 0 3; do "$tmp/$movie/overture/host" "${args[@]}" "$tmp/video-$bits.$movie" "$tmp/sound-$bits.$movie" "$bits"; done
 done
@@ -24,4 +24,4 @@ for f in video-0 sound-0 video-3 sound-3; do
   [ "$a" = "$b" ] || { echo "$f differs: C $a, movie $b"; cmp "$tmp/$f.0" "$tmp/$f.1" | head -1; exit 1; }
   echo "  $f  $a  the same"
 done
-echo "The show from C and from $(basename "$tmp/1/overture/overture.espmovie") ($(( $(wc -c < "$tmp/1/overture/overture.espmovie") / 1024 )) KB) match: $frames frames, $(( $(wc -c < "$tmp/sound-0.0") / 2 )) samples (BILINEAR=${BILINEAR:-0} AA=${AA:-0})"
+echo "The show from C and from $(basename "$tmp/1/overture/overture.tlfsmovie") ($(( $(wc -c < "$tmp/1/overture/overture.tlfsmovie") / 1024 )) KB) match: $frames frames, $(( $(wc -c < "$tmp/sound-0.0") / 2 )) samples (BILINEAR=${BILINEAR:-0} AA=${AA:-0})"

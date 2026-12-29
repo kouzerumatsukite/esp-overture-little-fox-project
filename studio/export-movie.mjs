@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Packs the show into one movie file (.espmovie) for the player: node studio/export-movie.mjs OUT [--out FILE] [--c FILE]
+// Packs the show into one movie file (.tlfsmovie) for the player: node studio/export-movie.mjs OUT [--out FILE] [--c FILE]
 // OUT is the folder of ./build.sh (build/overture): it reads only plain content there, never C. overture/gen.py writes OUT/movie/art.json
 // (pictures, parts, the world, the beats), studio/build.mjs OUT/movie/show.json (story, scenes, cues), music/song-of-show.mjs the songs.
 // The same inputs always give the same bytes. --c writes the movie as a C array too, for a firmware that carries its movie inside.
@@ -45,7 +45,7 @@ export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
   const T = S.STRY, says = st.says.map(q => [...q.slice(0, 7), T.put(q[7])]), shouts = st.shouts.map(q => [...q.slice(0, 6), T.put(q[6])]), letters = hex(art.letter_widths);
   T.record([T.put(bytesToWords(letters)), letters.length, T.put(says.flat()), says.length, T.put(shouts.flat()), shouts.length, T.put(st.walk.flat()), st.walk.length,
     T.put(st.heavens.flat()), st.heavens.length, T.put(st.effects.flat()), st.effects.length]);
-  // ---- Scenes of the Fox studio, for fox_scene.h and fox_art.h ----
+  // ---- Scenes of the TLFS Studio, for fox_scene.h and fox_art.h ----
   const C = S.SCEN, list = l => l.length ? C.put(l.flat()) : 0;
   for (const s of show.scenes) {
     if (s.items.length > LIMITS.items) fail(`the scene "${s.name}" has ${s.items.length} things, the player takes ${LIMITS.items}`);
@@ -101,7 +101,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url
   try {
     const input = unpacked ? readUnpacked(out) : loadInputs(out), bytes = packMovie(input);
     if (opts['--unpacked']) writeUnpacked(opts['--unpacked'], input);
-    const file = opts['--out'] || (unpacked ? path.resolve(out) + '.espmovie' : path.join(out, 'overture.espmovie'));
+    const file = opts['--out'] || (unpacked ? path.resolve(out) + '.tlfsmovie' : path.join(out, 'overture.tlfsmovie'));
     fs.writeFileSync(file, bytes);
     if (opts['--c']) fs.writeFileSync(opts['--c'], movieC(bytes));
     console.log(`  movie: ${path.basename(file)}, ${(bytes.length / 1024).toFixed(1)} KB`);

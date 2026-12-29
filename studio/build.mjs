@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Packs scenes of the Fox studio into the demo, without a browser: node build.mjs OUT
+// Packs scenes of the TLFS Studio into the demo, without a browser: node build.mjs OUT
 // The demo is the project overture/studio/overture.fox.json: its story, and the scenes that the story asks for. This writes OUT/layers.h, story.c and
 // studio.c, and overture-project.js for the page. A scene can also come from another project, overture/studio/NAME.fox.json
 // (or studio/projects). NAME plays the first scene of a project, NAME/SCENE another one.
@@ -87,7 +87,7 @@ wishes.forEach((w, n) => {
   let q = done.get(w.name);
   if (!q) {
     let [name, want] = w.name.replace(/(\.fox)?\.json/, '').split('/'); if (!want && main.scenes.some(q => box.STORY.slug(q.name) === name)) { want = name; name = 'overture'; }   // one of its own scenes, or another project
-    const tries = [path.join(show, 'studio'), path.join(here, 'projects')].map(d => path.join(d, name + '.fox.json')), file = tries.find(f => fs.existsSync(f)); if (!file) stop(w, `there is no overture/studio/${name}.fox.json`);
+    const tries = [path.join(show, 'studio'), path.join(here, 'projects')].flatMap(d => ['.tlfs.json', '.fox.json'].map(ext => path.join(d, name + ext))), file = tries.find(f => fs.existsSync(f)); if (!file) stop(w, `there is no project ${name}.tlfs.json or ${name}.fox.json`);
     try { box.project = JSON.parse(fs.readFileSync(file, 'utf8')); vm.runInContext('openProject(project)', box); } catch (e) { stop(w, `${path.basename(file)}: ${e.message}`); }
     q = vm.runInContext(`packScene(${JSON.stringify(want || '')}, ${JSON.stringify('studio ' + w.name)})`, box); if (q.no !== undefined) stop(w, `"${name}" has no scene "${want}". It has: ${q.no}`);
     if (q.s.w !== 128 || q.s.h !== 48 || q.s.z !== 1) stop(w, `"${q.s.name}" is ${q.s.w} x ${q.s.h}. In the studio, choose the screen "OLED 128 x 48, the demo"`); if (q.s.triggers.length > 8) stop(w, 'more than 8 triggers');

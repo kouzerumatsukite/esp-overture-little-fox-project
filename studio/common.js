@@ -1,4 +1,4 @@
-// Fox studio: what the three studios share. Pictures, bending, rigs, maps, the look of the display, the project and its undo steps.
+// TLFS Studio: what the three studios share. Pictures, bending, rigs, maps, the look of the display, the project and its undo steps.
 'use strict';
 const $=i=>document.getElementById(i),CW=434,CH=432,DOT=CW/47,TILE=48,TD=16,TK=3,rad=Math.PI/180,clone=o=>JSON.parse(JSON.stringify(o)),uid=()=>Math.random().toString(36).slice(2,9),clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a in e?e[a]=p[a]:e.setAttribute(a,p[a]);e.append(...k.filter(q=>q!=null));return e},newCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c};

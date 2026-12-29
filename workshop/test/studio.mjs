@@ -1,4 +1,4 @@
-// The Fox studio's files, exported and imported again in a fresh browser: does everything come back the same?
+// The TLFS Studio's files, exported and imported again in a fresh browser: does everything come back the same?
 //   cd /tmp && npm i puppeteer        (once; it brings its own Chrome)
 //   FOX_NODE=/tmp node workshop/test/studio.mjs
 // It opens studio/index.html headless, clicks Export and drops the file on a new page, like a person would.
@@ -66,7 +66,8 @@ const firstChange = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i])
 // A whole project out of page A and into a new page B
 async function wholeProject(what, A) {
   const before = await project(A), seen = await looks(A), file = await exported(A, 'project');
-  const B = await page(), said = await dropped(B, file.name, file.text), after = await project(B), now = await looks(B), again = await exported(B, 'project');
+  if (!file.name.endsWith('.tlfs.json')) throw Error('expected TLFS project export: ' + file.name);
+  const B = await page(), said = await dropped(B, 'legacy.fox.json', file.text), after = await project(B), now = await looks(B), again = await exported(B, 'project');
   check(`${what}: the whole project (${file.name}, ${Math.round(file.text.length / 1024)} KB) comes back with the same data`, [!/^Opened/.test(said) && 'import says: ' + said, ...differ(before, after)]);
   check(`${what}: and looks the same in every studio (${Object.keys(seen).length} rigs, maps and scenes)`, sameLooks(seen, now));
   check(`${what}: exported again, it is the same file`, [again.name !== file.name && `named ${again.name}, was ${file.name}`, again.text !== file.text && firstChange(file.text, again.text)]);

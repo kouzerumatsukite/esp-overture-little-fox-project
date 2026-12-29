@@ -1,4 +1,6 @@
-# Fox studio
+# TLFS Studio
+
+New project downloads use `.tlfs.json` (The Little Fox Show). Existing `.fox.json` projects can still be opened. Rig/map JSON and tracker song files are unchanged.
 
 Open [`index.html`](index.html) in a browser. Nothing to install, and it works without a server.
 
@@ -17,7 +19,7 @@ For the Overture movie, **Antialias** (2×2 coverage) and **Bilinear** are now a
 
 ## Files
 
-- **Export → The whole project** gives one `.fox.json` with everything in it, your own pictures as well. **Import** opens it in any other browser. You can also drop files anywhere on the page.
+- **Export → The whole project** gives one `.tlfs.json` with everything in it, your own pictures as well. **Import** opens it in any other browser. You can also drop files anywhere on the page.
 - Import also takes single rigs (`.rig.json`), maps (`.map.json`), `world.txt` and pictures. Those are added to what is open. One undo takes any import back.
 - [`projects/`](projects) and [`rigs/`](rigs) are listed in the Open window. To share something, export it and [upload it here](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/upload/main/studio/projects).
 
@@ -38,7 +40,7 @@ The demo is a project like any other, `overture/studio/overture.fox.json`, and t
 
 **Full art**, in the list of looks, shows the demo with the original drawings: in colour, 1024 x 384 dots instead of 128 x 48. It is still the demo's code that draws; it tells [`full.js`](full.js) which picture goes where, and `full/` has the same pictures eight times as big. What has no drawing, such as mist and rays, is read from the small picture and laid over the big one as light. The yellow words stay as the display has them. After a new sheet, `python3 ../workshop/cut/full.py` makes `full/` again.
 
-What you see is not a copy of the demo: `live-data.js` is `scenes.c`, the player and the song as WebAssembly. **Nothing has to be built to see a change.** To get it onto the chip: Export, The whole project, then `./build.sh overture.fox.json` in the main folder. A file has a line for every key, so a change is easy to see in the repository.
+What you see is not a copy of the demo: `live-data.js` is `scenes.c`, the player and the song as WebAssembly. **Nothing has to be built to see a change.** To get it onto the chip: Export, The whole project, then `./build.sh overture.tlfs.json` in the main folder. A file has a line for every key, so a change is easy to see in the repository.
 
 Only these need [`make-live.sh`](make-live.sh) (clang and wasm-ld) after `./build.sh`: new pictures in `overture/art`, a new `world.txt`, another song, and new layers or hooks in C. A new layer is a line in `layers.js` and a `case` in `demo_layer()`.
 
@@ -46,7 +48,7 @@ Only these need [`make-live.sh`](make-live.sh) (clang and wasm-ld) after `./buil
 
 The CPU graph of these scenes was measured in the emulator (`overture/chip-load.json`, how busy the chip is in each half beat), so it does not know your changes yet.
 
-Scenes of other projects work as well: `overture/studio/NAME.fox.json`, and `scene 60-84 NAME iris` in the story. They are not in the live picture. Words of the scene studio stay out of the demo, because the story has its own letters.
+Scenes of other projects work as well: `overture/studio/NAME.tlfs.json` (or the older `.fox.json`), and `scene 60-84 NAME iris` in the story. They are not in the live picture. Words of the scene studio stay out of the demo, because the story has its own letters.
 
 ## The camera, and distances
 
@@ -80,7 +82,7 @@ A second `.esptm` can be a box of sounds: **every macro is a sound**, and its no
 - A macro with a release plays that after itself. Three sounds are heard at once; a fourth one takes the place of the one that is over first.
 - Videos have them, and the chip plays them beside the song ([`../engine/sounds.c`](../engine/sounds.c)). That takes about 0.7 KB of its memory, and nothing if the show has no sounds. The C export of a single scene leaves them out.
 
-The song travels inside the project. `./build.sh NAME.fox.json` builds that show for the chip, song and all. [`esptm.js`](esptm.js) is the tracker's own code out of `../music`, bundled by [`make-esptm.mjs`](make-esptm.mjs).
+The song travels inside the project. `./build.sh NAME.tlfs.json` builds that show for the chip, song and all. [`esptm.js`](esptm.js) is the tracker's own code out of `../music`, bundled by [`make-esptm.mjs`](make-esptm.mjs).
 
 ## Videos
 

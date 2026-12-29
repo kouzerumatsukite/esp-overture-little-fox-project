@@ -1,6 +1,6 @@
-// The movie package (.espmovie): how its bytes are laid out. docs/espmovie-format.md is the description, engine/movie.c the reader on the chip.
+// The movie package (.tlfsmovie): how its bytes are laid out. docs/espmovie-format.md is the description, engine/movie.c the reader on the chip.
 // Everything is a little-endian 32-bit word. Offsets count from the first byte of the file. Nothing here knows C or the chip's addresses.
-export const MAGIC = 0x564d5345;                          // 'ESMV'
+export const MAGIC = 0x4d464c54;                          // 'TLFM'
 export const VERSION_MAJOR = 1, VERSION_MINOR = 0, HEADER_BYTES = 64, DIR_STRIDE = 24, DIR_MAX = 32, PREFIX_BYTES = 16, SCHEMA = 1;
 export const NONE = 0xFFFFFFFF;
 export const LOGICAL_W = 128, LOGICAL_H = 48, BEAT_UNITS = 256;

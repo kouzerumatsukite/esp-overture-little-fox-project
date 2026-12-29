@@ -1,5 +1,5 @@
 # Builds the demo on every push and pull request: the chip for the SSD1306, ILI9341 and ST7735,
-# the PC build with its checks, and the Fox studio with its file test in a headless Chrome.
+# the PC build with its checks, and the TLFS Studio with its file test in a headless Chrome.
 name: Build
 
 on:
@@ -107,7 +107,7 @@ jobs:
           BILINEAR=1 AA=2 ./workshop/test/movie-parity.sh
 
   studio:
-    name: Fox studio
+    name: TLFS Studio
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
