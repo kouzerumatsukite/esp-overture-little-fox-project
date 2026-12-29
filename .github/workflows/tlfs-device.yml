@@ -5,9 +5,9 @@ name: TLFS device loader (R4)
 
 on:
   push:
-    paths: ['loader/**', 'engine/tlfs-*', 'engine/main.c', 'build.sh', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
+    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
   pull_request:
-    paths: ['loader/**', 'engine/tlfs-*', 'engine/main.c', 'build.sh', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
+    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
   workflow_dispatch:
 
 permissions:
@@ -126,6 +126,63 @@ jobs:
             *-uart.txt
             *-emulator.log
 
+  player:
+    # PR 14's cache boot player on a chip that keeps the same show as a folder in LittleFS: the cache that the
+    # provisioning tool writes must be byte for byte the one that PR 14's fixture tool writes, and the player must play it.
+    name: Cache boot player on a provisioned chip (espemu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: kouzerumatsukite/espemu
+          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
+          path: espemu
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 libcairo2
+          python -m pip install numpy opencv-python-headless cairocffi esptool
+      - name: Build the player, the emulator and both image tools
+        run: |
+          MOVIE=1 CACHE_MOVIE=1 ./build.sh
+          make -C espemu -j2
+          gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/tlfs-cache.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
+          gcc -std=c11 -Wall -Wextra -Werror -O2 -Iengine engine/tlfs-source.c engine/tlfs-cache.c workshop/test/tlfs-cache-image.c -o cache-image
+      - name: Provision the chip and compare it with the fixture
+        run: |
+          show=build/overture/overture.tlfsmovie
+          node loader/tools/split-movie.mjs "$show" show-folder
+          ./provision --out player --firmware build/tlfs-player.bin --folder show-folder --cache "$show"
+          ./cache-image build/tlfs-player.bin "$show" fixture-flash.bin
+          # the same firmware, cache header and movie below the LittleFS partition; above it, only the folder
+          cmp -n $((0x200000)) player-flash.bin fixture-flash.bin
+          ls -l "$show" player-flash.bin
+      - name: Boot the player
+        run: |
+          sha256sum player-flash.bin > player.sha256
+          espemu/build/esp8266emu --flash player-flash.bin --flash-out player-after.bin --no-stdin --speed 0 --max-seconds 12 \
+            --uart-log player-uart.txt --ssd1306-out player-oled.ppm --ssd1306-sda 13 --ssd1306-scl 12 > player-emulator.log 2>&1 || true
+          sha256sum -c player.sha256
+          grep -F 'TLFS cache accepted:' player-uart.txt
+          grep -F 'pictures ' player-uart.txt
+          if grep -F 'CRASH ' player-uart.txt; then exit 1; fi
+          if [ -e player-after.bin ]; then echo "the emulator saw a flash write"; exit 1; fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tlfs-player-espemu
+          path: |
+            player-uart.txt
+            player-emulator.log
+            player-oled.ppm
   integrated-player:
     name: Read-only integrated player (${{ matrix.screen }})
     runs-on: ubuntu-24.04
@@ -187,10 +244,14 @@ jobs:
             if grep -F 'CRASH ' "$name-uart.txt"; then exit 1; fi
             if [ "$playing" = yes ]; then
               grep -F 'TLFS cache accepted:' "$name-uart.txt"
-              grep -F 'pictures ' "$name-uart.txt"
+              grep -E 'pictures +[1-9][0-9]*' "$name-uart.txt"
               if grep -E 'gaps [1-9][0-9]*' "$name-uart.txt"; then exit 1; fi
             else
-              grep -F 'TLFS cache rejected:' "$name-uart.txt"
+              if [ "$playing" = semantic-bad ]; then
+                grep -F 'TLFS movie rejected:' "$name-uart.txt"
+              else
+                grep -F 'TLFS cache rejected:' "$name-uart.txt"
+              fi
               if grep -E 'TLFS cache accepted:|pictures ' "$name-uart.txt"; then exit 1; fi
             fi
           }
@@ -200,6 +261,9 @@ jobs:
             boot waits "a different valid file waits" yes --file build/tlfs-device-test/one.tlfsmovie --cache "$show"
             boot cache-only "the file is not there" yes --cache "$show"
             boot only-file "nothing bound" no --file "$show" --no-cache
+            # The synthetic fixture passes all envelope CRCs but has no required roles/songs.
+            # A committed TLFC by itself must not bypass the mapped semantic validator.
+            boot semantic-bad "the cache is an exact copy of the file" semantic-bad --file build/tlfs-device-test/one.tlfsmovie
           fi
       - uses: actions/upload-artifact@v6
         if: always()

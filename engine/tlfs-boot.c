@@ -1,4 +1,4 @@
-// Experimental cold boot from a preprovisioned TLFC cache, not a filesystem loader.
+// Experimental cold boot from a preprovisioned TLFC cache; optionally compare a read-only LittleFS source.
 // No flash writes, no DMA or display activity before validation.
 #include "board.h"
 #include "movie.h"
