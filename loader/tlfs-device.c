@@ -2,9 +2,10 @@
 //
 // The LittleFS part is adapted from the ESP32 Macro Tracker's esp8266/src/files.c (MIT, Copyright (c) 2026
 // Kouzerumatsukite, commit 5f189b650c52f3bdb3439735efddc416096087ad): the bounded read-only mount with 64-byte
-// caches and the partition-bounded block reader. Changed: one explicit partition and exact block geometry
-// instead of fixed candidates and superblock-reported sizes, one selected file instead of a song search, no
-// scratch copy, and the movie checks of engine/tlfs-source.c and engine/tlfs-cache.c instead of ESPTB ones.
+// caches, the partition-bounded block reader and the bounded folder walk. Changed: one explicit partition and exact
+// block geometry instead of fixed candidates and superblock-reported sizes, one selected movie (a file or a folder)
+// instead of a song search, no scratch copy, and the movie checks of engine/tlfs-source.c and engine/tlfs-cache.c
+// instead of ESPTB ones.
 #include "board.h"
 #include "littlefs/lfs.h"
 #include "tlfs-cache.h"
@@ -15,16 +16,25 @@
 #error "the loader links LittleFS read-only: build lfs.c with -DLFS_READONLY"
 #endif
 #define CACHE 64u                          // LittleFS read and cache size, as in the tracker
+#define PATH 128u
+#define PIECES (TLFS_SOURCE_MAX_SECTIONS + 1u)   // head.tlfs, then one file per section
+#define WALK 256u                          // folder entries looked at, at most
+#define HEAD_MAX 4096u                     // head.tlfs: the header, the directory and any padding before the first section
 
+typedef struct {uint32_t at, bytes, tag;} Piece;   // where a folder file lies in the movie it joins into; tag 0 = head.tlfs
 typedef struct {
   lfs_t lfs;
   struct lfs_config config;
   struct lfs_file_config file_config;
   lfs_file_t file;
+  lfs_dir_t dir;
   struct lfs_info info;
   uint32_t reads, read_bytes, file_at;
   uint32_t cache[3][CACHE / 4u], lookahead[2];
   uint32_t scratch[TLFS_READ_CHUNK / 4u], other[TLFS_READ_CHUNK / 4u], bounce[TLFS_READ_CHUNK / 4u];
+  Piece piece[PIECES];
+  uint32_t pieces, open_piece, folder_length;        // open_piece: which piece's file is open, PIECES = none
+  char path[PATH];
 } Loader;
 static Loader *ld;
 
@@ -58,13 +68,140 @@ static uint32_t mount(void) {
     .read_buffer = ld->cache[0], .prog_buffer = ld->cache[1], .lookahead_buffer = ld->lookahead};
   return !lfs_mount(&ld->lfs, &ld->config);
 }
-// The open file as a TlfsSource: reads are mostly in order, so seek only when they are not.
-static int file_read(void *ctx, uint32_t at, void *to, uint32_t n) {
-  (void)ctx;
+static uint32_t open_file(const char *path) {
+  ld->file_config = (struct lfs_file_config){.buffer = ld->cache[2]};
+  ld->file_at = 0;
+  return !lfs_file_opencfg(&ld->lfs, &ld->file, path, LFS_O_RDONLY, &ld->file_config);
+}
+// Bytes of the open file at `at`: reads are mostly in order, so seek only when they are not.
+static uint32_t file_bytes_at(uint32_t at, void *to, uint32_t n) {
   if (at != ld->file_at && lfs_file_seek(&ld->lfs, &ld->file, (lfs_soff_t)at, LFS_SEEK_SET) != (lfs_soff_t)at) { ld->file_at = 0xFFFFFFFFu; return 0; }
   if (lfs_file_read(&ld->lfs, &ld->file, to, n) != (lfs_ssize_t)n) { ld->file_at = 0xFFFFFFFFu; return 0; }
   ld->file_at = at + n;
   return 1;
+}
+static int file_read(void *ctx, uint32_t at, void *to, uint32_t n) { (void)ctx; return file_bytes_at(at, to, n); }
+
+// ---- A movie folder ---------------------------------------------------------------------------
+static uint32_t le(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint32_t tag_good(uint32_t tag) {               // four of A-Z and 0-9: a file name on every system
+  for (uint32_t i = 0; i < 4u; ++i, tag >>= 8) { const uint32_t c = tag & 255u; if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return 0; }
+  return 1;
+}
+// ld->path = the folder, "/", and the file of piece i ("head.tlfs" or "TAG.tlfs").
+static void piece_path(uint32_t i) {
+  static const char head[] = "head.tlfs";
+  char *p = ld->path + ld->folder_length;
+  *p++ = '/';
+  if (!ld->piece[i].tag) for (uint32_t k = 0; head[k]; ++k) *p++ = head[k];
+  else { for (uint32_t k = 0, t = ld->piece[i].tag; k < 4u; ++k, t >>= 8) *p++ = (char)(t & 255u); *p++ = '.'; *p++ = 't'; *p++ = 'l'; *p++ = 'f'; *p++ = 's'; }
+  *p = 0;
+}
+static uint32_t open_piece(uint32_t i) {
+  if (ld->open_piece == i) return 1;
+  if (ld->open_piece < PIECES) lfs_file_close(&ld->lfs, &ld->file);
+  ld->open_piece = PIECES;
+  piece_path(i);
+  if (!open_file(ld->path)) return 0;
+  ld->open_piece = i;
+  return 1;
+}
+// The folder as one movie: each piece from its own file, zero bytes between them, as the packer writes them.
+static int folder_read(void *ctx, uint32_t at, void *to, uint32_t n) {
+  (void)ctx;
+  uint8_t *d = to;
+  while (n) {
+    uint32_t i = 0;
+    while (i < ld->pieces && ld->piece[i].at + ld->piece[i].bytes <= at) ++i;
+    if (i == ld->pieces || at < ld->piece[i].at) {     // a gap, or behind the last piece
+      const uint32_t until = i == ld->pieces ? at + n : ld->piece[i].at, k = until - at < n ? until - at : n;
+      for (uint32_t j = 0; j < k; ++j) d[j] = 0;
+      d += k; at += k; n -= k;
+      continue;
+    }
+    const uint32_t in = at - ld->piece[i].at, left = ld->piece[i].bytes - in, k = left < n ? left : n;
+    if (!open_piece(i) || !file_bytes_at(in, d, k)) return 0;
+    d += k; at += k; n -= k;
+  }
+  return 1;
+}
+static void refuse(TlfsDeviceView *v, const char *name) {
+  for (uint32_t i = 0; i < sizeof v->refused - 1u && name[i]; ++i) v->refused[i] = name[i];
+}
+// Reads head.tlfs, builds the piece table from its directory, and checks that the folder holds exactly those
+// files with exactly those lengths. Files starting with a dot are taken as uploads in progress and left out.
+// TLFS_FILE_VALID here means only that the set is complete; the joined movie is checked afterwards.
+static uint32_t look_at_folder(const char *path, TlfsDeviceView *v, uint32_t *bytes) {
+  uint32_t length = 0;
+  while (path[length]) ++length;
+  if (length + 11u > PATH) return TLFS_FILE_FOLDER_SET;
+  for (uint32_t i = 0; i < length; ++i) ld->path[i] = path[i];
+  ld->folder_length = length;
+  ld->pieces = 1; ld->piece[0] = (Piece){0, 0, 0}; ld->open_piece = PIECES;
+  uint8_t *p = (uint8_t *)ld->scratch;
+  if (!open_piece(0)) { refuse(v, "head.tlfs"); return TLFS_FILE_FOLDER_SET; }
+  const lfs_soff_t head = lfs_file_size(&ld->lfs, &ld->file);
+  if (head < 64 || head > (lfs_soff_t)HEAD_MAX || (head & 3) || !file_bytes_at(0, p, 64u)) { refuse(v, "head.tlfs"); return TLFS_FILE_HEADER; }
+  const uint32_t movie = le(p + 12), count = le(p + 20);
+  if (le(p) != 0x4d464c54u || le(p + 24) != 24u || !count || count > TLFS_SOURCE_MAX_SECTIONS || 64u + count * 24u > (uint32_t)head) {
+    refuse(v, "head.tlfs"); return TLFS_FILE_HEADER;
+  }
+  uint32_t last = 64u + count * 24u;
+  for (uint32_t i = 0; i < count; ++i) {
+    if (!file_bytes_at(64u + i * 24u, p, 24u)) return TLFS_FILE_IO;
+    const uint32_t tag = le(p), at = le(p + 8), n = le(p + 12);
+    if (!tag_good(tag) || at < last || (at & 3u) || (n & 3u) || at > movie || n > movie - at) { refuse(v, "head.tlfs"); return TLFS_FILE_DIRECTORY; }
+    for (uint32_t j = 1; j < ld->pieces; ++j) if (ld->piece[j].tag == tag) { refuse(v, "head.tlfs"); return TLFS_FILE_DIRECTORY; }
+    ld->piece[ld->pieces++] = (Piece){at, n, tag};
+    last = at + n;
+  }
+  ld->piece[0].bytes = (uint32_t)head;
+  if (ld->piece[1].at != (uint32_t)head) { refuse(v, "head.tlfs"); return TLFS_FILE_DIRECTORY; }   // the head ends where the first section starts
+  if (movie > TLFS_LAYOUT_PACK_MAX) return TLFS_FILE_SIZE;
+  *bytes = movie;
+  lfs_file_close(&ld->lfs, &ld->file); ld->open_piece = PIECES;
+
+  // Exactly the listed files, each with its listed length; nothing else but uploads in progress.
+  ld->path[length] = 0;
+  lfs_dir_t *dir = &ld->dir;
+  if (lfs_dir_open(&ld->lfs, dir, ld->path)) return TLFS_FILE_IO;
+  uint32_t found = 0, walked = 0, result = TLFS_FILE_VALID;
+  for (int got; result == TLFS_FILE_VALID && (got = lfs_dir_read(&ld->lfs, dir, &ld->info)) != 0;) {
+    if (got < 0 || ++walked > WALK) { result = TLFS_FILE_IO; break; }
+    const char *name = ld->info.name;
+    if (name[0] == '.') continue;
+    uint32_t i = 0, tag = 0, size = 0;
+    while (name[size]) ++size;
+    if (size == 9u && name[0] == 'h' && name[1] == 'e' && name[2] == 'a' && name[3] == 'd' && name[4] == '.' && name[5] == 't' && name[6] == 'l' && name[7] == 'f' && name[8] == 's') i = 0;
+    else {
+      if (size == 9u && name[4] == '.' && name[5] == 't' && name[6] == 'l' && name[7] == 'f' && name[8] == 's')
+        tag = (uint32_t)(uint8_t)name[0] | (uint32_t)(uint8_t)name[1] << 8 | (uint32_t)(uint8_t)name[2] << 16 | (uint32_t)(uint8_t)name[3] << 24;
+      for (i = 1; i < ld->pieces && (!tag || ld->piece[i].tag != tag); ++i) {}
+      if (i == ld->pieces) { refuse(v, name); result = TLFS_FILE_FOLDER_SET; break; }   // a file the head does not list
+    }
+    if (ld->info.type != LFS_TYPE_REG || ld->info.size != ld->piece[i].bytes) { refuse(v, name); result = TLFS_FILE_FOLDER_SET; break; }
+    ++found;
+  }
+  lfs_dir_close(&ld->lfs, dir);
+  if (result == TLFS_FILE_VALID && found != ld->pieces) { refuse(v, "(a listed file)"); result = TLFS_FILE_FOLDER_SET; }   // one is missing
+  v->parts = ld->pieces;
+  return result;
+}
+// How many folder files differ from the same bytes of the cached movie (all of them when the lengths differ).
+static uint32_t pieces_changed(const TlfsSource *copy, uint32_t movie) {
+  uint8_t *p = (uint8_t *)ld->scratch, *q = (uint8_t *)ld->other;
+  uint32_t changed = 0;
+  for (uint32_t i = 0; i < ld->pieces; ++i) {
+    const Piece *pc = &ld->piece[i];
+    uint32_t same = copy->bytes == movie;
+    for (uint32_t off = 0; same && off < pc->bytes; off += TLFS_READ_CHUNK) {
+      const uint32_t n = pc->bytes - off < TLFS_READ_CHUNK ? pc->bytes - off : TLFS_READ_CHUNK;
+      if (!folder_read(0, pc->at + off, p, n) || !copy->read_at(copy->ctx, pc->at + off, q, n)) { same = 0; break; }
+      for (uint32_t k = 0; k < n; ++k) same &= p[k] == q[k];
+    }
+    changed += !same;
+  }
+  return changed;
 }
 
 // ---- Report ----------------------------------------------------------------------------------
@@ -80,7 +217,8 @@ const char *tlfs_device_chip_why(uint32_t chip) {
 }
 const char *tlfs_device_file_why(uint32_t file) {
   static const char *const why[] = {"not looked at", "no LittleFS with this layout's place and 4 KiB blocks", "not there",
-    "a folder: the chip reads packed movies only, for now", "empty, not whole words, or too big for the cache slot", "cannot be read",
+    "a movie folder whose files do not match its head.tlfs (one missing, one extra, a wrong length, or a folder inside)",
+    "empty, not whole words, or too big for the cache slot", "cannot be read",
     "not a TLFS movie header", "its section directory is wrong", "a checksum is wrong", "valid"};
   return file < sizeof why / sizeof why[0] ? why[file] : "?";
 }
@@ -102,7 +240,7 @@ uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, Tlfs
   else if (!tlfs_layout_candidate_fits(capacity, image_end, 64u)) view->chip = TLFS_CHIP_IMAGE;
   if (view->chip != TLFS_CHIP_OK) { line("  refused: ", tlfs_device_chip_why(view->chip)); line("  ", tlfs_device_why(TLFS_NONE)); return TLFS_NONE; }
   ld = (Loader *)work;
-  *ld = (Loader){0};
+  *ld = (Loader){.open_piece = PIECES};
   uint8_t *p = (uint8_t *)ld->scratch, *q = (uint8_t *)ld->other;
 
   // The cache slot: only its own region of the chip may be read.
@@ -112,30 +250,39 @@ uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, Tlfs
   TlfsSourceInfo cached = {0}, found = {0};
   view->cache = (uint32_t)tlfs_cache_probe(&flash, image_end, p, &cache, &cached) + 1u;
 
-  // The file.
+  // The file, or the folder.
   if (!mount()) view->file = TLFS_FILE_NO_FS;
   else {
+    TlfsSource source = {0};
+    uint32_t opened = 0, folder = 0;
     if (lfs_stat(&ld->lfs, path, &ld->info)) view->file = TLFS_FILE_MISSING;
-    else if (ld->info.type == LFS_TYPE_DIR) view->file = TLFS_FILE_FOLDER;
+    else if (ld->info.type == LFS_TYPE_DIR) {
+      folder = 1;
+      uint32_t movie = 0;
+      view->file = look_at_folder(path, view, &movie);
+      if (view->file == TLFS_FILE_VALID) { source = (TlfsSource){0, folder_read, movie}; opened = 1; }
+    } else if (!open_file(path)) view->file = TLFS_FILE_MISSING;
     else {
-      ld->file_config = (struct lfs_file_config){.buffer = ld->cache[2]};
-      if (lfs_file_opencfg(&ld->lfs, &ld->file, path, LFS_O_RDONLY, &ld->file_config)) view->file = TLFS_FILE_MISSING;
-      else {
-        const lfs_soff_t size = lfs_file_size(&ld->lfs, &ld->file);
-        TlfsSource source = {0, file_read, size > 0 ? (uint32_t)size : 0u};
-        view->file_bytes = source.bytes;
-        static const uint32_t from_source[] = {TLFS_FILE_VALID, TLFS_FILE_SIZE, TLFS_FILE_IO, TLFS_FILE_HEADER, TLFS_FILE_DIRECTORY, TLFS_FILE_CHECKSUM};
-        const TlfsSourceResult r = size < 0 ? TLFS_SOURCE_IO : tlfs_source_probe(&source, TLFS_LAYOUT_PACK_MAX, p, &found);
-        view->file = (uint32_t)r < sizeof from_source / sizeof from_source[0] ? from_source[r] : TLFS_FILE_IO;
-        if (view->file == TLFS_FILE_VALID && view->cache == TLFS_CACHE_OK + 1u) {
-          TlfsSource copy = tlfs_cache_source(&cache);
-          const int same = found.checksum == cached.checksum ? tlfs_source_equal(&source, &copy, p, q) : 0;   // bytes, not CRCs
-          if (same < 0) view->file = TLFS_FILE_IO;
-          view->state = same > 0 ? TLFS_READY : TLFS_CACHED_NEW_WAITS;
-        }
-        lfs_file_close(&ld->lfs, &ld->file);
-      }
+      const lfs_soff_t size = lfs_file_size(&ld->lfs, &ld->file);
+      source = (TlfsSource){0, file_read, size > 0 ? (uint32_t)size : 0u};
+      opened = 1;
+      if (size < 0) { view->file = TLFS_FILE_IO; opened = 2; }
     }
+    if (opened == 1) {
+      view->file_bytes = source.bytes;
+      static const uint32_t from_source[] = {TLFS_FILE_VALID, TLFS_FILE_SIZE, TLFS_FILE_IO, TLFS_FILE_HEADER, TLFS_FILE_DIRECTORY, TLFS_FILE_CHECKSUM};
+      const TlfsSourceResult r = tlfs_source_probe(&source, TLFS_LAYOUT_PACK_MAX, p, &found);
+      view->file = (uint32_t)r < sizeof from_source / sizeof from_source[0] ? from_source[r] : TLFS_FILE_IO;
+      if (view->file == TLFS_FILE_VALID && view->cache == TLFS_CACHE_OK + 1u) {
+        TlfsSource copy = tlfs_cache_source(&cache);
+        const int same = found.checksum == cached.checksum ? tlfs_source_equal(&source, &copy, p, q) : 0;   // bytes, not CRCs
+        if (same < 0) view->file = TLFS_FILE_IO;
+        view->state = same > 0 ? TLFS_READY : TLFS_CACHED_NEW_WAITS;
+        if (folder && same >= 0) view->changed = same > 0 ? 0 : pieces_changed(&copy, source.bytes);
+      } else if (folder && view->file == TLFS_FILE_VALID) view->changed = ld->pieces;
+    }
+    if (!folder && opened) lfs_file_close(&ld->lfs, &ld->file);
+    if (folder && ld->open_piece < PIECES) lfs_file_close(&ld->lfs, &ld->file);
     lfs_unmount(&ld->lfs);
   }
   if (view->cache == TLFS_CACHE_OK + 1u) {
@@ -148,6 +295,8 @@ uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, Tlfs
 
   view->us = (cycles() - from) / CPU_MHZ;
   line("  file:  ", tlfs_device_file_why(view->file));
+  if (view->refused[0]) line("  refused: ", view->refused);
+  if (view->parts) { print("  folder: "); print_number(view->parts, 1); print(" files, "); print_number(view->changed, 1); line(" differ from the cache", ""); }
   line("  cache: ", tlfs_device_cache_why(view->cache));
   line("  ", tlfs_device_why(view->state));
   print("  "); print_number(view->us / 1000u, 1); print(" ms, "); print_number(view->flash_read_bytes / 1024u, 1);

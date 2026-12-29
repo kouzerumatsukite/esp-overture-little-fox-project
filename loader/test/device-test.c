@@ -88,7 +88,8 @@ int main(int argc, char **argv) {
   tlfs_device_boot(path, work, work_bytes, &v);
   if (memcmp(before, chip, CHIP)) { fprintf(stderr, "the chip changed\n"); return 3; }
   const uint32_t at = v.words ? (uint32_t)((const uint8_t *)v.words - chip) : 0;
-  printf("{\"state\":%u,\"chip\":%u,\"file\":%u,\"cache\":%u,\"movie_at\":%u,\"bytes\":%u,\"checksum\":%u,\"file_bytes\":%u,\"reads\":%u,\"read_bytes\":%u,\"work\":%u}\n",
+  printf("{\"parts\":%u,\"changed\":%u,\"refused\":\"%s\",", v.parts, v.changed, v.refused);
+  printf("\"state\":%u,\"chip\":%u,\"file\":%u,\"cache\":%u,\"movie_at\":%u,\"bytes\":%u,\"checksum\":%u,\"file_bytes\":%u,\"reads\":%u,\"read_bytes\":%u,\"work\":%u}\n",
     v.state, v.chip, v.file, v.cache, at, v.bytes, v.checksum, v.file_bytes, v.flash_reads, v.flash_read_bytes, tlfs_device_work_bytes());
   free(before); free(chip);
   return 0;

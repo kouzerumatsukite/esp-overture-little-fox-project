@@ -2,17 +2,20 @@
 // talks to a board. Build (see loader/README.md):
 //   gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/tlfs-cache.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
 //
-//   provision --out PREFIX [--file MOVIE] [--path /movies/overture.tlfsmovie] [--cache MOVIE | --no-cache]
-//             [--uncommitted] [--block 4096] [--no-fs] [--folder] [--firmware tlfs-probe.bin] [--unchecked]
+//   provision --out PREFIX [--file MOVIE | --folder DIR] [--path /movies/overture.tlfsmovie] [--cache MOVIE | --no-cache]
+//             [--uncommitted] [--block 4096] [--no-fs] [--empty-folder] [--firmware tlfs-probe.bin] [--unchecked]
 //
 // PREFIX-littlefs.bin belongs at 0x200000 and PREFIX-cache.bin at 0x040000 (TLFC header, movie at 0x041000);
 // PREFIX-flash.bin is the whole 4 MiB chip with the firmware at 0 and 0xFF everywhere else, for an emulator.
-// --cache defaults to the same movie as --file. --uncommitted leaves the commit marker erased, --folder puts an
-// empty folder at the path instead of a file, and --block and --unchecked make deliberately wrong images: those
+// --folder copies every file of a folder on this PC (a movie folder from loader/tools/split-movie.mjs, as it is,
+// subfolders as empty folders) to the path. --cache defaults to the same movie as --file. --uncommitted leaves the
+// commit marker erased, --empty-folder puts an empty folder at the path instead of a file, and --block and --unchecked make deliberately wrong images: those
 // are for the loader's tests only. Do not flash these to a board you care about.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #include "littlefs/lfs.h"
 #include "tlfs-cache.h"
 #include "tlfs-device.h"
@@ -59,7 +62,7 @@ static void save(const char *prefix, const char *suffix, const void *data, uint3
 }
 
 int main(int argc, char **argv) {
-  const char *out = 0, *file = 0, *cache = 0, *firmware = 0, *path = TLFS_DEVICE_PATH;
+  const char *out = 0, *file = 0, *cache = 0, *from_folder = 0, *firmware = 0, *path = TLFS_DEVICE_PATH;
   uint32_t no_cache = 0, no_fs = 0, folder = 0, uncommitted = 0, unchecked = 0;
   block_size = TLFS_DEVICE_FS_BLOCK;
   for (int i = 1; i < argc; ++i) {
@@ -69,11 +72,12 @@ int main(int argc, char **argv) {
     else if (VALUE("--file")) file = v;
     else if (VALUE("--path")) path = v;
     else if (VALUE("--cache")) cache = v;
+    else if (VALUE("--folder")) from_folder = v;
     else if (VALUE("--block")) block_size = strtoul(v, 0, 0);
     else if (VALUE("--firmware")) firmware = v;
     else if (!strcmp(a, "--no-cache")) no_cache = 1;
     else if (!strcmp(a, "--no-fs")) no_fs = 1;
-    else if (!strcmp(a, "--folder")) folder = 1;
+    else if (!strcmp(a, "--empty-folder")) folder = 1;
     else if (!strcmp(a, "--uncommitted")) uncommitted = 1;
     else if (!strcmp(a, "--unchecked")) unchecked = 1;
     else { fprintf(stderr, "see the top of loader/tools/provision.c for the options\n"); return 1; }
@@ -93,12 +97,33 @@ int main(int argc, char **argv) {
       .read_buffer = read, .prog_buffer = prog, .lookahead_buffer = look};
     static lfs_t lfs;
     need(lfs_format(&lfs, &c), "format"); need(lfs_mount(&lfs, &c), "mount");
-    if (file || folder) {
+    if (file || folder || from_folder) {
       char parent[512];
       snprintf(parent, sizeof parent, "%s", path);
       for (char *slash = parent + 1; (slash = strchr(slash, '/')); ++slash) { *slash = 0; const int r = lfs_mkdir(&lfs, parent); if (r && r != LFS_ERR_EXIST) need(r, "mkdir"); *slash = '/'; }
     }
     if (folder) need(lfs_mkdir(&lfs, path), "mkdir");
+    else if (from_folder) {
+      need(lfs_mkdir(&lfs, path), "mkdir");
+      DIR *d = opendir(from_folder);
+      if (!d) fail("cannot open the folder");
+      for (struct dirent *e; (e = readdir(d));) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char from[1024], to[1024]; struct stat st;
+        snprintf(from, sizeof from, "%s/%s", from_folder, e->d_name); snprintf(to, sizeof to, "%s/%s", path, e->d_name);
+        if (stat(from, &st)) continue;
+        if (S_ISDIR(st.st_mode)) { need(lfs_mkdir(&lfs, to), "mkdir"); continue; }
+        uint32_t bytes;
+        uint8_t *data = load(from, &bytes);
+        const struct lfs_file_config fc = {.buffer = fcache};
+        lfs_file_t f;
+        need(lfs_file_opencfg(&lfs, &f, to, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC, &fc), "open");
+        if (lfs_file_write(&lfs, &f, data, bytes) != (lfs_ssize_t)bytes) fail("LittleFS write failed");
+        need(lfs_file_close(&lfs, &f), "close");
+        free(data);
+      }
+      closedir(d);
+    }
     else if (file) {
       uint32_t bytes;
       uint8_t *movie = load(file, &bytes);

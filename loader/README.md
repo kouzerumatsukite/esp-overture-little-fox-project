@@ -12,7 +12,20 @@
 4. Preflights `/movies/overture.tlfsmovie` (or `-DTLFS_DEVICE_PATH=...`) with `tlfs_source_probe()` and compares it with the cached movie byte for byte with `tlfs_source_equal()`.
 5. Binds the cached movie at its mapped address (0x40241000) and reports one of: exact copy, cache kept because the file is gone, cache kept because the file was refused, cache kept while a different valid file waits (copying it in is R5), or nothing bound.
 
-Before anything plays, `movie_open()` must still accept the bound movie: that is R6, together with the standalone player. A folder at the path is refused for now with "the chip reads packed movies only"; the unpacked format stays a PC editing format that the exporter repacks.
+Before anything plays, `movie_open()` must still accept the bound movie: that is R6, together with the standalone player.
+
+## Packed or as a folder
+
+The path can hold the movie in two ways:
+
+- **Packed:** one `.tlfsmovie` file.
+- **As a folder:** `head.tlfs` (the 64-byte header and the section directory, with every section's length and CRC) and one file per section, `META.tlfs`, `ARTS.tlfs` and so on. `node loader/tools/split-movie.mjs MOVIE DIR` makes it from a packed movie, and `--join DIR OUT` puts it back together byte for byte.
+
+A change to one section then means uploading that section's file and the small `head.tlfs`, not the whole movie. Upload the section files first and `head.tlfs` last. Until the new head is there, the sections do not match its CRCs, so the chip refuses the folder instead of mixing old and new parts. Files starting with a dot are taken as uploads in progress and left out.
+
+The chip reads `head.tlfs`, checks that the folder holds exactly the files it lists with exactly their lengths (nothing missing, nothing extra, no folder inside), and then runs the same TLFS checks and byte-for-byte cache comparison on the movie the files join into, without joining them anywhere. The report says how many files differ from the cache. Copying a changed folder into the cache is R5, like copying a changed file.
+
+This is a chip format, made from the packed movie. The unpacked folder of `studio/export-movie.mjs --unpacked` stays the PC editing format: edit there, repack, and split for the chip. A section holds all items of its kind, so one changed picture still means a new `ARTS.tlfs`; finer pieces would need the movie format to change.
 
 ## Try it on the PC
 
@@ -21,7 +34,7 @@ node loader/test/device.mjs
 TLFS_MOVIE=build/overture/overture.tlfsmovie node loader/test/device.mjs   # after PC=1 MOVIE=1 ./build.sh
 ```
 
-needs only node and gcc for the first line. It makes small movies that pass the TLFS preflight, builds whole 4 MiB chip images with `loader/tools/provision.c`, and checks 41 cases (two more with the exported show): cold boot, blank and empty chips, deleted files, a folder at the path, damaged, junk, empty, odd-length and oversized files, damaged or uncommitted caches, a commit marker cut off half way, header, layout, length and checksum errors, 8 KiB LittleFS blocks, lost superblocks, wrong flash sizes, an image that reaches into the cache and too little work memory. In every case the test fails if a byte of the chip image changes or if flash is read outside the LittleFS partition and the cache slot. The test links no flash write or erase function at all.
+needs only node and gcc for the first line. It makes small movies that pass the TLFS preflight, builds whole 4 MiB chip images with `loader/tools/provision.c`, and checks 59 cases (four more with the exported show): cold boot, blank and empty chips, deleted files, a folder at the path, damaged, junk, empty, odd-length and oversized files, damaged or uncommitted caches, a commit marker cut off half way, header, layout, length and checksum errors, 8 KiB LittleFS blocks, lost superblocks, wrong flash sizes, an image that reaches into the cache and too little work memory, and for movie folders: an exact copy, one section changed, no cache yet, an upload in progress, a new section with an old head, a missing section, a missing or junk head, an unlisted file, a folder inside, a section of the wrong length, and either feature mask set (both must be zero in draft v1.0). In every case the test fails if a byte of the chip image changes or if flash is read outside the LittleFS partition and the cache slot. The test links no flash write or erase function at all.
 
 ## The probe firmware and pre-provisioned chips
 
@@ -33,7 +46,7 @@ gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/t
 
 `chip-flash.bin` is a whole 4 MiB chip for an emulator; `chip-littlefs.bin` belongs at 0x200000 and `chip-cache.bin` at 0x040000. The tool writes files only. Do not flash these to a board you care about: they replace whatever is in those regions, and this layout has not been checked on real hardware.
 
-CI ([tlfs-device.yml](../.github/workflows/tlfs-device.yml)) runs both PC tests, builds the probe and checks that its LittleFS has no write functions and that the code that turns the flash cache off sits in IRAM, then boots six provisioned chips in espemu with the exported show and checks that the emulator saw no flash write.
+CI ([tlfs-device.yml](../.github/workflows/tlfs-device.yml)) runs both PC tests, builds the probe and checks that its LittleFS has no write functions and that the code that turns the flash cache off sits in IRAM, then boots eight provisioned chips in espemu with the exported show, two of them with the movie as a folder, and checks that the emulator saw no flash write.
 
 ## Memory
 
