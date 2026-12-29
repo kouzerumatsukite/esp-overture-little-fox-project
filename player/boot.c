@@ -75,8 +75,9 @@ static IRAM __attribute__((noinline)) int flash_do(uint32_t what, uint32_t at, v
   __asm__ volatile("wsr %0, ps\n isync" :: "a"(level));
   return result;
 }
-// Read JEDEC capacity with the same SPI0 command sequence as quad.c. No flash mutation.
-static IRAM uint32_t flash_jedec_id(void) {
+// Read JEDEC capacity with the same SPI0 command sequence as quad.c. No flash mutation. Not inlined: it turns the
+// flash cache off, so its code must stay in IRAM rather than be folded into flash_capacity(), which runs from flash.
+static IRAM __attribute__((noinline)) uint32_t flash_jedec_id(void) {
   uint32_t level;
   __asm__ volatile("rsil %0, 15" : "=a"(level));
   Cache_Read_Disable();

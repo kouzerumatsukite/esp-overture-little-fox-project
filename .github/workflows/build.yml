@@ -83,6 +83,8 @@ jobs:
       - name: Build player and emulator fixture
         run: |
           MOVIE=1 CACHE_MOVIE=1 ./build.sh
+          # A cache-off helper must survive optimization as an IRAM symbol.
+          xtensa-lx106-elf-nm build/overture/demo.elf | grep -E '^4010[0-9a-f]{4} [tT] flash_jedec_id(\$[^ ]+|\.[^ ]+)?$'
           make -C espemu -j2
           gcc -std=c11 -Wall -Wextra -Werror -O2 -Iengine engine/tlfs-source.c engine/tlfs-cache.c workshop/test/tlfs-cache-image.c -o build/cache-image
           build/cache-image build/tlfs-player.bin build/overture/overture.tlfsmovie build/valid-flash.bin
@@ -100,14 +102,17 @@ jobs:
           PY
       - name: Verify boot and failure paths
         run: |
+          sha256sum build/{valid,erased,corrupt}-flash.bin > build/cache-input.sha256
           for kind in valid erased corrupt; do
             espemu/build/esp8266emu --flash "build/$kind-flash.bin" --no-stdin --speed 0 --max-seconds 12 --uart-log "build/$kind-uart.txt" --ssd1306-out "build/$kind-oled.ppm" --ssd1306-sda 13 --ssd1306-scl 12 > "build/$kind-emu.log" 2>&1
           done
+          sha256sum -c build/cache-input.sha256
           grep -F 'TLFS cache accepted:' build/valid-uart.txt
           grep -F 'pictures ' build/valid-uart.txt
+          if grep -F 'CRASH ' build/{valid,erased,corrupt}-uart.txt; then exit 1; fi
           for kind in erased corrupt; do
             grep -F 'TLFS cache rejected:' "build/$kind-uart.txt"
-            ! grep -E 'TLFS cache accepted:|pictures ' "build/$kind-uart.txt"
+            if grep -E 'TLFS cache accepted:|pictures ' "build/$kind-uart.txt"; then exit 1; fi
           done
       - uses: actions/upload-artifact@v6
         if: always()
