@@ -13,7 +13,11 @@
 #include "sounds.h"
 #if MOVIE
 #include "movie.h"
+#if CACHE_MOVIE
+int tlfs_boot_movie(void); // read-only preprovisioned cache
+#else
 extern const uint32_t movie_pack[], movie_pack_bytes;   // the movie inside, made by studio/export-movie.mjs --c
+#endif
 #endif
 
 #define NOTES 16u                                       // more than the sound is ahead
@@ -107,8 +111,12 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
 void main_loop(void) {
   board_start();
 #if MOVIE
+#if CACHE_MOVIE
+  if (!tlfs_boot_movie()) { for (;;) uart_pump(); }
+#else
   const uint32_t bad = movie_open(movie_pack, movie_pack_bytes);
   if (bad) { print("The movie cannot be played: "); print(movie_error(bad)); print("\r\n"); for (;;) uart_pump(); }
+#endif
   // The package's validated title is word-packed in mapped flash.
   char title[81]; uint32_t i = 0;
   for (; i < 80u; ++i) {
