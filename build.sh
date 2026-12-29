@@ -35,7 +35,7 @@ if [ "$movie" = 1 ]; then                                # the show as content: 
     content+=("$engine"/{tlfs-source,tlfs-cache,tlfs-boot}.c)
   else
     node "$here/studio/export-movie.mjs" "$out" --c "$out/movie_pack.c"
-    content+=("$out/movie_pack.c")
+    content=("$out"/{tables,movie_pack}.c "$out/player/songs.c" "$engine/movie.c" "$src/esptb.c")
   fi
 else content=("$out"/{art,songs,story,studio,cues}.c); fi
 # Optional sampling; defaults are the original, nearest-neighbor renderer.
@@ -91,5 +91,5 @@ fi
 node -e '
 const fs = require("fs"), [a, b, out] = process.argv.slice(1), image = Buffer.alloc(0x10000 + fs.statSync(b).size, 255);
 fs.readFileSync(a).copy(image); fs.readFileSync(b).copy(image, 0x10000); fs.writeFileSync(out, image);
-console.log("\n" + out + "  " + (image.length / 1024).toFixed(0) + " KB, flash it at 0x0");' "$out/demo-0x00000.bin" "$out/demo-0x10000.bin" "$bin"
+console.log("\n" + out + "  " + (image.length / 1024).toFixed(0) + " KB" + (process.env.CACHE_MOVIE === "1" ? ", experimental emulator-only firmware" : ", flash it at 0x0"));' "$out/demo-0x00000.bin" "$out/demo-0x10000.bin" "$bin"
 "${cc%gcc}size" -A "$out/demo.elf" | awk '/^\.(text|spare|irom0|data|bss)/ {printf "  %-12s %7d B\n", $1, $2}'
