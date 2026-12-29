@@ -17,6 +17,7 @@ void cues_start(uint32_t rate_num, uint32_t rate_den, uint32_t volume) {
   next = 0;
 #if SOUNDS_ROOM
   for (uint32_t i = 0; i < SOUNDS_ROOM; ++i) until[i] = 0;
+  if (!SOUNDS_ACTIVE) return;
   player_start(SOUNDS, bank, rate_num, rate_den, volume);   // the bank has as many voices as there is room for, see music/sound-bank.mjs
   SOUNDS->ended = 1;                                    // and no notes of its own
 #else
@@ -26,15 +27,15 @@ void cues_start(uint32_t rate_num, uint32_t rate_den, uint32_t volume) {
 int32_t cues_block(uint32_t block) {
   int32_t song = -1;
 #if SOUNDS_ROOM
-  for (uint32_t i = 0; i < SOUNDS_ROOM; ++i) if (until[i] && block >= until[i] && !goes_on(i, block)) { until[i] = 0; SOUNDS->v[i].macro = 0; }
+  for (uint32_t i = 0; i < SOUNDS_ACTIVE; ++i) if (until[i] && block >= until[i] && !goes_on(i, block)) { until[i] = 0; SOUNDS->v[i].macro = 0; }
 #endif
   for (; next < cues_many && cues[next].at <= block; ++next) {
     const Cue *c = &cues[next];
     if (c->what & CUE_SONG) song = (int32_t)(c->what & 0xFFFFu);
 #if SOUNDS_ROOM
-    else if (!(c->what & CUE_ON)) {
+    else if (SOUNDS_ACTIVE && !(c->what & CUE_ON)) {
       uint32_t v = 0;
-      for (uint32_t i = 1; i < SOUNDS_ROOM; ++i) if (until[i] < until[v]) v = i;
+      for (uint32_t i = 1; i < SOUNDS_ACTIVE; ++i) if (until[i] < until[v]) v = i;
       until[v] = block + (c->how >> 16);
       player_strike(SOUNDS, v, c->what, c->how & 255u, c->how >> 8 & 255u);
     }
@@ -45,7 +46,7 @@ int32_t cues_block(uint32_t block) {
 void sounds_add(int32_t mix[SIDES][AUDIO_BLOCK], uint32_t count) {
 #if SOUNDS_ROOM
   uint32_t any = 0;
-  for (uint32_t i = 0; i < SOUNDS_ROOM; ++i) any |= until[i];
+  for (uint32_t i = 0; i < SOUNDS_ACTIVE; ++i) any |= until[i];
   if (any) player_add(SOUNDS, mix, count);
 #else
   (void)mix; (void)count;

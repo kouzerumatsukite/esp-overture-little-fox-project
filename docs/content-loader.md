@@ -1,6 +1,6 @@
 # LittleFS content loader and mapped pack cache (design)
 
-[Roadmap](../ROADMAP.md) · [ESPMovie format](espmovie-format.md) · 29 December 2026 WITA
+[Roadmap](../ROADMAP.md) · [TLFS Movie format](espmovie-format.md) · 29 December 2026 WITA
 
 **Proposed, not implemented.** No addresses or commands on this page authorize erasing an existing device. A safe initial standalone firmware will have a recovery screen even without a movie. Keep the existing monolithic binary for users until the new flow is tested.
 
@@ -12,7 +12,7 @@ A historical local ELF had roughly 738 KiB of linked mapped text/data (including
 
 Use two distinct storage roles:
 
-- **LittleFS:** authoritative editable/deployable movie file. Mount read-only for playback/activation.
+- **LittleFS:** authoritative movie content. Support a per-file unpacked development directory for targeted updates, and one portable packed binary for optimized deployment. Mount read-only for playback/activation.
 - **Active pack:** one explicitly owned, contiguous, memory-mapped flash slot inside the first MiB. A verified exact copy of the portable package, with its own commit metadata. Artwork, scene records and songs can be read as mapped words without the filesystem in the rendering/audio hot path.
 
 No live reads from filesystem, no entire movie in DRAM, no arbitrary executable payload. A large pack that doesn't fit is rejected with its required and available sizes. Streaming larger assets or moving the mapping window is a different experiment, not silently enabled.
@@ -35,7 +35,7 @@ The LittleFS location matches the Minespclone adapter's documented 4 MiB default
 
 ## Content deployment model
 
-Recommended path: `/movies/overture.espmovie`, selected by explicit loader configuration (or future verified selection UI). Multiple movies can coexist on LittleFS if there is capacity. Starting with one selected movie avoids a directory iterator or file-order policy on the critical path.
+Recommended path: `/movies/overture.tlfsmovie`, selected by explicit loader configuration (or future verified selection UI). Multiple movies can coexist on LittleFS if there is capacity. Starting with one selected movie avoids a directory iterator or file-order policy on the critical path.
 
 - Author and preserve the editable `.fox.json` and `.esptm`.
 - Export a single canonical playback package (includes art, timeline and music). Run the compatibility/size checker for the selected player profile.
@@ -43,13 +43,17 @@ Recommended path: `/movies/overture.espmovie`, selected by explicit loader confi
 - Replace the selected movie in LittleFS; use write-to-temporary + verify + rename where the uploader supports safe file replacement. Reboot or select **Apply/reload while stopped**. If unchanged, reuse the active cache without flash writes.
 - The firmware verifies the new pack, activates it safely, binds the new content, resets timeline/audio state, then starts playback. The same firmware executable is kept across those edits.
 
+For development, `studio/export-movie.mjs --unpacked DIR` produces separate normalized files and a manifest; `--from-unpacked DIR` repacks them on the host. The desired device development workflow uploads only the changed file(s), verifies a coherent manifest and stages a fresh optimized active pack before playback. How to stage that folder without a large JSON parser or repacker on the ESP8266 remains R4–R7 design work (a host-assisted staging protocol or compact per-file binary representation are candidates). Do not advertise direct folder loading until that works. The production binary path always stays optimized and contiguous.
+
+R9 also introduces a content-addressed shared binary source: an TLFR recipe plus immutable SHA-256 objects in a directory, or a compact multi-movie TLFL archive. The host prototype can reconstruct the exact selected TLFM. See [shared assets and the separate wire formats](shared-assets.md). The future device resolver must treat recipes/objects as a bounded, read-only source byte stream, validate the entire selected TLFM before invalidating a committed cache, and stage the same contiguous image. Archive index/recipe hashes and object lengths must be checked without allocating the entire library or resolved movie. No direct shared-object rendering or filesystem access during playback; the full resolved movie must still fit the active slot. Neither device library loading nor automatic garbage collection is implemented.
+
 A USB file manager inside the player is later R7 work; an initial external uploader is enough to achieve no-recompile iteration. The ESP8266 player itself mounts the source read-only. A stopped reload must drain/stop audio DMA and display activity, reset queues and quiesce all interrupts that need flash before stage/erase; until target testing proves this safe, support cold-boot activation only.
 
 ## Activation transaction
 
 ### State and metadata
 
-One metadata sector, a sector-aligned data start immediately after it. The cache header is a separate format from ESPMovie: cache magic/version, package length, package checksum, loader layout ID, header checksum and a fixed-position commit word. Define exact record/marker/checksum layout in R4 before implementing R5. Metadata only describes the fixed reserved slot; it must never be interpreted as arbitrary flash addresses. Erased or partially programmed marker is invalid; only the exact final marker plus all validation gates accepts the cache. No dependence on an atomic 4 KiB sector write.
+One metadata sector, a sector-aligned data start immediately after it. The cache header is a separate format from TLFS Movie: cache magic/version, package length, package checksum, loader layout ID, header checksum and a fixed-position commit word. Define exact record/marker/checksum layout in R4 before implementing R5. Metadata only describes the fixed reserved slot; it must never be interpreted as arbitrary flash addresses. Erased or partially programmed marker is invalid; only the exact final marker plus all validation gates accepts the cache. No dependence on an atomic 4 KiB sector write.
 
 ```mermaid
 flowchart TD

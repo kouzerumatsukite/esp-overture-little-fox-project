@@ -1,18 +1,20 @@
 # Overture — reusable movie player roadmap
 
+**Namespace:** TLFS — The Little Fox Show. The draft playback and shared-library formats now use TLFM/TLFR/TLFL magic and TLFS extensions; existing authoring inputs remain compatible.
+
 **Planning baseline:** 29 December 2026 (WITA, UTC+08:00) · main [`7344f07`](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/commit/7344f07262e00087f22d61c1178f318b72dba16a)
 
 **Status:** proposal, not a shipped file loader. Keep the existing build and playable demo working until the following milestones pass.
 
 ## Destination
 
-Fox Studio exports an editable project as today, or a compact `.espmovie` playback package. The device has a reusable, bare-metal player firmware. A new movie can replace the scene, art, animation, dialogue, maps, cameras, music and sound effects **without compiling or reflashing the executable**. The same movie is usable by all three supported displays. New rendering algorithms still require firmware changes.
+TLFS Studio exports an editable project as today, or a compact `.tlfsmovie` playback package. The device has a reusable, bare-metal player firmware. A new movie can replace the scene, art, animation, dialogue, maps, cameras, music and sound effects **without compiling or reflashing the executable**. The same movie is usable by all three supported displays. New rendering algorithms still require firmware changes.
 
 ```mermaid
 flowchart TD
-    A[Fox Studio / .fox.json] --> B[Host packer]
+    A[TLFS Studio / .fox.json] --> B[Host packer]
     M[Macro Tracker / .esptm] --> B
-    B --> C[.espmovie]
+    B --> C[.tlfsmovie]
     C --> D[LittleFS /movies]
     D --> E[Validate while stopped]
     E --> F[Reserved mapped active pack]
@@ -34,7 +36,7 @@ flowchart TD
 | Scene, story and timeline | `studio/build.mjs` writes `studio.c`, `story.c`, `layers.h`, `cues.c/h` | Scene records, keys, cameras, triggers, story and cue tables; one compiled runtime |
 | Music and sound bank | `music/song-of-show.mjs`, `song-to-c.mjs` generate C and build-dependent constants | Validated ESPTB data and song/cue metadata |
 | Display and effects | C in `engine/`, `player/`, `overture/scenes.c` | Keep algorithms in firmware; expose their supported parameters through movie data |
-| Preview | Fox Studio C/WASM live engine and full-colour art | Same movie semantics and package reader for chip preview; full-colour editing remains separate |
+| Preview | TLFS Studio C/WASM live engine and full-colour art | Same movie semantics and package reader for chip preview; full-colour editing remains separate |
 | Deployment | Build and flash one all-in-one image | Flash player once; update the movie separately |
 
 Not everything is data yet: several Overture-specific C layers, walking paths, art roles, hook argument conventions, beat timing and fonts are currently linked into the show. Runtime-loaded movies must preserve their semantics first, then gradually make them reusable. Do not substitute missing expressions or alter the movie merely to make packing easier.
@@ -44,18 +46,22 @@ Not everything is data yet: several Overture-specific C layers, walking paths, a
 | ID | Work | Exit gate | State |
 | --- | --- | --- | --- |
 | R0 | Freeze reproducible baseline and inventory | Current main, project/song hashes, image/ELF size, RAM/IRAM/stack, video/audio hashes and complete CPU traces on each panel recorded with tool revisions | [x] simulated (29 Dec 2026); filter variants and board runs open |
-| R1 | Separate the runtime from generated data | Export deterministic binary data from one normalized project; compile the legacy and embedded-pack paths with the same sources; prove host parity | [ ] |
+| R1 | Separate the runtime from generated data | Export deterministic binary data from one normalized project; compile the legacy and embedded-pack paths with the same sources; prove host parity | [x] host and chip builds, see [R1 result](#r1-result) |
 | R2 | Define and validate the portable movie ABI | Versioned, bounded offset-based tables, stable IDs, required features, independent JS/Python exporter and C reader; corrupt inputs cannot escape a section or crash playback | [ ] |
 | R3 | Make show content truly replaceable | Move art/rigs/maps/word-packed text, world sizes/path, timeline, beats, scenes, camera/trigger flags, songs, bank and cues into the pack; no build-generated movie constants left in standalone build | [ ] |
 | R4 | Bring up read-only LittleFS and the active-pack loader | Reuse tracker mount/reader and Minespclone flash primitives; explicit partition layout, validated placement, working cold boot from a preprovisioned pack; no erase/write by default | [ ] |
 | R5 | Implement safe content activation | Dedicated, opted-in managed cache; validate source before erase, verify copied bytes, commit last, recover after interrupted updates; no touch outside approved regions | [ ] |
 | R6 | Prove standalone device playback | Boot one unchanged firmware per display profile with two distinct movie packages, including new artwork and music; host/emulator parity and physical board tests; no filesystem work in frame/audio loops | [ ] |
-| R7 | Fox Studio export and board workflow | Export playback package without Xtensa toolchain, show compatibility/size issues, documented LittleFS uploader, preview and select/reload while stopped; USB integration only after safe upload tests | [ ] |
+| R7 | TLFS Studio export and board workflow | Export playback package without Xtensa toolchain, show compatibility/size issues, documented LittleFS uploader, preview and select/reload while stopped; USB integration only after safe upload tests | [ ] |
 | R8 | Generalize the demo engine | Reusable effect/layer registry, configurable story behavior and optional full-colour pack path; add new demo examples and capabilities without changing old packages | [ ] |
+| R9 | Shared asset libraries across movies | Immutable content-addressed binary objects, movie recipes, compact library archives, bounded source resolution into the same active cache, Studio revision/asset sharing and measured storage savings | [ ] |
 
 ```mermaid
 flowchart LR
     R0 --> R1 --> R2 --> R3 --> R4 --> R5 --> R6 --> R7 --> R8
+    R2 --> R9a[ R9 host sharing ]
+    R9a --> R9b[ R9 device + Studio ]
+    R6 --> R9b
 ```
 
 R1–R3 can iterate together on the host without touching a board. R4 may prototype the read-only FS using tracker fixtures in parallel with that data work; it must not become an enabled device update path until R3 and the R4 constraints hold. Do not start the automatic erase path before the partition and failure tests pass.
@@ -100,7 +106,7 @@ The ILI9341 trace also has 1,494 scene timestamp reversals (max 130 ms), kept as
 
 - Add machine-readable composition (code vs asset/song/timeline sections), peak stack, loader scratch and mapped-slot capacity to the build report.
 - Keep nearest, bilinear, 2×2 AA and TFT filtering results separate; nearest remains the initial regression reference. Keep defaults including 250% volume.
-- Use the approved latest Fox Studio project as the golden movie; compare PCM and logical frames before panel transfer, not only screenshots. Record font, expression, timing, movement, transition and camera checks.
+- Use the approved latest TLFS Studio project as the golden movie; compare PCM and logical frames before panel transfer, not only screenshots. Record font, expression, timing, movement, transition and camera checks.
 
 ### R1–R3 — data separation and semantics
 
@@ -109,7 +115,42 @@ The ILI9341 trace also has 1,494 scene timestamp reversals (max 130 ms), kept as
 3. Replace positional asset name assumptions in `scenes.c`, `draw.h` and procedural layers with validated semantic roles; convert world extents, beat counts/step, duration and title to movie fields. Preserve row-pack sharing, clipping, rig joints, actor poses, screen attachment, parallax, flash/opacity and all story/cue semantics.
 4. Define one stable registry for existing C layers and hooks (IDs and arguments); reject unsupported required IDs at export/load rather than silently rendering the wrong thing. Overture's special layers can remain in firmware for v1; making general-purpose replacements is R8.
 5. Replace the generated song array and cue bank pointers with validated ESPTB-backed song views. Allocate a fixed, measured runtime sound-effect voice budget instead of compiling it from the movie; reject movies needing more. Keep audio-led synchronization and reset behavior.
-6. Golden tests: compiled vs packed host render and sound for the complete stock show. Export two projects with changed asset counts/lengths, world/story and song; they must use exactly the same standalone player binary.
+6. Development folder: independently replace individual normalized asset, scene, story, or song files; use a versioned manifest and deterministic repacking. The packed binary is the optimized delivery form; support incremental folder uploads in the future LittleFS workflow.
+7. Golden tests: compiled vs packed host render and sound for the complete stock show. Export two projects with changed asset counts/lengths, world/story and song; they must use exactly the same standalone player binary.
+
+### R1 result
+
+29 December 2026, 07:40 WITA, [pull request 11](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/pull/11). **Host and simulated only; nothing has run on a board.**
+
+- `overture/gen.py`, `studio/build.mjs` (with `studio/pack.js`) and `music/song-of-show.mjs` first make plain content, `build/overture/movie/{art,show,music}.json`, then the same C as before from it. `art.c`, `art.h`, `studio.c`'s scene tables, `story.c`, `cues.c` and the exported C of every scene in `overture/studio` and `studio/projects` are byte for byte what they were.
+- `studio/export-movie.mjs` packs that content and the songs (as ESPTB) into `build/overture/overture.tlfsmovie` (657.9 KB for the stock show). The same inputs give the same bytes; no C is read.
+- `studio_picture()` is runtime code now (`engine/show.c`). `engine/movie.h` is the one view of the content for both paths: `MOVIE=0` reads the generated C, `MOVIE=1` the package through `engine/movie.c`, which checks it first. `overture/scenes.c` is the same source for both; the pictures it draws by name are roles (`engine/movie-roles.h`). With `MOVIE=0`, `scenes.o` compiles to the same machine code as before, and the studio's WebAssembly is unchanged.
+- `workshop/test/movie-parity.sh` (CI, PC job): the full show, 8,890 logical frames (picture and scroller), the 3-bit planes and 8,533,920 samples are identical from C and from the package, nearest and `BILINEAR=1 AA=2`, built with ASan and UBSan. CI also builds `MOVIE=1` firmware for all three screens; it has not been flashed.
+- At the initial R1 checkpoint, title/duration, SFX room and renderer constants remained build-generated; scene records had only shallow bounds checks. See the continuations below.
+
+### R1 continuation — unpacked development and memory budget
+
+- Export a manifest-based development folder and repack it without regeneration of C or other assets. The normalized folder round trip is checked in CI. The PC player accepts an external trusted binary to preview an edit without rebuilding.
+- Bound scene cache moved into word-only spare IRAM; only one active music header and the SFX bank header are retained. MOVIE=1 now reserves a fixed three-voice SFX pool and chooses active voices from the package; the PC host uses package duration. This targets the initial MOVIE=1 chip link failures (DRAM/stack reservation); actual chip CI and profile are required before marking target playback passed.
+- The directory bounds check and initial scene-cache capacity checks were hardened; full nested validation, remaining runtime constants, LittleFS activation and direct folder updates remain R2–R7.
+
+### R2 continuation — checked scene references and runtime metadata
+
+- The mapped reader now checks every nested scene array before publishing the movie view: key counts and ordering, renderer canvas and palette compatibility, rig steps and placements, picture pixel spans, map indices and ground columns, text letter ends, camera targets, triggers and their fires. It also checks cropped/packed art row spans, minimum role frame/word counts, story string termination and glyph indices, beat ordering, walk path bounds and sound cue indices.
+- The same PC binary opens a second fixture with a different title and a rig, map, ground-follow, picture, text and trigger, using the regular packer. The regression suite mutates both packages, recalculates CRCs, and demands rejection of 42 invalid files. This is not yet the independent encoder/golden fixture or fuzz campaign required to close R2.
+- Firmware now reads the movie title and playback duration from META, with no generated song header in the MOVIE=1 path. SFX capacity is a fixed engine limit, with active voices selected by the package. The layer/hook numbers and generated engine tables still need an independent standalone build check (R3).
+- New bounds are conservative schema-1 renderer limits; verify against external Studio projects before freezing the format. No LittleFS writes, partition changes, or board sign-off in this step.
+
+### R9 continuation — movies sharing a binary asset library
+
+29 December 2026 WITA: implemented the host prototype in `studio/movie-library.mjs` ([design and wire formats](docs/shared-assets.md)). No TLFM ABI change, no new per-frame CPU cost because the existing player opens the same reconstructed bytes.
+
+- [x] Trace offset-free packed payload blocks and key them by SHA-256, independent of the raw object's movie-local offset/name. Preserve standalone and individually editable development exports.
+- [x] Store immutable shared objects and per-movie binary recipes (TLFR); replace a single recipe explicitly, keep old movies intact, verify every reconstructed byte.
+- [x] Export a deterministic compact library archive (TLFL) with a fixed-size sorted index, avoiding one filesystem allocation per object. Extract any movie as the original standalone TLFM.
+- [x] Host test: two related but distinct movies (title, camera, sprite pixel and artwork ordering changed) share 74 of 75 original objects; 1,347,492 standalone bytes become 764,856 compact library bytes, including its index (43.24% saved). File sizes are local normalized-input measurements, not LittleFS allocation or chip cache measurements.
+- [ ] Implement the bounded read-only library source resolver and validate a selected movie before any R5 cache mutation. Measure scratch, hashes, read time, allocated filesystem bytes and actual cache writes. The active cache still holds a complete one-movie image; no direct rendering from LittleFS.
+- [ ] TLFS Studio asset revision/selection UI, incremental upload and explicit revision propagation, safe reachability/GC and physical-board multi-movie tests.
 
 ### R4–R7 — deployment and regression gates
 
@@ -118,7 +159,7 @@ The ILI9341 trace also has 1,494 scene timestamp reversals (max 130 ms), kept as
 - Keep the normal `./build.sh` all-in-one build and published ready-to-flash binary during migration; add an opt-in standalone build. The eventual documented player + movie release must be independently versioned.
 - CI: golden image/audio comparison, malformed package/fuzz tests, power-cut and partition guard simulations, size/stack checks, all three target builds and complete espemu profiles. Real SSD1306, ST7735 and ILI9341 sign-off must be distinguished from simulated tests.
 - R6 regression target: no new over-budget SSD1306 frames on the nearest baseline, no new audio underruns or OLED plane timing violations, no material ILI/ST regression. Investigate any repeatable increase beyond 1 percentage point in p95/total frame budget or >2% drop in throughput; these thresholds are planning targets, not measured results. Report absolute worst frames and missed-budget counts even when percentiles pass. Optional filters get their own budgets.
-- R7 introduce `Export → Movie for the chip`, independent package inspect/verify, then device upload. No per-edit C build. Only write to the named movie path on supported, verified storage; external flashing must preserve unrelated content. A reboot or explicit stopped reload selects the new movie; seamless hot swapping is not a v1 promise.
+- R7 introduce `Export → Movie for the chip`, unpacked development folder export / individual file updates, independent package inspect/verify, then device upload. No per-edit C build. Only write to the named movie path on supported, verified storage; external flashing must preserve unrelated content. A reboot or explicit stopped reload selects the new movie; seamless hot swapping is not a v1 promise.
 
 ## What edits need a firmware rebuild?
 

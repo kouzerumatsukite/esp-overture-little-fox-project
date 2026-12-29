@@ -6,8 +6,8 @@ How the demo is wired, built and changed is in the [main README](../README.md). 
 |---|---|
 | `cut/` | `all.sh` cuts the sheets in `../sheets` into `../overture/art/*.png`. It gives exactly the pictures in the repo. |
 | `beats/` | `beats.mjs` finds the beats of the song for `../overture/beats.json`. Only needed when the song's tempo changes. It agrees with the file in the repo to within 3 ms. |
-| [`../studio/`](../studio) | **The Fox studio** for rigs, maps and scenes. Its export "Strip for the demo" goes into `../overture/art`, with the number of frames in `FRAMES` of `gen.py`, and "Export as world.txt" replaces `../overture/world.txt`. |
-| `test/` | `look.sh 49 146` (stills at beats of the song), `video.sh` (film), `chip.sh` (whole run in the emulator), `studio.mjs` (every Fox studio file exported and imported again in a headless Chrome; needs `npm i puppeteer`, see its first lines), `tft-check.c` (the TFT output, dot for dot, on the PC) |
+| [`../studio/`](../studio) | **The TLFS Studio** for rigs, maps and scenes. Its export "Strip for the demo" goes into `../overture/art`, with the number of frames in `FRAMES` of `gen.py`, and "Export as world.txt" replaces `../overture/world.txt`. |
+| `test/` | `look.sh 49 146` (stills at beats of the song), `video.sh` (film), `chip.sh` (whole run in the emulator), `studio.mjs` (every TLFS Studio file exported and imported again in a headless Chrome; needs `npm i puppeteer`, see its first lines), `tft-check.c` (the TFT output, dot for dot, on the PC) |
 
 These need gcc and ffmpeg as well.
 
@@ -78,7 +78,7 @@ Treat this as a test build until the display timing is checked on hardware. At 1
 3. **The slowest picture**, where day turns into night (beats 98-111): both skies are drawn on top of each other there.
 4. **Real hardware.** SDA GPIO13 (D7), SCL GPIO12 (D6), sound GPIO3 (RX). Tap FLASH for 4, 8 or 16 shades, hold it for slower planes. Which looks best, and does it flicker?
 5. **Unused parts of the sheets:** roots, stony earth, the new grass edges and the log bridge from `forest-tiles-day`.
-6. **Story and map** need no C at all: the story and the scenes in the [Fox studio](../studio) (tab Show), and `overture/world.txt`, explained at its top. Mistakes are reported with their line number.
+6. **Story and map** need no C at all: the story and the scenes in the [TLFS Studio](../studio) (tab Show), and `overture/world.txt`, explained at its top. Mistakes are reported with their line number.
 7. **Missing art:** CutieDot has editable jump and slope rigs in the studio. The stock story still uses her existing slope parts and does not play her jump. Distinct expressions on the slopes would help. If new sheets have the same poses as Kouzy's, only her heads have to be stored.
 
 Jobs 1-3 touch the same drawing code, so one person should take them. 4-7 can go on at the same time.

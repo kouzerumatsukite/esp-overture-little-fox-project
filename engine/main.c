@@ -11,6 +11,10 @@
 #include "story.h"
 #include "sync.h"
 #include "sounds.h"
+#if MOVIE
+#include "movie.h"
+extern const uint32_t movie_pack[], movie_pack_bytes;   // the movie inside, made by studio/export-movie.mjs --c
+#endif
 
 #define NOTES 16u                                       // more than the sound is ahead
 static Player player;
@@ -24,7 +28,7 @@ static uint32_t block;
 #ifdef FRAME_PROFILE
 static uint32_t pa, pd, seq;
 #endif                                  // since the show began
-static void start(void) { block = 0; player_start(&player, &songs[0], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
+static void start(void) { block = 0; player_start(&player, show_song(0), AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
 static void sound(void) {                               // a quarter of a block at a time: sixteen voices take a while
   static uint32_t quarter;
   uint32_t *out = audio_next_buffer();
@@ -36,7 +40,7 @@ static void sound(void) {                               // a quarter of a block 
     int32_t (*const to)[AUDIO_BLOCK] = (int32_t (*)[AUDIO_BLOCK])(void *)&mix[0][quarter * (AUDIO_BLOCK / 4u)];
     if (!quarter) {
       const int32_t song = cues_block(block++);
-      if (song >= 0) { player_start(&player, &songs[song], AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_song(); }
+      if (song >= 0) { player_start(&player, show_song((uint32_t)song), AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_song(); }
     }
     player_render(&player, to, AUDIO_BLOCK / 4u);
     sounds_add(to, AUDIO_BLOCK / 4u);
@@ -102,13 +106,26 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
 
 void main_loop(void) {
   board_start();
+#if MOVIE
+  const uint32_t bad = movie_open(movie_pack, movie_pack_bytes);
+  if (bad) { print("The movie cannot be played: "); print(movie_error(bad)); print("\r\n"); for (;;) uart_pump(); }
+  // The package's validated title is word-packed in mapped flash.
+  char title[81]; uint32_t i = 0;
+  for (; i < 80u; ++i) {
+    title[i] = (char)(movie.title[i >> 2] >> ((i & 3u)*8u) & 255u);
+    if (!title[i]) break;
+  }
+  title[i] = 0; print("\r\n\r\n"); print(title);
+#else
+  print("\r\n\r\n" DEMO_NAME);
+#endif
 #if TFT
-  print("\r\n\r\n" DEMO_NAME ", a demo for ESP8266 and a colour TFT (" TFT_NAME "), no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = other colours.\r\n");
+  print(", a demo for ESP8266 and a colour TFT (" TFT_NAME "), no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = other colours.\r\n");
   tft_start();
   print("TFT: SCK GPIO14 (D5), MOSI GPIO13 (D7), CS GPIO15 (D8), " TFT_PINS "\r\n  colours: ");
   print(tft_look_names[tft_look]); print("\r\n");
 #else
-  print("\r\n\r\n" DEMO_NAME ", a demo for ESP8266 and SSD1306, no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = 4, 8, 16 shades, hold = time per plane.\r\n");
+  print(", a demo for ESP8266 and SSD1306, no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = 4, 8, 16 shades, hold = time per plane.\r\n");
   const uint32_t panel = grey_start();
   print(panel == OLED_SPI ? "OLED: SDA GPIO13 (D7), SCL GPIO12 (D6), real greys\r\n"
       : panel == OLED_GPIO ? "OLED: SDA GPIO4 (D2), SCL GPIO5 (D1): too slow for greys, so only dots. Move it to D7 (SDA) and D6 (SCL)!\r\n"

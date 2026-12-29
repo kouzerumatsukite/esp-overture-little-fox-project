@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Packs scenes of the Fox studio into the demo, without a browser: node build.mjs OUT
+// Packs scenes of the TLFS Studio into the demo, without a browser: node build.mjs OUT
 // The demo is the project overture/studio/overture.fox.json: its story, and the scenes that the story asks for. This writes OUT/layers.h, story.c and
 // studio.c, and overture-project.js for the page. A scene can also come from another project, overture/studio/NAME.fox.json
 // (or studio/projects). NAME plays the first scene of a project, NAME/SCENE another one.
@@ -16,6 +16,8 @@ if (process.argv[3] === 'layers') process.exit();
 // ---- The story ----
 const main = load(path.join(show, 'studio/overture.fox.json')), bank = main.sfx ? packBank(load(path.join(out, 'bank.json'))) : null; let tale; try { tale = box.STORY.read(main.story, load(path.join(out, 'beats.json')), load(path.join(show, 'letters.json')), bank && bank.list); } catch (e) { console.error('The story, ' + e.message); process.exit(1); }
 const words = (n, l) => `static const uint32_t ${n}[] FLASH = {${box.STORY.packed(l).map(v => '0x' + v.toString(16) + 'u').join(', ')}};\n`, rows = (type, n, l, f = q => q.join(', ')) => `const ${type} ${n}[] FLASH = {\n${(l.length ? l.map((q, i) => `  {${f(q, i)}}`) : ['  {0}']).join(',\n')}\n};\nconst uint32_t ${n}_many = ${l.length};\n`;
+const SHOW = {schema: 1, story: {says: tale.says.map(q => [...q.slice(0, 7), box.STORY.packed(q[7])]), shouts: tale.shouts.map(q => [...q.slice(0, 6), box.STORY.packed(q[6])]), walk: tale.walk, heavens: tale.heavens, effects: tale.effects,
+  shows: tale.shows.map(q => [Math.round(q.from * 256), Math.round(q.to * 256), q.how, Math.round(q.beats * 256)])}, scenes: [], played: []};   // the show as plain numbers: OUT/movie/show.json, for studio/export-movie.mjs
 fs.writeFileSync(path.join(out, 'story.c'), HEAD + '#include "art.h"\n' + tale.says.map((q, i) => words('say_' + i, q[7])).join('') + tale.shouts.map((q, i) => words('shout_' + i, q[6])).join('') + rows('Say', 'story', tale.says, (q, i) => q.slice(0, 7).join(', ') + ', say_' + i) + rows('Shout', 'shouts', tale.shouts, (q, i) => q.slice(0, 6).join(', ') + ', shout_' + i)
   + rows('Step', 'walk', tale.walk) + rows('Heaven', 'heaven', tale.heavens) + rows('Effect', 'effect', tale.effects) + rows('Show', 'shows', tale.shows, q => [Math.round(q.from * 256), Math.round(q.to * 256), q.how, Math.round(q.beats * 256)].join(', ')));
 fs.writeFileSync(path.join(here, 'overture-project.js'), HEAD + 'window.OVERTURE_PROJECT=' + fs.readFileSync(path.join(show, 'studio/overture.fox.json'), 'utf8').trim() + ';\n');
@@ -24,6 +26,7 @@ const songs = fs.readFileSync(path.join(out, 'songs.list'), 'utf8').trim().split
 for (const q of load(path.join(out, 'music.json')).slice(1)) cues.push([Math.round(q.ms / 9.984), 65536 | q.song, 0]);
 for (const h of hits) { cues.push([h.at, h.macro, h.note | h.vol << 8 | h.len << 16]); if (h.rest) cues.push([h.at + h.len, 131072 | h.next, h.macro | h.rest << 16]); }
 cues.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+SHOW.sounds = {room: hits.length ? 3 : 0, bank: hits.length ? songs : -1, cues, songs};   // the bank follows the songs
 fs.writeFileSync(path.join(out, 'cues.h'), HEAD + `#define SOUNDS_ROOM ${hits.length ? 3 : 0}\n`);
 fs.writeFileSync(path.join(out, 'cues.c'), HEAD + `#include "sounds.h"\nconst Song *const bank FLASH = ${hits.length ? `&songs[${songs}]` : '0'};\nconst uint32_t cues_many FLASH = ${cues.length};\nconst Cue cues[] FLASH = {${cues.map(q => `{${q.join(', ')}}`).join(', ') || '{0}'}};\n`);
 if (bank) console.log(`  sounds: ${main.sfx.name}, ${bank.list.filter(q => !q.only).length} of them, ${hits.length} times in the show${hits.length ? '' : ', so they stay out'}`);
@@ -76,44 +79,30 @@ for (const q of RIG_PARTS) putPart({...q, k: DOT});
 for (const q of STUDIO_TILES) { putPart({...q, id: 't:' + q.id, who: q.group, k: TK}); const p = P['t:' + q.id]; if (!p.whole) p.pv = [p.w / 2, p.h]; }
 function openProject(q) { for (const o of q.own || []) if (o && o.id && !P[o.id]) putPart({...o, mine: true}); J = adoptProject(q); rev++; }
 function slug(n) { return n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-function packScene(want, name) { const s = want ? J.scenes.find(q => slug(q.name) === slug(want)) : J.scenes[0]; if (!s) return {no: J.scenes.map(q => slug(q.name)).join(', ')}; S = s; const o = {fine: 1, grey: true}, text = sceneC({...s, name}, o); return {text, id: text.match(/static const FoxScene (\\w+)/)[1], s: JSON.parse(JSON.stringify(s)), made: {...o.made, text: ''}, words: s.items.filter(i => i.k === 'text' && !i.off).map(i => i.name), slugs: s.triggers.map(g => slug(g.name))}; }`, box);
+function packScene(want, name) { const s = want ? J.scenes.find(q => slug(q.name) === slug(want)) : J.scenes[0]; if (!s) return {no: J.scenes.map(q => slug(q.name)).join(', ')}; S = s; const o = {fine: 1, grey: true}, text = sceneC({...s, name}, o); return {text, id: text.match(/static const FoxScene (\\w+)/)[1], s: JSON.parse(JSON.stringify(s)), made: {...o.made, text: '', data: null}, data: o.data, words: s.items.filter(i => i.k === 'text' && !i.off).map(i => i.name), slugs: s.triggers.map(g => slug(g.name))}; }`, box);
 
 // ---- What the story asks for ----
-const done = new Map(), hookOf = g => g.code ? box.DEMO_HOOKS.findIndex(h => h.id === box.STORY.slug(g.name)) : -1; let text = HEAD + '#include "art.h"\n#define FOX_WIDE\n#define FOX_FLASH\n#define FOX_POLL() demo_poll()\n#define FOX_MAX_TRIGGERS 8\nvoid demo_poll(void);\n#include "fox_scene.h"\nvoid demo_art(uint8_t *px, const Art *a, const FoxSprite *q);\nvoid demo_layer(uint8_t *px, const FoxSprite *q);\nstatic const Art *const *arts_now;\n#define FOX_DEMO(px, q) do { if ((q)->kind == FOX_ART) demo_art(px, arts_now[(q)->what], q); else demo_layer(px, q); } while (0)\n' + '#include "fox_art.h"\n', shows = '', fires = '';
+const done = new Map(), hookOf = g => g.code ? box.DEMO_HOOKS.findIndex(h => h.id === box.STORY.slug(g.name)) : -1; let text = HEAD + '#include "show.h"                // engine/show.c plays these\n', shows = '', fires = '';
 wishes.forEach((w, n) => {
   let q = done.get(w.name);
   if (!q) {
     let [name, want] = w.name.replace(/(\.fox)?\.json/, '').split('/'); if (!want && main.scenes.some(q => box.STORY.slug(q.name) === name)) { want = name; name = 'overture'; }   // one of its own scenes, or another project
-    const tries = [path.join(show, 'studio'), path.join(here, 'projects')].map(d => path.join(d, name + '.fox.json')), file = tries.find(f => fs.existsSync(f)); if (!file) stop(w, `there is no overture/studio/${name}.fox.json`);
+    const tries = [path.join(show, 'studio'), path.join(here, 'projects')].flatMap(d => ['.tlfs.json', '.fox.json'].map(ext => path.join(d, name + ext))), file = tries.find(f => fs.existsSync(f)); if (!file) stop(w, `there is no project ${name}.tlfs.json or ${name}.fox.json`);
     try { box.project = JSON.parse(fs.readFileSync(file, 'utf8')); vm.runInContext('openProject(project)', box); } catch (e) { stop(w, `${path.basename(file)}: ${e.message}`); }
     q = vm.runInContext(`packScene(${JSON.stringify(want || '')}, ${JSON.stringify('studio ' + w.name)})`, box); if (q.no !== undefined) stop(w, `"${name}" has no scene "${want}". It has: ${q.no}`);
     if (q.s.w !== 128 || q.s.h !== 48 || q.s.z !== 1) stop(w, `"${q.s.name}" is ${q.s.w} x ${q.s.h}. In the studio, choose the screen "OLED 128 x 48, the demo"`); if (q.s.triggers.length > 8) stop(w, 'more than 8 triggers');
-    text += q.text.replace('#pragma once\n', ''); done.set(w.name, q);
-    q.hooks = q.s.triggers.map(hookOf); if (q.hooks.some(h => h >= 0)) text += `static const int32_t ${q.id}_hooks[] = {${q.hooks.join(', ')}};\n`;   // a hook of demo_hook() for every trigger, -1: none
+    text += q.text.replace('#pragma once\n', ''); done.set(w.name, q); q.index = SHOW.scenes.length; SHOW.scenes.push(q.data);
+    q.hooks = q.s.triggers.map(hookOf); q.data.hooks = q.hooks.some(h => h >= 0) ? q.hooks : null; if (q.hooks.some(h => h >= 0)) text += `static const int32_t ${q.id}_hooks[] = {${q.hooks.join(', ')}};\n`;   // a hook of demo_hook() for every trigger, -1: none
     for (const g of q.s.triggers) if (g.code && hookOf(g) < 0) console.log(`          the code should hear its trigger "${g.name}", but demo_hook() knows only ${box.DEMO_HOOKS.map(h => h.id).join(', ') || 'nothing'}`); console.log(`  studio: ${w.name}, ${q.made.pictures} pictures, ${(q.made.flash / 1024).toFixed(1)} KB`); if (q.words.length) console.log(`          its words stay out (${q.words.join(', ')}): the story says them with say and shout`);
   }
   const span = q.s.len * 1000, fit = (w.to - w.from) * 256, mine = w.fires.map(f => { const i = q.slugs.indexOf(f.trigger.toLowerCase()); if (i < 0) stop(f, `"${w.name}" has no trigger "${f.trigger}". It has: ${q.slugs.join(', ') || 'none'}`); for (const k in f.args) if (!(k in q.s.triggers[i].args)) stop(f, `the trigger "${f.trigger}" does not take ${k}. Tick it in the studio`); return {i, at: w.fit ? (f.beat - w.from) * 256 / fit * span : f.ms, args: f.args}; });
   const own = !mine.length, list = own ? q.s.fires.map(f => ({i: q.s.triggers.findIndex(g => g.id === f.trig), at: f.t * 1000, args: f.args})) : mine; list.sort((a, b) => a.at - b.at);
   if (list.length) fires += `static const Fire fires_${n}[] = {${list.map(f => `{${Math.round(f.at)}, ${f.i}, ${box.foxArgs(q.s.triggers[f.i], f.args)}}`).join(', ')}};\n`;
+  SHOW.played.push({scene: q.index, fires: list.map(f => [Math.round(f.at), f.i, ...box.foxArgsOf(q.s.triggers[f.i], f.args)]), again: own ? 1 : 0, ms: Math.round(w.ms), from: Math.round(w.from * 256), fit: w.fit ? Math.round(fit) : 0});
   shows += `  {&${q.id}, &${q.id}_art, ${q.text.includes(q.id + '_arts[]') ? q.id + '_arts' : 'NULL'}, ${list.length ? 'fires_' + n : 'NULL'}, ${q.hooks.some(h => h >= 0) ? q.id + '_hooks' : 'NULL'}, ${list.length}, ${own ? 1 : 0}, ${Math.round(w.ms)}, ${Math.round(w.from * 256)}, ${w.fit ? Math.round(fit) : 0}},\n`;
 });
 text += `
 // ---- When, and what is fired ----
-typedef struct { uint32_t at, trigger; FoxArgs with; } Fire;
-typedef struct { const FoxScene *scene; const FoxArt *art; const Art *const *arts; const Fire *fires; const int32_t *hooks; uint32_t many, again, ms; int32_t from, fit; } Played;   // again: with every turn of the scene. fit: stretched over so many beats * 256
-${fires}static const Played played[] = {\n${shows}};
-void studio_picture(uint8_t *px, const Sync *s, int32_t b, uint32_t which) {
-  const Played *w = &played[which]; FoxPlayer play; const uint32_t span = w->scene->ms, ms = s->ms;
-  uint32_t now = w->fit ? (uint32_t)((int64_t)(b > w->from ? b - w->from : 0) * span / w->fit) : ms > w->ms ? ms - w->ms : 0;
-  if (w->fit && now >= span) now = span - 1u;             // while the next scene comes in, its last picture stays
-  const uint32_t turn = w->again ? now - now % span : 0;
-  arts_now = w->arts; fox_begin(&play, w->scene, 0);
-  for (uint32_t i = 0; i < w->many && turn + w->fires[i].at <= now; ++i) fox_fire(&play, (uint8_t)w->fires[i].trigger, turn + w->fires[i].at, &w->fires[i].with);
-  fox_paint(&play, w->art, now, px, 0, H);
-  if (w->hooks) for (uint32_t i = 0; i < w->many && turn + w->fires[i].at <= now; ++i) {   // what the code hears, on top
-    const Fire *f = &w->fires[i]; const int32_t hook = w->hooks[f->trigger]; if (hook < 0) continue;
-    const FoxArgs a = fox_with(w->scene, (uint8_t)f->trigger, &f->with); const Heard h = {a.x, a.y, a.start, a.speed, a.size, a.turn, a.visible, a.mirror, {a.value[0], a.value[1], a.value[2], a.value[3]}};
-    demo_hook(px, (uint32_t)hook, now - turn - f->at, &h);
-  }
-}
+${fires}const Played played[] = {\n${shows}};
 `; fs.writeFileSync(path.join(out, 'studio.c'), text);
+fs.mkdirSync(path.join(out, 'movie'), {recursive: true}); fs.writeFileSync(path.join(out, 'movie/show.json'), JSON.stringify(SHOW));

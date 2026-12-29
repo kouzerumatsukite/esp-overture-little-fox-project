@@ -26,4 +26,6 @@ From [Minespclone](https://github.com/kouzerumatsukite/Minespclone), Copyright (
 
 `player/` and `music/` are from the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker), Copyright (c) 2026 Kouzerumatsukite, MIT License, taken at commit `0fa5344`. The only change is in `music/song-to-c.mjs`, which packs this one song instead of all of them.
 
+`player/esptb.c` and `player/esptb.h`, the checks of a song file (ESPTB), are from the same repository at commit `5f189b6`, unchanged.
+
 The small font "kouzuNx7" in `player/font.c` is by Kouzerumatsukite, from Minespclone.

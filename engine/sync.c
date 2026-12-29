@@ -1,5 +1,11 @@
 #include "sync.h"
+#if MOVIE
+#include "movie.h"
+#define MACRO_KINDS movie.hit_kinds_many                  // what each macro of the song is for the pictures, from the movie
+#define macro_kind movie.hit_kinds
+#else
 #include "macros.h"
+#endif
 static uint32_t last[MAX_VOICES], triggers, blocks, order, rows_before;
 static uint32_t rows_in(const Song *song, uint32_t i) { return (song->patterns[song->order[i]] >> 24) + 1u; }
 void sync_song(void) { for (uint32_t i = 0; i < MAX_VOICES; ++i) last[i] = 0; triggers = order = rows_before = 0; }
