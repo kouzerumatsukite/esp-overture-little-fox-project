@@ -11,6 +11,9 @@ for movie in 0 1; do
   OUT_DIR="$tmp/$movie" MOVIE=$movie ./build.sh >"$tmp/build-$movie.log" 2>&1 || { cat "$tmp/build-$movie.log"; exit 1; }
   if [ "$movie" = 1 ]; then
     node workshop/test/movie-bounds.mjs "$tmp/$movie/overture/host" "$tmp/$movie/overture/overture.espmovie"
+    if [ "${BILINEAR:-0}" = 0 ] && [ "${AA:-0}" = 0 ]; then
+      node workshop/test/movie-library.mjs "$tmp/$movie/overture" "$tmp/$movie/overture/host"
+    fi
     args=(--movie "$tmp/$movie/overture/overture.espmovie")
   else args=(); fi
   for bits in 0 3; do "$tmp/$movie/overture/host" "${args[@]}" "$tmp/video-$bits.$movie" "$tmp/sound-$bits.$movie" "$bits"; done

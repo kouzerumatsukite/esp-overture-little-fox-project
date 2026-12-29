@@ -173,3 +173,8 @@ node studio/export-movie.mjs --from-unpacked build/movie-dev --out build/edited.
 ```
 
 A MOVIE=1 PC build can play a trusted external package using `host --movie FILE VIDEO SOUND PLANES [FROM TO]`, no C regeneration. R2 has not finished semantic validation; do not treat arbitrary external content as safe yet. R4–R7 will add the firmware and upload flow: separate file updates in LittleFS during development, and a packed binary for optimized deployment; resolve/stage before playback so the hot path stays mapped, not filesystem-bound.
+
+
+## Cross-movie shared assets (R9)
+
+The [shared library design](shared-assets.md) intentionally leaves the ESMV format unchanged. Host tools can externalize identical offset-free binary payloads into immutable SHA-256 objects and produce ESMR recipes or a compact ESLB archive. Selecting/extracting a movie recreates the exact standalone ESMV, including its original file-relative offsets and CRCs. These separately versioned source formats are not accepted by `movie_open()`; a bounded LittleFS resolver and cache activation path remain future device work.

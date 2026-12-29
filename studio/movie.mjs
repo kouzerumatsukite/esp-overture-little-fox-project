@@ -26,11 +26,15 @@ const word = v => { if (!Number.isInteger(v) || v < -0x80000000 || v > 0xFFFFFFF
 // holds an Offset, which becomes a file offset when the file is laid out. The same words twice are kept once.
 export class Offset { constructor(at) { this.at = at; } }
 export class Section {
-  constructor(tag, stride) { this.tag = tag; this.stride = stride; this.records = []; this.words = []; this.kept = new Map(); }
+  constructor(tag, stride) { this.tag = tag; this.stride = stride; this.records = []; this.words = []; this.kept = new Map(); this.blocks = []; }
   put(list) {                                            // words; returns an Offset, or 0 for an empty list
     if (!list.length) return 0;
     const key = list.map(v => v instanceof Offset ? '@' + v.at : v).join(','); if (this.kept.has(key)) return this.kept.get(key);
-    const at = new Offset(this.words.length); for (const v of list) this.words.push(v instanceof Offset ? v : word(v)); this.kept.set(key, at); return at;
+    const at = new Offset(this.words.length);
+    // Offset-free payload blocks can be stored verbatim in a shared library,
+    // independent of their eventual position in any movie.
+    if (!list.some(v => v instanceof Offset)) this.blocks.push({at: at.at, words: list.length});
+    for (const v of list) this.words.push(v instanceof Offset ? v : word(v)); this.kept.set(key, at); return at;
   }
   record(fields) {
     if (fields.length * 4 > this.stride) throw Error(`${this.tag}: a record of ${fields.length} words is too big`);
@@ -39,7 +43,7 @@ export class Section {
 }
 
 // Lays the sections out one after the other and writes the file: header, directory, then every section with its prefix, its records and its words.
-export function writeMovie(sections, {durationMs, required = 0, optional = 0}) {
+export function writeMovie(sections, {durationMs, required = 0, optional = 0, onBlock}) {
   const dirAt = HEADER_BYTES, dirBytes = sections.length * DIR_STRIDE; if (sections.length > DIR_MAX) throw Error('too many sections');
   let at = dirAt + dirBytes; const placed = sections.map(s => { const start = at, table = start + PREFIX_BYTES, words = table + s.records.length * s.stride, end = words + s.words.length * 4; at = end; return {s, start, table, words, end}; });
   const out = new Uint32Array(at / 4), file = new Uint8Array(out.buffer), put = (byte, v) => { out[byte / 4] = word(v); };
@@ -55,5 +59,9 @@ export function writeMovie(sections, {durationMs, required = 0, optional = 0}) {
   });
   [MAGIC, VERSION_MAJOR | VERSION_MINOR << 16, HEADER_BYTES, at, dirAt, sections.length, DIR_STRIDE, required, optional, LOGICAL_W, LOGICAL_H, durationMs, BEAT_UNITS, 0, 0, 0].forEach((v, i) => put(i * 4, v));
   put(52, crc32(file, 0, at, 52));
+  // Only trace actual, unique puts, never records containing relocated
+  // addresses. Offsets in the finished movie itself remain unchanged.
+  if (onBlock) for (const p of placed) for (const b of p.s.blocks)
+    onBlock({section: p.s.tag, offset: p.words + b.at * 4, bytes: b.words * 4});
   return file;
 }

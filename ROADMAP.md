@@ -52,10 +52,14 @@ Not everything is data yet: several Overture-specific C layers, walking paths, a
 | R6 | Prove standalone device playback | Boot one unchanged firmware per display profile with two distinct movie packages, including new artwork and music; host/emulator parity and physical board tests; no filesystem work in frame/audio loops | [ ] |
 | R7 | Fox Studio export and board workflow | Export playback package without Xtensa toolchain, show compatibility/size issues, documented LittleFS uploader, preview and select/reload while stopped; USB integration only after safe upload tests | [ ] |
 | R8 | Generalize the demo engine | Reusable effect/layer registry, configurable story behavior and optional full-colour pack path; add new demo examples and capabilities without changing old packages | [ ] |
+| R9 | Shared asset libraries across movies | Immutable content-addressed binary objects, movie recipes, compact library archives, bounded source resolution into the same active cache, Studio revision/asset sharing and measured storage savings | [ ] |
 
 ```mermaid
 flowchart LR
     R0 --> R1 --> R2 --> R3 --> R4 --> R5 --> R6 --> R7 --> R8
+    R2 --> R9a[ R9 host sharing ]
+    R9a --> R9b[ R9 device + Studio ]
+    R6 --> R9b
 ```
 
 R1–R3 can iterate together on the host without touching a board. R4 may prototype the read-only FS using tracker fixtures in parallel with that data work; it must not become an enabled device update path until R3 and the R4 constraints hold. Do not start the automatic erase path before the partition and failure tests pass.
@@ -108,6 +112,17 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 - The same PC binary opens a second fixture with a different title and a rig, map, ground-follow, picture, text and trigger, using the regular packer. The regression suite mutates both packages, recalculates CRCs, and demands rejection of 42 invalid files. This is not yet the independent encoder/golden fixture or fuzz campaign required to close R2.
 - Firmware now reads the movie title and playback duration from META, with no generated song header in the MOVIE=1 path. SFX capacity is a fixed engine limit, with active voices selected by the package. The layer/hook numbers and generated engine tables still need an independent standalone build check (R3).
 - New bounds are conservative schema-1 renderer limits; verify against external Studio projects before freezing the format. No LittleFS writes, partition changes, or board sign-off in this step.
+
+### R9 continuation — movies sharing a binary asset library
+
+29 December 2026 WITA: implemented the host prototype in `studio/movie-library.mjs` ([design and wire formats](docs/shared-assets.md)). No ESMV ABI change, no new per-frame CPU cost because the existing player opens the same reconstructed bytes.
+
+- [x] Trace offset-free packed payload blocks and key them by SHA-256, independent of the raw object's movie-local offset/name. Preserve standalone and individually editable development exports.
+- [x] Store immutable shared objects and per-movie binary recipes (ESMR); replace a single recipe explicitly, keep old movies intact, verify every reconstructed byte.
+- [x] Export a deterministic compact library archive (ESLB) with a fixed-size sorted index, avoiding one filesystem allocation per object. Extract any movie as the original standalone ESMV.
+- [x] Host test: two related but distinct movies (title, camera, sprite pixel and artwork ordering changed) share 74 of 75 original objects; 1,347,492 standalone bytes become 764,856 compact library bytes, including its index (43.24% saved). File sizes are local normalized-input measurements, not LittleFS allocation or chip cache measurements.
+- [ ] Implement the bounded read-only library source resolver and validate a selected movie before any R5 cache mutation. Measure scratch, hashes, read time, allocated filesystem bytes and actual cache writes. The active cache still holds a complete one-movie image; no direct rendering from LittleFS.
+- [ ] Fox Studio asset revision/selection UI, incremental upload and explicit revision propagation, safe reachability/GC and physical-board multi-movie tests.
 
 ### R4–R7 — deployment and regression gates
 

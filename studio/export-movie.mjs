@@ -12,7 +12,7 @@ import {readUnpacked, writeUnpacked} from './unpacked-movie.mjs';
 export const LIMITS = {items: 48, rigs: 16, grounds: 8, tiles: 8, triggers: 8, songs: 8, sfx: 3};   // what the player has room for, engine/movie.h
 
 const hex = v => typeof v === 'object' && v && 'hex' in v ? Buffer.from(v.hex, 'hex') : v;
-export function packMovie({art, show, music, songs, bank}) {
+export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
   const S = {}; for (const [t, n] of [['META', 64], ['ARTS', 24], ['PART', 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12]]) S[t] = new Section(t, n);
   const fail = m => { throw Error('movie: ' + m); };
   // ---- Pictures: one record each, in the order of their names; the same bytes are kept once ----
@@ -70,7 +70,7 @@ export function packMovie({art, show, music, songs, bank}) {
   if (show.sounds.room > LIMITS.sfx) fail(`${show.sounds.room} sounds at once, the player has room for ${LIMITS.sfx}`);
   const title = [...new TextEncoder().encode(music.title)]; if (title.length > 80 || title.some(b => b < 32 || b > 126)) fail('the title must be at most 80 letters of ASCII');
   S.META.record([S.META.put(bytesToWords([...title, 0])), title.length, music.ms, show.sounds.room, show.sounds.room ? songs.length : NONE, S.META.put(art.macro_kinds), art.macro_kinds.length]);
-  return writeMovie(Object.values(S), {durationMs: music.ms});
+  return writeMovie(Object.values(S), {durationMs: music.ms, onBlock});
 }
 
 export function loadInputs(out) {
