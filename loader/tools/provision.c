@@ -2,9 +2,14 @@
 // selected file in it, and the matching active-pack cache (pack_cache.h). It writes files only; it never
 // talks to a board. Build:  gcc -O2 -Iloader loader/tools/provision.c loader/layout.c loader/esptb.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
 //
-//   provision --layout N --out PREFIX [--file PACK] [--path /movies/overture.espmovie]
-//             [--cache PACK | --no-cache] [--cache-path P] [--cache-layout N] [--block 4096] [--no-fs]
+//   provision --layout N --out PREFIX [--file PACK | --folder DIR] [--path /movies/overture.espmovie]
+//             [--cache PACK | --cache-folder DIR | --no-cache] [--cache-path P] [--cache-layout N] [--block 4096] [--no-fs]
 //             [--firmware demo.bin] [--full] [--unchecked]
+//
+// --folder puts every file of a folder on this PC into the movie folder at --path (an unpacked movie: one
+// file per part), and subfolders as empty folders; --cache-folder (by default the same folder) makes the
+// cache from it as the player would: the files sorted by name, those starting with a dot left out, each on
+// sectors of its own behind a table of parts (pack_cache.h).
 //
 // PREFIX-littlefs.bin belongs at the layout's LittleFS start, PREFIX-cache.bin at its cache start.
 // --full (or --firmware) also writes PREFIX-flash.bin, the whole chip: the firmware at 0, the cache, the
@@ -14,6 +19,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #include "esptb.h"
 #include "layout.h"
 #include "littlefs/lfs.h"
@@ -56,8 +63,55 @@ static void save(const char *prefix, const char *suffix, const void *data, uint3
   printf("%s  %u bytes\n", name, bytes);
 }
 
+// The files of a folder on this PC, sorted by name; with dots = 1 also hidden ones and subfolders.
+typedef struct {char name[256]; int folder;} Entry;
+static int by_name(const void *a, const void *b) { return strcmp(((const Entry *)a)->name, ((const Entry *)b)->name); }
+static uint32_t list(const char *dir, Entry *out, uint32_t room, int everything) {
+  DIR *d = opendir(dir);
+  if (!d) fail("cannot open a folder");
+  uint32_t n = 0;
+  for (struct dirent *e; (e = readdir(d));) {
+    if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+    char path[1024]; struct stat st;
+    snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+    if (stat(path, &st)) continue;
+    const int folder = S_ISDIR(st.st_mode);
+    if (!everything && (folder || e->d_name[0] == '.')) continue;
+    if (n == room) fail("too many files in a folder");
+    snprintf(out[n].name, sizeof out[n].name, "%s", e->d_name); out[n++].folder = folder;
+  }
+  closedir(d);
+  qsort(out, n, sizeof *out, by_name);
+  return n;
+}
+// The pack of a movie folder: the part table, then each part on its own sectors. Returns its length.
+static uint32_t folder_pack(const char *dir, uint8_t *pack, uint32_t room, int unchecked) {
+  static Entry e[1024];
+  const uint32_t n = list(dir, e, 1024, 0);
+  if (!n || n > PART_MAX) fail("a movie folder holds 1 to 64 files");
+  memset(pack, 255, room);
+  uint32_t *t = (uint32_t *)pack, at = PART_TABLE_BYTES;
+  memset(t, 0, PART_TABLE_BYTES);
+  t[PART_T_MAGIC] = PART_MAGIC; t[PART_T_COUNT] = n; t[PART_T_BYTES] = PART_TABLE_BYTES;
+  for (uint32_t i = 0; i < n; ++i) {
+    char path[1024]; uint32_t bytes;
+    if (strlen(e[i].name) >= PART_NAME) fail("a file name in a movie folder is longer than 31 characters");
+    snprintf(path, sizeof path, "%s/%s", dir, e[i].name);
+    uint32_t *words = load(path, &bytes), *entry = t + PART_T_HEAD + i * PART_WORDS;
+    if (at > room || bytes > room - at) fail("the folder does not fit this layout's cache slot");
+    check(words, bytes, room - at, unchecked, 0);
+    memcpy(entry, e[i].name, strlen(e[i].name));
+    entry[PART_E_OFFSET] = at; entry[PART_E_BYTES] = bytes; entry[PART_E_CRC] = pack_crc_words(0, words, bytes / 4u); entry[PART_E_KIND] = PACK_KIND_ESPTB;
+    memcpy(pack + at, words, bytes);
+    at += (bytes + 4095u) & ~4095u;
+    free(words);
+  }
+  const uint32_t last = t[PART_T_HEAD + (n - 1u) * PART_WORDS + PART_E_OFFSET] + t[PART_T_HEAD + (n - 1u) * PART_WORDS + PART_E_BYTES];
+  return last;
+}
+
 int main(int argc, char **argv) {
-  const char *out = 0, *file = 0, *cache = 0, *firmware = 0, *path = "/movies/overture.espmovie", *cache_path = 0;
+  const char *out = 0, *file = 0, *cache = 0, *folder = 0, *cache_folder = 0, *firmware = 0, *path = "/movies/overture.espmovie", *cache_path = 0;
   uint32_t layout_id = 0, cache_layout = 0, no_cache = 0, no_fs = 0, full = 0, unchecked = 0;
   block_size = 0;
   for (int i = 1; i < argc; ++i) {
@@ -68,6 +122,8 @@ int main(int argc, char **argv) {
     else if (VALUE("--file")) file = v;
     else if (VALUE("--path")) path = v;
     else if (VALUE("--cache")) cache = v;
+    else if (VALUE("--folder")) folder = v;
+    else if (VALUE("--cache-folder")) cache_folder = v;
     else if (VALUE("--cache-path")) cache_path = v;
     else if (VALUE("--cache-layout")) cache_layout = strtoul(v, 0, 0);
     else if (VALUE("--block")) block_size = strtoul(v, 0, 0);
@@ -81,7 +137,7 @@ int main(int argc, char **argv) {
   const MovieLayout *l = movie_layout(layout_id);
   if (!l || !out) fail("--layout 1|2 and --out PREFIX are needed");
   if (!block_size) block_size = l->fs_block;
-  if (!cache && !no_cache) cache = file;
+  if (!cache && !cache_folder && !no_cache) { cache = file; cache_folder = folder; }
   const uint32_t room = l->cache_end - l->cache_start - PACK_DATA_OFFSET, fs_bytes = l->fs_end - l->fs_start;
 
   // The partition.
@@ -109,6 +165,30 @@ int main(int argc, char **argv) {
       need(lfs_file_close(&lfs, &f), "close");
       free(words);
     }
+    if (folder) {
+      static Entry e[1024];
+      const int made = lfs_mkdir(&lfs, path);
+      if (made && made != LFS_ERR_EXIST) {                       // its parents first
+        char up[512]; snprintf(up, sizeof up, "%s", path);
+        for (char *slash = up + 1; (slash = strchr(slash, '/')); ++slash) { *slash = 0; lfs_mkdir(&lfs, up); *slash = '/'; }
+        need(lfs_mkdir(&lfs, path), "mkdir");
+      }
+      const uint32_t n = list(folder, e, 1024, 1);
+      for (uint32_t i = 0; i < n; ++i) {
+        char to[512], from[1024];
+        snprintf(to, sizeof to, "%s/%s", path, e[i].name); snprintf(from, sizeof from, "%s/%s", folder, e[i].name);
+        if (e[i].folder) { need(lfs_mkdir(&lfs, to), "mkdir"); continue; }
+        uint32_t bytes;
+        uint32_t *words = load(from, &bytes);
+        check(words, bytes, room, unchecked, unchecked);
+        const struct lfs_file_config fc = {.buffer = fcache};
+        lfs_file_t f;
+        need(lfs_file_opencfg(&lfs, &f, to, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC, &fc), "open");
+        if (lfs_file_write(&lfs, &f, words, bytes) != (lfs_ssize_t)bytes) fail("LittleFS write failed");
+        need(lfs_file_close(&lfs, &f), "close");
+        free(words);
+      }
+    }
     need(lfs_unmount(&lfs), "unmount");
   }
 
@@ -130,6 +210,17 @@ int main(int argc, char **argv) {
     h[PACK_W_HEADER_CRC] = pack_crc_words(0, h, PACK_W_HEADER_CRC);
     h[PACK_W_COMMIT] = PACK_COMMIT;                                     // last, as the R5 writer will do it
     free(words);
+  } else if (cache_folder) {
+    uint32_t *h = (uint32_t *)cache_bytes;
+    const uint32_t bytes = folder_pack(cache_folder, cache_bytes + PACK_DATA_OFFSET, room, unchecked);
+    memset(h, 0, PACK_HEADER_BYTES);
+    h[PACK_W_MAGIC] = PACK_MAGIC; h[PACK_W_VERSION] = PACK_VERSION; h[PACK_W_LAYOUT] = cache_layout ? cache_layout : l->id;
+    h[PACK_W_HEADER] = PACK_HEADER_BYTES; h[PACK_W_OFFSET] = PACK_DATA_OFFSET; h[PACK_W_BYTES] = bytes;
+    h[PACK_W_CRC] = pack_crc_words(0, (const uint32_t *)(cache_bytes + PACK_DATA_OFFSET), bytes / 4u);
+    h[PACK_W_KIND] = PACK_KIND_FOLDER;
+    h[PACK_W_PATH] = pack_crc_text(cache_path ? cache_path : path);
+    h[PACK_W_HEADER_CRC] = pack_crc_words(0, h, PACK_W_HEADER_CRC);
+    h[PACK_W_COMMIT] = PACK_COMMIT;
   }
   save(out, "littlefs", region, fs_bytes);
   save(out, "cache", cache_bytes, slot);

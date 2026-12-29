@@ -109,7 +109,7 @@ jobs:
             import {smallFoxOverture} from "./music/small-fox-overture.mjs";
             import {littleFoxSounds} from "./music/little-fox-sounds.mjs";
             writeFileSync("overture.esptb", songFile(smallFoxOverture())); writeFileSync("sounds.esptb", songFile(littleFoxSounds()));'
-      - name: Boot four pre-provisioned chips
+      - name: Boot six pre-provisioned chips
         run: |
           boot() {   # NAME EXPECTED-LINE PROVISION-OPTIONS...
             name=$1 want=$2; shift 2
@@ -131,6 +131,11 @@ jobs:
           boot waits "a different valid file waits" --file overture.esptb --cache sounds.esptb
           boot only-file "nothing bound, the built-in show plays" --file overture.esptb --no-cache
           boot blank "no LittleFS with this layout" --no-fs --no-cache
+          # an unpacked movie: the same path as a folder with one file per part
+          mkdir parts changed && cp overture.esptb "parts/a overture.esptb" && cp sounds.esptb "parts/b sounds.esptb"
+          cp overture.esptb "changed/a overture.esptb" && cp overture.esptb "changed/b sounds.esptb"
+          boot folder "the cache is an exact copy of the file" --folder parts
+          boot folder-changed "2 files, 1 differ from the cache" --folder changed --cache-folder parts
       - uses: actions/upload-artifact@v6
         if: always()
         with:

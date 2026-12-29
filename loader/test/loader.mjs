@@ -5,7 +5,7 @@
 // the LittleFS partition, or if the mapped window is used outside the cache slot.
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {mkdirSync, writeFileSync, statSync} from 'node:fs';
+import {mkdirSync, writeFileSync, statSync, readFileSync, rmSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {songFile, songFileSum} from '../../music/song-data.mjs';
@@ -52,8 +52,8 @@ execFileSync(cc, [...flags, ...lfs, '-DLFS_READONLY', '-Werror', join(loader, 't
 
 // ---- Cases ------------------------------------------------------------------------------------
 const MOVIE = {NONE: 0, READY: 1, NO_SOURCE: 2, SOURCE_BAD: 3, NEW_WAITS: 4};
-const SOURCE = {NOT_LOOKED: 0, NO_FS: 1, MISSING: 2, SIZE: 3, UNSUPPORTED: 4, DAMAGED: 5, VALID: 6};
-const CACHE = {NOT_LOOKED: 0, EMPTY: 1, HEADER: 2, OTHER_LAYOUT: 3, OTHER_PATH: 4, UNCOMMITTED: 5, SIZE: 6, UNSUPPORTED: 7, DAMAGED: 8, VALID: 9};
+const SOURCE = {SET: 7, NOT_LOOKED: 0, NO_FS: 1, MISSING: 2, SIZE: 3, UNSUPPORTED: 4, DAMAGED: 5, VALID: 6};
+const CACHE = {TABLE: 10, NOT_LOOKED: 0, EMPTY: 1, HEADER: 2, OTHER_LAYOUT: 3, OTHER_PATH: 4, UNCOMMITTED: 5, SIZE: 6, UNSUPPORTED: 7, DAMAGED: 8, VALID: 9};
 const LAYOUT = {OK: 0, CAPACITY: 2, IMAGE: 6};
 let images = 0, checks = 0;
 const image = (layout, ...args) => {
@@ -123,8 +123,44 @@ for (const [what, args, layout] of [['unknown flash size', ['cap=0'], LAYOUT.CAP
   expect('refused: ' + what, run(ready, 2, ...args), {state: MOVIE.NONE, layout, source: SOURCE.NOT_LOOKED, cache: CACHE.NOT_LOOKED, flash_read: 0, mapped_read: 0});
 expect('refused: today\'s image on layout 1', run(ready1, 1, 'image_end=0xC8000'), {state: MOVIE.NONE, layout: LAYOUT.IMAGE, flash_read: 0, mapped_read: 0});
 expect('refused: too little work memory', run(ready, 2, 'work=256'), {state: MOVIE.NONE, flash_read: 0, mapped_read: 0});
+// An unpacked movie: a folder with one file per part, so that changing one part means uploading one file.
+const folder = (name, files) => {
+  const dir = join(out, 'folders', name); rmSync(dir, {recursive: true, force: true}); mkdirSync(dir, {recursive: true});
+  for (const [file, from] of Object.entries(files)) from === 'folder' ? mkdirSync(join(dir, file)) : writeFileSync(join(dir, file), readFileSync(from));
+  return dir;
+};
+const parts = {'a overture.esptb': overture, 'b sounds.esptb': sounds, 'c twin.esptb': twin};
+const A = folder('three', parts), M = ['--path', '/movies/overture'], P = ['path=/movies/overture'];
+const folderReady = image(2, '--folder', A, ...M);
+expect('folder: ready, 3 files', run(folderReady, 2, ...P), {state: MOVIE.READY, source: SOURCE.VALID, cache: CACHE.VALID, parts: 3, changed: 0, kind: 3, part_a: size(overture)});
+expect('folder: one file changed', run(image(2, '--folder', folder('changed', {...parts, 'c twin.esptb': sounds}), '--cache-folder', A, ...M), 2, ...P),
+  {state: MOVIE.NEW_WAITS, parts: 3, changed: 1});
+expect('folder: one file added', run(image(2, '--folder', folder('added', {...parts, 'd more.esptb': sounds}), '--cache-folder', A, ...M), 2, ...P),
+  {state: MOVIE.NEW_WAITS, parts: 4, changed: 1});
+const {['c twin.esptb']: _, ...two} = parts;
+expect('folder: one file removed', run(image(2, '--folder', folder('removed', two), '--cache-folder', A, ...M), 2, ...P), {state: MOVIE.NEW_WAITS, parts: 2, changed: 1});
+expect('folder: unfinished upload is left out', run(image(2, '--folder', folder('hidden', {...parts, '.upload-00.tmp': garbage}), '--cache-folder', A, '--unchecked', ...M), 2, ...P),
+  {state: MOVIE.READY, parts: 3, changed: 0});
+expect('folder: a folder inside', run(image(2, '--folder', folder('sub', {...parts, 'art': 'folder'}), '--cache-folder', A, ...M), 2, ...P),
+  {state: MOVIE.SOURCE_BAD, source: SOURCE.UNSUPPORTED, refused: 'art', cache: CACHE.VALID});
+expect('folder: one damaged file', run(image(2, '--folder', folder('damaged', {...parts, 'c twin.esptb': bad.voices}), '--cache-folder', A, '--unchecked', ...M), 2, ...P),
+  {state: MOVIE.SOURCE_BAD, source: SOURCE.DAMAGED, refused: 'c twin.esptb', cache: CACHE.VALID});
+expect('folder: one junk file', run(image(2, '--folder', folder('junk', {...parts, 'd notes.txt': garbage}), '--cache-folder', A, '--unchecked', ...M), 2, ...P),
+  {state: MOVIE.SOURCE_BAD, source: SOURCE.UNSUPPORTED, refused: 'd notes.txt'});
+expect('folder: empty', run(image(2, '--folder', folder('empty', {}), '--cache-folder', A, ...M), 2, ...P), {state: MOVIE.SOURCE_BAD, source: SOURCE.SET});
+expect('folder: too big together', run(image(2, '--folder', folder('big', {a: overture, b: overture, c: overture}), '--no-cache', ...M), 2, ...P),
+  {state: MOVIE.NONE, source: SOURCE.SET});
+expect('folder: 65 files', run(image(1, '--folder', folder('many', Object.fromEntries(Array.from({length: 65}, (_, i) => ['s' + i, sounds]))), '--no-cache', ...M), 1, 'image_end=0x30000', ...P),
+  {state: MOVIE.NONE, source: SOURCE.SET});
+expect('folder: a name of 32 characters', run(image(2, '--folder', folder('long', {...parts, ['x'.repeat(32)]: sounds}), '--cache-folder', A, ...M), 2, ...P),
+  {state: MOVIE.SOURCE_BAD, source: SOURCE.SET});
+expect('folder over a single-pack cache', run(image(2, '--folder', A, '--cache', overture, ...M), 2, ...P), {state: MOVIE.NEW_WAITS, parts: 3, changed: 3});
+expect('folder cache, LittleFS gone', run(image(2, '--cache-folder', A, '--no-fs', ...M), 2, ...P), {state: MOVIE.NO_SOURCE, cache: CACHE.VALID, kind: 3});
+for (const [what, cache] of [['part-bit', CACHE.DAMAGED], ['part-bit-crc', CACHE.DAMAGED], ['table-same-name', CACHE.TABLE], ['table-offset', CACHE.TABLE],
+  ['table-overlap', CACHE.TABLE], ['table-count', CACHE.TABLE], ['table-past-end', CACHE.TABLE]])
+  expect('folder cache: ' + what, run(folderReady, 2, ...P, 'mutate=' + what), {state: MOVIE.NONE, source: SOURCE.VALID, cache, pack_at: 0});
 // The PC tool refuses what the player would refuse.
-for (const args of [['--file', bad.voices], ['--file', movieStub], ['--file', huge], ['--file', overture, '--firmware', tooBigFirmware]])
+for (const args of [['--folder', join(out, 'folders/big')], ['--folder', join(out, 'folders/long')], ['--file', bad.voices], ['--file', movieStub], ['--file', huge], ['--file', overture, '--firmware', tooBigFirmware]])
   assert.notEqual(spawnSync(provision, ['--layout', '2', '--out', join(out, 'refused'), ...args]).status, 0, 'provision accepted ' + args.join(' '));
 ++checks;
 console.log('\nmovie loader: ' + checks + ' checks passed, ' + images + ' flash images; nothing was ever written to a chip image');

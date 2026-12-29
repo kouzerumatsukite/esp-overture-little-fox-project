@@ -67,6 +67,7 @@ static int guards(void) {
 }
 
 static void fix_header(uint32_t *h) { h[PACK_W_HEADER_CRC] = pack_crc_words(0, h, PACK_W_HEADER_CRC); }
+static void fix_pack(uint32_t *h) { h[PACK_W_CRC] = pack_crc_words(0, h + PACK_DATA_OFFSET / 4u, h[PACK_W_BYTES] / 4u); fix_header(h); }
 static void mutate(const char *what) {
   uint32_t *h = chip + layout->cache_start / 4u, *data = h + PACK_DATA_OFFSET / 4u, n = h[PACK_W_BYTES];
   if (!strcmp(what, "cache-bit")) data[n / 8u] ^= 0x100u;                                         // a flipped bit, CRC now wrong
@@ -78,6 +79,15 @@ static void mutate(const char *what) {
   else if (!strcmp(what, "cache-too-long")) { h[PACK_W_BYTES] = layout->cache_end - layout->cache_start - PACK_DATA_OFFSET + 4u; fix_header(h); }
   else if (!strcmp(what, "cache-odd-length")) { h[PACK_W_BYTES] = n - 2u; fix_header(h); }
   else if (!strcmp(what, "cache-movie-kind")) { h[PACK_W_KIND] = PACK_KIND_MOVIE; fix_header(h); }
+  // A movie folder's cache: only its own checks may catch these, the pack CRC is made right again.
+  else if (!strcmp(what, "part-bit")) { uint32_t *e = data + PART_T_HEAD; data[e[PART_E_OFFSET] / 4u + e[PART_E_BYTES] / 8u] ^= 0x100u; fix_pack(h); }
+  else if (!strcmp(what, "part-bit-crc")) { uint32_t *e = data + PART_T_HEAD, *p = data + e[PART_E_OFFSET] / 4u; p[e[PART_E_BYTES] / 8u] ^= 0x100u;
+    e[PART_E_CRC] = pack_crc_words(0, p, e[PART_E_BYTES] / 4u); fix_pack(h); }
+  else if (!strcmp(what, "table-same-name")) { memcpy(data + PART_T_HEAD + PART_WORDS, data + PART_T_HEAD, PART_NAME); fix_pack(h); }
+  else if (!strcmp(what, "table-offset")) { data[PART_T_HEAD + PART_E_OFFSET] += 4u; fix_pack(h); }
+  else if (!strcmp(what, "table-overlap")) { data[PART_T_HEAD + PART_WORDS + PART_E_OFFSET] = data[PART_T_HEAD + PART_E_OFFSET]; fix_pack(h); }
+  else if (!strcmp(what, "table-count")) { data[PART_T_COUNT] = PART_MAX + 1u; fix_pack(h); }
+  else if (!strcmp(what, "table-past-end")) { data[PART_T_HEAD + PART_E_BYTES] = n; fix_pack(h); }
   else if (!strcmp(what, "cache-wipe")) memset(h, 255, PACK_DATA_OFFSET);
   else if (!strcmp(what, "fs-superblocks")) {                           // both copies of the superblock gone
     memset((char *)chip + layout->fs_start + 8u, 0, 8u);
@@ -114,7 +124,9 @@ int main(int argc, char **argv) {
   movie_boot_with(layout, path, work, work_bytes, &v);
   if (memcmp(before, chip, chip_bytes)) { fprintf(stderr, "the chip changed\n"); return 3; }
   const uint32_t at = v.pack ? (uint32_t)((const uint32_t *)v.pack - chip) * 4u : 0;
-  printf("{\"state\":%u,\"source\":%u,\"cache\":%u,\"layout\":%u,\"pack_at\":%u,\"bytes\":%u,\"kind\":%u,\"source_bytes\":%u,\"flash_read\":%u,\"mapped_read\":%u,\"work\":%u}\n",
+  printf("{\"parts\":%u,\"changed\":%u,\"refused\":\"%s\",", v.parts, v.changed, v.refused);
+  { uint32_t b = 0; const uint32_t *p = movie_part(&v, "a overture.esptb", &b); printf("\"part_a\":%u,", p ? b : 0); }
+  printf("\"state\":%u,\"source\":%u,\"cache\":%u,\"layout\":%u,\"pack_at\":%u,\"bytes\":%u,\"kind\":%u,\"source_bytes\":%u,\"flash_read\":%u,\"mapped_read\":%u,\"work\":%u}\n",
     v.state, v.source, v.cache, v.layout, at, v.bytes, v.kind, v.source_bytes, v.flash_read_bytes, v.mapped_read_bytes, movie_work_bytes());
   free(before); free(chip);
   return 0;

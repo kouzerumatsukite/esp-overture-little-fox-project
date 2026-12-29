@@ -11,11 +11,18 @@
 //   word  4  data offset    from the start of the slot: 4096
 //   word  5  pack bytes     the file's length; a multiple of 4, not 0, fits in the slot
 //   word  6  pack crc32     CRC-32/ISO-HDLC of the pack bytes
-//   word  7  pack kind      1 = ESPTB song (the R4 fixtures), 2 = ESPMovie (not accepted until R2)
+//   word  7  pack kind      1 = ESPTB song (the R4 fixtures), 2 = ESPMovie (not accepted until R2),
+//                           3 = a movie folder: a table of its files, then each file on a sector of its own
 //   word  8  path crc32     CRC-32 of the LittleFS path it was copied from, without the zero
 //   words 9-13              0
 //   word 14  header crc32   CRC-32 of words 0..13
 //   word 15  commit         exactly 0x314D4F43 ("COM1"), programmed last
+//
+// For a movie folder (kind 3) the pack is a part table in one sector, then the parts:
+//   table word 0 "OVPT" (0x5450564F), word 1 count (1..64), word 2 table bytes (4096), then per part 12 words:
+//   name (32 bytes, zero-padded, at most 31 characters, sorted, no two alike), offset from the pack's start
+//   (on a sector, after the table, in order, apart), bytes (a multiple of 4, not 0), CRC-32, kind (1 or 2).
+// Each part is an exact copy of one file of the folder, so a changed file changes only its own sectors.
 //
 // An erased (0xFFFFFFFF) or partly programmed commit word, any other value anywhere above, or a pack that
 // fails its CRC or its own structural check means: no valid cache. Metadata never names flash addresses.
@@ -29,6 +36,15 @@
 #define PACK_COMMIT       0x314D4F43u
 #define PACK_KIND_ESPTB   1u
 #define PACK_KIND_MOVIE   2u
+#define PACK_KIND_FOLDER  3u
+#define PART_MAGIC        0x5450564Fu
+#define PART_MAX          64u
+#define PART_NAME         32u              // bytes, with the zero
+#define PART_WORDS        12u              // words per entry: name, offset, bytes, crc, kind
+#define PART_TABLE_BYTES  4096u
+enum {PART_T_MAGIC, PART_T_COUNT, PART_T_BYTES, PART_T_HEAD};
+enum {PART_E_OFFSET = PART_NAME / 4u, PART_E_BYTES, PART_E_CRC, PART_E_KIND};
+_Static_assert(PART_T_HEAD * 4u + PART_MAX * PART_WORDS * 4u <= PART_TABLE_BYTES, "the part table fits its sector");
 enum {PACK_W_MAGIC, PACK_W_VERSION, PACK_W_LAYOUT, PACK_W_HEADER, PACK_W_OFFSET, PACK_W_BYTES, PACK_W_CRC, PACK_W_KIND, PACK_W_PATH,
   PACK_W_HEADER_CRC = 14, PACK_W_COMMIT = 15, PACK_WORDS = 16};
 
