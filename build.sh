@@ -8,6 +8,9 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; name=overture; src="$here/player"; engine="$here/engine"; demo="$here/overture"
 cache="${CACHE_MOVIE:-0}"
+fs_movie="${FS_MOVIE:-0}"
+[[ "$fs_movie" = 0 || "$fs_movie" = 1 ]] || { echo "FS_MOVIE must be 0 or 1" >&2; exit 2; }
+if [ "$fs_movie" = 1 ] && [ "$cache" != 1 ]; then echo "FS_MOVIE=1 needs CACHE_MOVIE=1" >&2; exit 2; fi
 [[ "$cache" = 0 || "$cache" = 1 ]] || { echo "CACHE_MOVIE must be 0 or 1" >&2; exit 2; }
 if [ "$cache" = 1 ]; then
   [[ "${MOVIE:-0}" = 1 && "${PC:-0}" != 1 ]] || { echo "CACHE_MOVIE=1 needs MOVIE=1 and a chip build" >&2; exit 2; }
@@ -33,6 +36,7 @@ if [ "$movie" = 1 ]; then                                # the show as content: 
   if [ "$cache" = 1 ]; then
     node "$here/studio/export-movie.mjs" "$out"
     content+=("$engine"/{tlfs-source,tlfs-cache,tlfs-boot}.c)
+    if [ "$fs_movie" = 1 ]; then content+=("$here"/loader/tlfs-device.c "$here"/loader/littlefs/{lfs,lfs_util}.c); fi
   else
     node "$here/studio/export-movie.mjs" "$out" --c "$out/movie_pack.c"
     content=("$out"/{tables,movie_pack}.c "$out/player/songs.c" "$engine/movie.c" "$src/esptb.c")
@@ -59,16 +63,23 @@ case "${TFT:-}" in
 esac
 if [ "$cache" = 1 ]; then
   bin="$top/tlfs-player${TFT:+-$TFT}.bin"
+  if [ "$fs_movie" = 1 ]; then bin="$top/tlfs-fs-player${TFT:+-$TFT}.bin"; fi
   # Single candidate boundary comes from the layout header, not the movie.
   cache_end=$(awk '$2=="TLFS_LAYOUT_FW_END"{sub(/u$/,"",$3); print $3}' "$engine/tlfs-layout.h")
   [[ "$cache_end" =~ ^0x[0-9a-fA-F]+$ ]] || exit 2
 fi
 flags=(-O2 -std=gnu11 -Wall -Wextra -mlongcalls -mtext-section-literals -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns
   -ffunction-sections -fdata-sections -I"$demo" -I"$engine" -I"$src" -I"$out" -I"$here/studio/code"
-  -DMOVIE="$movie" -DCACHE_MOVIE="$cache" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
+  -DMOVIE="$movie" -DCACHE_MOVIE="$cache" -DFS_MOVIE="$fs_movie" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
+if [ "$fs_movie" = 1 ]; then
+  flags+=(-I"$here/loader" -DLFS_READONLY -DLFS_NO_MALLOC -DLFS_NO_DEBUG -DLFS_NO_WARN -DLFS_NO_ERROR -DLFS_NO_ASSERT)
+fi
 objects=()
 for f in "$src"/{boot,audio,encode}.c ${panel[@]+"${panel[@]}"} "$src"/{font,player}.c "$engine"/{main,sync}.c "${looks[@]}" "$engine"/{sounds,show}.c "$demo/scenes.c" "${content[@]}"; do
-  o="$out/$(basename "$f" .c).o"; "$cc" "${flags[@]}" -c "$f" -o "$o"; objects+=("$o"); done
+  o="$out/$(basename "$f" .c).o"
+  extra=()
+  case "$f" in "$here"/loader/*) extra=(-Os);; esac
+  "$cc" "${flags[@]}" "${extra[@]}" -c "$f" -o "$o"; objects+=("$o"); done
 # The player's memory map, and the instruction RAM that is left over for whole words.
 sed 's/^  \.irom0\.text/  .spare (NOLOAD) : ALIGN(4) { *(.spare) } >iram : bss\n&/; s/\*(\.irom\.text\.data)/*(.irom.text.data .irom.text.data.*)/' "$src/player.ld" > "$out/demo.ld"
 if [ "$cache" = 1 ]; then

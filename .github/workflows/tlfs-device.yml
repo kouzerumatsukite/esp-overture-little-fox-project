@@ -5,9 +5,9 @@ name: TLFS device loader (R4)
 
 on:
   push:
-    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
+    paths: ['loader/**', 'engine/tlfs-*', 'engine/main.c', 'build.sh', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
   pull_request:
-    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
+    paths: ['loader/**', 'engine/tlfs-*', 'engine/main.c', 'build.sh', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
   workflow_dispatch:
 
 permissions:
@@ -123,5 +123,89 @@ jobs:
           name: tlfs-probe-espemu
           path: |
             build/tlfs-probe.bin
+            *-uart.txt
+            *-emulator.log
+
+  integrated-player:
+    name: Read-only integrated player (${{ matrix.screen }})
+    runs-on: ubuntu-24.04
+    needs: pc
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [ssd1306, st7735, ili9341]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: kouzerumatsukite/espemu
+          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
+          path: espemu
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf libcairo2
+          python -m pip install esptool numpy opencv-python-headless cairocffi
+      - name: Build integrated player and host fixtures
+        run: |
+          screen="${{ matrix.screen }}"
+          export MOVIE=1 CACHE_MOVIE=1 FS_MOVIE=1
+          if [ "$screen" = ssd1306 ]; then ./build.sh; else TFT="$screen" ./build.sh; fi
+          nm=$(xtensa-lx106-elf-nm build/overture/demo.elf)
+          grep -E ' (tlfs_device_boot|lfs_mount)$' <<<"$nm"
+          if grep -E ' (lfs_format|lfs_file_write|lfs_remove|lfs_rename|lfs_mkdir|lfs_fs_grow|flash_write|movie_pack)$' <<<"$nm"; then exit 1; fi
+          make -C espemu -j2
+          gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/tlfs-cache.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
+          node loader/test/device.mjs > /dev/null
+          node loader/tools/split-movie.mjs build/overture/overture.tlfsmovie build/folder
+      - name: Playback with packed and folder sources, fallback and rejection
+        run: |
+          screen="${{ matrix.screen }}"
+          fw=build/tlfs-fs-player.bin
+          panel=(--ssd1306-out frame.ppm --ssd1306-sda 13 --ssd1306-scl 12)
+          if [ "$screen" != ssd1306 ]; then
+            fw="build/tlfs-fs-player-$screen.bin"
+            size=160x128; [ "$screen" != ili9341 ] || size=320x240
+            panel=(--tft-controller "$screen" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out frame.ppm)
+          fi
+          show=build/overture/overture.tlfsmovie
+          boot() {
+            name=$1 want=$2 playing=$3; shift 3
+            ./provision --out "$name" --firmware "$fw" "$@"
+            before=$(sha256sum "$name-flash.bin")
+            espemu/build/esp8266emu --flash "$name-flash.bin" --flash-out "$name-after.bin" --no-stdin --speed 0 --max-seconds 18 --uart-log "$name-uart.txt" "${panel[@]}" > /dev/null 2> "$name-emulator.log"
+            test "$(sha256sum "$name-flash.bin")" = "$before"
+            test ! -e "$name-after.bin"
+            grep -F "$want" "$name-uart.txt"
+            if grep -F 'CRASH ' "$name-uart.txt"; then exit 1; fi
+            if [ "$playing" = yes ]; then
+              grep -F 'TLFS cache accepted:' "$name-uart.txt"
+              grep -F 'pictures ' "$name-uart.txt"
+              if grep -E 'gaps [1-9][0-9]*' "$name-uart.txt"; then exit 1; fi
+            else
+              grep -F 'TLFS cache rejected:' "$name-uart.txt"
+              if grep -E 'TLFS cache accepted:|pictures ' "$name-uart.txt"; then exit 1; fi
+            fi
+          }
+          boot ready "the cache is an exact copy of the file" yes --file "$show"
+          if [ "$screen" = ssd1306 ]; then
+            boot folder "the cache is an exact copy of the file" yes --folder build/folder --cache "$show"
+            boot waits "a different valid file waits" yes --file build/tlfs-device-test/one.tlfsmovie --cache "$show"
+            boot cache-only "the file is not there" yes --cache "$show"
+            boot only-file "nothing bound" no --file "$show" --no-cache
+          fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: integrated-player-${{ matrix.screen }}
+          path: |
+            build/tlfs-fs-player*.bin
             *-uart.txt
             *-emulator.log
