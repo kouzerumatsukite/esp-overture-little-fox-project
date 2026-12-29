@@ -20,7 +20,7 @@ const crcTable = Array.from({length: 256}, (_, n) => { let c = n; for (let k = 0
 const crc32 = (bytes, zeroAt = -8) => { let c = 0xffffffff; bytes.forEach((b, i) => { c = crcTable[(c ^ (i >= zeroAt && i < zeroAt + 4 ? 0 : b)) & 255] ^ (c >>> 8); }); return (c ^ 0xffffffff) >>> 0; };
 const TAGS = [['META', 64, 1], ['ARTS', 24, 0], ['PART', 20, 0], ['ROLE', 16, 0], ['WRLD', 32, 1], ['TIME', 32, 1], ['STRY', 64, 1], ['SCEN', 96, 0], ['PLAY', 32, 0], ['SONG', 8, 0]];
 const tag = s => s.charCodeAt(0) | s.charCodeAt(1) << 8 | s.charCodeAt(2) << 16 | s.charCodeAt(3) << 24;
-function movie(seed, {padding = 0, bump = ''} = {}) {
+function movie(seed, {padding = 0, bump = '', features = [0, 0]} = {}) {
   const sections = TAGS.map(([name, stride, records], i) => {
     const bytes = new Uint8Array(16 + stride * records + (name === 'ARTS' ? padding : 0));
     const v = new DataView(bytes.buffer);
@@ -32,7 +32,7 @@ function movie(seed, {padding = 0, bump = ''} = {}) {
   let at = first;
   for (const s of sections) { s.at = at; at += s.bytes.length; }
   const file = new Uint8Array(at), v = new DataView(file.buffer);
-  [tag('TLFM'), 1, 64, at, dirAt, sections.length, 24, 0, 0, 128, 48, 1000 + seed, 256].forEach((w, i) => v.setUint32(i * 4, w >>> 0, true));
+  [tag('TLFM'), 1, 64, at, dirAt, sections.length, 24, ...features, 128, 48, 1000 + seed, 256].forEach((w, i) => v.setUint32(i * 4, w >>> 0, true));
   sections.forEach((s, i) => {
     new DataView(s.bytes.buffer).setUint32(12, s.at + 16, true);
     file.set(s.bytes, s.at);
@@ -44,6 +44,8 @@ function movie(seed, {padding = 0, bump = ''} = {}) {
 const one = put('one.tlfsmovie', movie(1)), two = put('two.tlfsmovie', movie(2));
 const flipped = movie(1); flipped[64 + 10 * 24 + 16 + 10] ^= 1; const damaged = put('damaged.tlfsmovie', flipped);   // a section CRC no longer holds
 const notMovie = put('junk.bin', new Uint8Array(4096).map((_, i) => i * 7)), odd = put('odd.bin', new Uint8Array(6)), empty = put('empty.bin', new Uint8Array(0));
+// Both feature masks must stay zero in draft v1.0 (issue 16), the required and the advisory one.
+const needs = put('needs.tlfsmovie', movie(1, {features: [1, 0]})), offers = put('offers.tlfsmovie', movie(1, {features: [0, 1]}));
 const huge = put('huge.tlfsmovie', movie(3, {padding: 790000}));             // a valid movie that is bigger than the slot
 const real = process.env.TLFS_MOVIE;
 
@@ -97,7 +99,7 @@ expect('cache only, no LittleFS', run(image('--cache', one, '--no-fs')), {state:
 expect('another valid movie waits', run(image('--file', two, '--cache', one)), {state: S.NEW_WAITS, file: F.VALID, cache: C.OK, bytes: size(one)});
 expect('an empty folder at the path', run(image('--empty-folder', '--cache', one)), {state: S.SOURCE_BAD, file: F.FOLDER_SET, refused: 'head.tlfs', cache: C.OK});
 for (const [what, file, want] of [['damaged', damaged, F.CHECKSUM], ['not a movie', notMovie, F.HEADER], ['not whole words', odd, F.SIZE],
-  ['empty', empty, F.SIZE], ['bigger than the slot', huge, F.SIZE]]) {
+  ['empty', empty, F.SIZE], ['bigger than the slot', huge, F.SIZE], ['with required features', needs, F.HEADER], ['with optional features', offers, F.HEADER]]) {
   expect('file ' + what + ', cache stays', run(image('--file', file, '--cache', one, '--unchecked')), {state: S.SOURCE_BAD, file: want, cache: C.OK});
   expect('file ' + what + ', no cache', run(image('--file', file, '--no-cache', '--unchecked')), {state: S.NONE, file: want});
 }
@@ -145,6 +147,8 @@ expect('folder: a section of the wrong length', run(image('--folder', folder('sh
   {state: S.SOURCE_BAD, file: F.FOLDER_SET, refused: 'META.tlfs'});
 expect('folder: junk in head.tlfs', run(image('--folder', folder('junkhead', readFileSync(one), d => writeFileSync(join(d, 'head.tlfs'), readFileSync(notMovie).subarray(0, 304))), '--cache', one)),
   {state: S.SOURCE_BAD, file: F.HEADER, refused: 'head.tlfs'});
+for (const [what, file] of [['required', needs], ['optional', offers]])
+  expect('folder: ' + what + ' feature bits set', run(image('--folder', folder('features-' + what, readFileSync(file)), '--cache', one)), {state: S.SOURCE_BAD, file: F.HEADER, cache: C.OK});
 if (real) expect('folder: the exported show', run(image('--folder', folder('show', readFileSync(real)), '--cache', real)), {state: S.READY, changed: 0, file_bytes: size(real)});
 // The PC tool refuses what the player would refuse.
 for (const args of [['--file', damaged], ['--file', huge], ['--file', notMovie], ['--cache', huge, '--unchecked'], ['--file', one, '--firmware', huge]])
