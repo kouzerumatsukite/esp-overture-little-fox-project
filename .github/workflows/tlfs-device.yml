@@ -1,0 +1,119 @@
+# R4 on the chip side, read only (loader/README.md): the loader against pretended flash chips on the PC, with small
+# movies and with the exported show; the probe firmware built for the ESP8266; and cold boots of the probe in
+# espemu from pre-provisioned 4 MiB flash images. Nothing here runs on a real board.
+name: TLFS device loader (R4)
+
+on:
+  push:
+    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
+  pull_request:
+    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tlfs-device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pc:
+    name: PC tests with the exported show
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Small movies (device.mjs)
+        run: node loader/test/device.mjs
+      - name: Install the tools for the show
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcairo2
+          python -m pip install numpy opencv-python-headless cairocffi
+      - name: Export the show and test with it
+        run: |
+          PC=1 MOVIE=1 ./build.sh
+          ls -l build/overture/overture.tlfsmovie
+          TLFS_MOVIE=build/overture/overture.tlfsmovie node loader/test/device.mjs
+      - uses: actions/upload-artifact@v6
+        with:
+          name: overture-tlfsmovie
+          path: build/overture/overture.tlfsmovie
+
+  chip:
+    name: Probe firmware and espemu cold boots
+    runs-on: ubuntu-24.04
+    needs: pc
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: kouzerumatsukite/espemu
+          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
+          path: espemu
+      - uses: actions/download-artifact@v5
+        with:
+          name: overture-tlfsmovie
+          path: movie
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          # picolibc only for the headers that LittleFS includes (string.h, inttypes.h); nothing links it
+          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf
+          python -m pip install esptool
+      - name: Build the probe firmware
+        run: |
+          loader/build-probe.sh
+          nm=$(xtensa-lx106-elf-nm build/tlfs-probe/probe.elf)
+          grep -q ' tlfs_device_boot$' <<<"$nm" && grep -q ' lfs_mount$' <<<"$nm" && grep -q ' tlfs_cache_probe$' <<<"$nm"
+          # LittleFS is read-only: nothing in the image can format, write, remove or rename
+          if grep -E ' (lfs_format|lfs_file_write|lfs_remove|lfs_rename|lfs_mkdir|lfs_fs_grow)$' <<<"$nm"; then exit 1; fi
+          # what turns the flash cache off must itself run from IRAM (0x401...), never be folded into flash code
+          for f in flash_do flash_jedec_id; do grep -qE "^4010[0-9a-f]{4} [tT] $f(\.[a-z0-9.]+)?$" <<<"$nm"; done
+          if grep -E '^402[0-9a-f]{5} [tT] (flash_do|flash_jedec_id)' <<<"$nm"; then echo "a cache-off helper is in flash"; exit 1; fi
+          ls -l build/tlfs-probe.bin
+      - name: Build the emulator and the provisioning tool, make small movies
+        run: |
+          make -C espemu -j2
+          gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/tlfs-cache.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
+          node loader/test/device.mjs > /dev/null
+      - name: Boot pre-provisioned chips
+        run: |
+          show=movie/overture.tlfsmovie small=build/tlfs-device-test/one.tlfsmovie
+          boot() {   # NAME EXPECTED-LINE PROVISION-OPTIONS...
+            name=$1 want=$2; shift 2
+            ./provision --out "$name" --firmware build/tlfs-probe.bin "$@"
+            espemu/build/esp8266emu --flash "$name-flash.bin" --flash-out "$name-after.bin" --no-stdin --speed 0 --max-seconds 8 \
+              --uart-log "$name-uart.txt" > /dev/null 2> "$name-emulator.log" || true
+            echo "--- $name"; sed -n '/TLFS probe (R4)/,/TLFS probe done/p' "$name-uart.txt" | tr -d '\r' | tee "$name-loader.txt"
+            if ! grep -q "TLFS probe done" "$name-loader.txt"; then head -c 1500 "$name-uart.txt"; tail -n 15 "$name-emulator.log"; exit 1; fi
+            grep -q "$want" "$name-loader.txt" && grep -q "nothing written" "$name-loader.txt"
+            if [ -e "$name-after.bin" ]; then echo "$name: the emulator saw a flash write"; exit 1; fi
+          }
+          boot ready "the cache is an exact copy of the file" --file "$show"
+          boot waits "a different valid file waits" --file "$small" --cache "$show"
+          boot only-file "nothing bound" --file "$show" --no-cache
+          boot cache-only "the file is not there" --cache "$show"
+          boot uncommitted "not committed" --file "$show" --uncommitted
+          boot blank "no LittleFS with this layout" --no-fs --no-cache
+          grep -q "bound: $(stat -c %s "$show") bytes" ready-loader.txt
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tlfs-probe-espemu
+          path: |
+            build/tlfs-probe.bin
+            *-uart.txt
+            *-emulator.log
