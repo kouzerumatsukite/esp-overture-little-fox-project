@@ -118,3 +118,9 @@ Upstream links pinned in the [roadmap](../ROADMAP.md). Keep upstream copyright/l
 | Real hardware | Dedicated backed-up test board first; verify JEDEC/partition/cache behavior, content-only upload, power-cycle during stage, sound/grey timing, TFT transfer, and recovery on actual SSD1306 and both TFT variants. Record each board's result separately. |
 
 First public release of the standalone workflow requires R0–R7 gates, documented recovery and explicit geometry, source preservation, firmware hash equality across movie changes, and verified target flash write behavior. A host or emulator pass is necessary but not physical-board confirmation. Do not overwrite the classic ready-to-flash demo as part of a docs-only change.
+
+### R4 host preflight foundation (29 December 2026 WITA)
+
+- `engine/tlfs-source.c` reads through an exact, bounded `read_at` callback (at most 256 bytes per call), checks header/directory, known section prefixes and counts, duplicate tags, required sections, and section plus whole-file CRCs. It requires an immutable source snapshot, uses caller-provided scratch, and publishes summary data only on success. It has no filesystem or flash-write dependency.
+- `engine/tlfs-layout.h` records the provisional 4 MiB candidate geometry and a host-side capacity guard. It is **not** a provisioned partition table or proof of flash ownership. Legacy firmware must never use the cache reservation.
+- Host CI exercises the actual canonical exported movie plus short-read/I/O, corrupt header/checksum, length and capacity rejection. Nested semantic validation through `read_at`, physical image/linker measurement, LittleFS mount, metadata format, device boot and activation are still open. Preflight success does not authorize an erase or playback; full `movie_open()` semantics must be checked before mutation.

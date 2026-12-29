@@ -12,6 +12,8 @@ for movie in 0 1; do
   if [ "$movie" = 1 ]; then
     node workshop/test/movie-bounds.mjs "$tmp/$movie/overture/host" "$tmp/$movie/overture/overture.tlfsmovie"
     if [ "${BILINEAR:-0}" = 0 ] && [ "${AA:-0}" = 0 ]; then
+      gcc -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined -Iengine engine/tlfs-source.c workshop/test/tlfs-source.c -o "$tmp/tlfs-source"
+      "$tmp/tlfs-source" "$tmp/$movie/overture/overture.tlfsmovie"
       node workshop/test/movie-library.mjs "$tmp/$movie/overture" "$tmp/$movie/overture/host"
     fi
     args=(--movie "$tmp/$movie/overture/overture.tlfsmovie")
