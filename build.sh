@@ -3,9 +3,15 @@
 # ./build.sh FILE.tlfs.json takes a project that you exported from the TLFS Studio first.
 # PC=1 builds build/overture/host instead: host VIDEO SOUND PLANES. The pictures come from overture/gen.py (python3 with numpy, opencv, cairocffi).
 # MOVIE=1 builds the same firmware with the show as one movie package inside (studio/export-movie.mjs, engine/movie.c), instead of as C.
+# MOVIE=1 CACHE_MOVIE=1 builds an experimental read-only TLFS player without the embedded movie.
 # TFT=ili9341 or TFT=st7735 builds build/overture-demo-ili9341.bin (or -st7735) for a colour TFT instead of the SSD1306; see engine/tft.c.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; name=overture; src="$here/player"; engine="$here/engine"; demo="$here/overture"
+cache="${CACHE_MOVIE:-0}"
+[[ "$cache" = 0 || "$cache" = 1 ]] || { echo "CACHE_MOVIE must be 0 or 1" >&2; exit 2; }
+if [ "$cache" = 1 ]; then
+  [[ "${MOVIE:-0}" = 1 && "${PC:-0}" != 1 ]] || { echo "CACHE_MOVIE=1 needs MOVIE=1 and a chip build" >&2; exit 2; }
+fi
 [ $# -eq 0 ] || cp "$1" "$here/overture/studio/overture.fox.json"
 top="${OUT_DIR:-$here/build}"; out="$top/$name"; mkdir -p "$out"
 node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or the song that the project brings
@@ -22,9 +28,15 @@ mapfile -t songs <"$out/songs.list"; bank="$out/bank.json"; grep -q "ROOM [1-9]"
 SIDES=1 BANK="$bank" node "$here/music/song-to-c.mjs" "$out" "${songs[@]/#/$out/}"
 movie="${MOVIE:-0}"; [[ "$movie" = 0 || "$movie" = 1 ]] || { echo "MOVIE must be 0 or 1" >&2; exit 2; }
 if [ "$movie" = 1 ]; then                                # the show as content: one movie, and the player's own tables
-  node "$here/studio/export-movie.mjs" "$out" --c "$out/movie_pack.c"
   EMPTY_CATALOG=1 node "$here/music/song-to-c.mjs" "$out/player" >/dev/null
-  content=("$out"/{tables,movie_pack}.c "$out/player/songs.c" "$engine/movie.c" "$src/esptb.c")
+  content=("$out/tables.c" "$out/player/songs.c" "$engine/movie.c" "$src/esptb.c")
+  if [ "$cache" = 1 ]; then
+    node "$here/studio/export-movie.mjs" "$out"
+    content+=("$engine"/{tlfs-source,tlfs-cache,tlfs-boot}.c)
+  else
+    node "$here/studio/export-movie.mjs" "$out" --c "$out/movie_pack.c"
+    content+=("$out/movie_pack.c")
+  fi
 else content=("$out"/{art,songs,story,studio,cues}.c); fi
 # Optional sampling; defaults are the original, nearest-neighbor renderer.
 bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
@@ -45,19 +57,37 @@ case "${TFT:-}" in
       [ -z "${!k:-}" ] || screen+=(-D"$k=${!k}"); done ;;
   *) echo "TFT must be ili9341 or st7735" >&2; exit 2 ;;
 esac
+if [ "$cache" = 1 ]; then
+  bin="$top/tlfs-player${TFT:+-$TFT}.bin"
+  # Single candidate boundary comes from the layout header, not the movie.
+  cache_end=$(awk '$2=="TLFS_LAYOUT_FW_END"{sub(/u$/,"",$3); print $3}' "$engine/tlfs-layout.h")
+  [[ "$cache_end" =~ ^0x[0-9a-fA-F]+$ ]] || exit 2
+fi
 flags=(-O2 -std=gnu11 -Wall -Wextra -mlongcalls -mtext-section-literals -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns
   -ffunction-sections -fdata-sections -I"$demo" -I"$engine" -I"$src" -I"$out" -I"$here/studio/code"
-  -DMOVIE="$movie" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
+  -DMOVIE="$movie" -DCACHE_MOVIE="$cache" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
 objects=()
 for f in "$src"/{boot,audio,encode}.c ${panel[@]+"${panel[@]}"} "$src"/{font,player}.c "$engine"/{main,sync}.c "${looks[@]}" "$engine"/{sounds,show}.c "$demo/scenes.c" "${content[@]}"; do
   o="$out/$(basename "$f" .c).o"; "$cc" "${flags[@]}" -c "$f" -o "$o"; objects+=("$o"); done
 # The player's memory map, and the instruction RAM that is left over for whole words.
 sed 's/^  \.irom0\.text/  .spare (NOLOAD) : ALIGN(4) { *(.spare) } >iram : bss\n&/; s/\*(\.irom\.text\.data)/*(.irom.text.data .irom.text.data.*)/' "$src/player.ld" > "$out/demo.ld"
+if [ "$cache" = 1 ]; then
+  # Flash code starts at physical 0x10000. Limit its linker region.
+  flash_len=$(printf '0x%x' "$((cache_end-0x10000))")
+  sed -i "s/len = 0xF0000/len = $flash_len/" "$out/demo.ld"
+  grep -q "len = $flash_len " "$out/demo.ld"
+fi
 "$cc" -nostdlib -mlongcalls -Wl,--gc-sections -Wl,-Map="$out/demo.map" -T "$src/rom_addresses.ld" -T "$out/demo.ld" "${objects[@]}" -lgcc -o "$out/demo.elf"
 esptool=esptool; command -v esptool >/dev/null || esptool=esptool.py
 if [[ "$("$esptool" version 2>/dev/null)" =~ v?5\.[0-9] ]]; then image=(--flash-mode dio --flash-freq 40m --flash-size 4MB)
 else image=(--flash_mode dio --flash_freq 40m --flash_size 4MB); fi
 "$esptool" --chip esp8266 elf2image "${image[@]}" -o "$out/demo-" "$out/demo.elf" >/dev/null
+if [ "$cache" = 1 ]; then
+  # Check complete elf2image segments too; linker bounds alone aren't enough.
+  first=$(wc -c < "$out/demo-0x00000.bin")
+  last=$(wc -c < "$out/demo-0x10000.bin")
+  (( first <= 0x10000 && 0x10000+last <= cache_end )) || { echo "TLFS player exceeds candidate firmware reservation" >&2; exit 1; }
+fi
 node -e '
 const fs = require("fs"), [a, b, out] = process.argv.slice(1), image = Buffer.alloc(0x10000 + fs.statSync(b).size, 255);
 fs.readFileSync(a).copy(image); fs.readFileSync(b).copy(image, 0x10000); fs.writeFileSync(out, image);

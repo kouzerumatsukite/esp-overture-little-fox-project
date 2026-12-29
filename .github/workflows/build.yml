@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   chip:
-    name: Chip (${{ matrix.screen }}, ${{ matrix.sampling }}${{ matrix.movie == 1 && ', movie' || '' }})
+    name: Chip (${{ matrix.screen }}, ${{ matrix.sampling }}${{ matrix.movie == 1 && ', movie' || '' }}${{ matrix.cache == 1 && ', cache' || '' }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -24,10 +24,14 @@ jobs:
         screen: [ssd1306, ili9341, st7735]
         sampling: [nearest, filtered]
         movie: [0]
+        cache: [0]
         include:                                  # the same firmware with the show as a movie package inside (MOVIE=1)
           - {screen: ssd1306, sampling: nearest, movie: 1}
           - {screen: ili9341, sampling: nearest, movie: 1}
           - {screen: st7735, sampling: nearest, movie: 1}
+          - {screen: ssd1306, sampling: nearest, movie: 1, cache: 1}
+          - {screen: ili9341, sampling: nearest, movie: 1, cache: 1}
+          - {screen: st7735, sampling: nearest, movie: 1, cache: 1}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -44,13 +48,75 @@ jobs:
       - name: Build
         run: |
           if [ "${{ matrix.sampling }}" = filtered ]; then export BILINEAR=1 AA=2 TFT_FILTER=1; fi
-          export MOVIE=${{ matrix.movie }}
+          export MOVIE=${{ matrix.movie }} CACHE_MOVIE=${{ matrix.cache || 0 }}
           if [ "${{ matrix.screen }}" = ssd1306 ]; then ./build.sh; else TFT=${{ matrix.screen }} ./build.sh; fi
       - uses: actions/upload-artifact@v6
         with:
-          name: overture-demo-${{ matrix.screen }}${{ matrix.sampling == 'filtered' && '-filtered' || '' }}${{ matrix.movie == 1 && '-movie' || '' }}
-          path: build/overture-demo*.bin
+          name: overture-demo-${{ matrix.screen }}${{ matrix.sampling == 'filtered' && '-filtered' || '' }}${{ matrix.movie == 1 && '-movie' || '' }}${{ matrix.cache == 1 && '-cache' || '' }}
+          path: |
+            build/overture-demo*.bin
+            build/tlfs-player*.bin
           if-no-files-found: error
+
+  cache-boot:
+    name: TLFS read-only cache boot (espemu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: kouzerumatsukite/espemu
+          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
+          path: espemu
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 libcairo2
+          python -m pip install numpy opencv-python-headless cairocffi esptool
+      - name: Build player and emulator fixture
+        run: |
+          MOVIE=1 CACHE_MOVIE=1 ./build.sh
+          make -C espemu -j2
+          gcc -std=c11 -Wall -Wextra -Werror -O2 -Iengine engine/tlfs-source.c engine/tlfs-cache.c workshop/test/tlfs-cache-image.c -o build/cache-image
+          build/cache-image build/tlfs-player.bin build/overture/overture.tlfsmovie build/valid-flash.bin
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          layout = Path('engine/tlfs-layout.h').read_text()
+          start = int(re.search(r'^#define TLFS_LAYOUT_FW_END\s+(0x[0-9a-fA-F]+)u',layout,re.M)[1],16)
+          sector = int(re.search(r'^#define TLFS_LAYOUT_SECTOR\s+(0x[0-9a-fA-F]+)u',layout,re.M)[1],16)
+          valid = Path('build/valid-flash.bin').read_bytes()
+          erased = bytearray(valid); erased[start:start+sector] = b'\xff'*sector
+          Path('build/erased-flash.bin').write_bytes(erased)
+          broken = bytearray(valid); broken[start+sector+100] ^= 1
+          Path('build/corrupt-flash.bin').write_bytes(broken)
+          PY
+      - name: Verify boot and failure paths
+        run: |
+          for kind in valid erased corrupt; do
+            espemu/build/esp8266emu --flash "build/$kind-flash.bin" --no-stdin --speed 0 --max-seconds 12 --uart-log "build/$kind-uart.txt" --ssd1306-out "build/$kind-oled.ppm" --ssd1306-sda 13 --ssd1306-scl 12 > "build/$kind-emu.log" 2>&1
+          done
+          grep -F 'TLFS cache accepted:' build/valid-uart.txt
+          grep -F 'pictures ' build/valid-uart.txt
+          for kind in erased corrupt; do
+            grep -F 'TLFS cache rejected:' "build/$kind-uart.txt"
+            ! grep -E 'TLFS cache accepted:|pictures ' "build/$kind-uart.txt"
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tlfs-cache-boot
+          path: |
+            build/*-uart.txt
+            build/*-emu.log
+            build/*-oled.ppm
 
   pc:
     name: PC build and checks
