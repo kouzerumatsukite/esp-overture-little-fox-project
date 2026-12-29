@@ -45,6 +45,9 @@ try {
   }
   const field = (tag, index, value) => b => change(b, tag, s => put(b, s.table, index, value));
   const child = (tag, offsetField, index, value) => b => change(b, tag, s => put(b, word(b, s.table, offsetField), index, value));
+  reject('unsupported-optional-features', b => put(b, 0, 8, 0xdeadbeef), 'its header is broken');
+  for (const [tag, first, last] of [['SCEN',23,23], ['PLAY',7,7], ['ROLE',3,3], ['META',7,15], ['TIME',5,7], ['STRY',12,15]])
+    for (let i = first; i <= last; i++) reject(`reserved-${tag}-${i}`, field(tag, i, 0xdeadbeef));
   reject('old-draft-magic', b => put(b, 0, 0, 0x564d5345), 'it is no movie');
   reject('past-eof', b => put(b, 64, 2, 0xfffffffc), 'list of sections');
   reject('overflow-span', b => put(b, 64, 3, 0xfffffffc), 'list of sections');

@@ -80,7 +80,7 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   if (w[0] != MOVIE_MAGIC) return MOVIE_BAD_MAGIC;
   if ((w[1] & 0xFFFFu) != MOVIE_MAJOR || (w[1] >> 16) > MOVIE_MINOR) return MOVIE_BAD_VERSION;
   if (w[2] != MOVIE_HEADER_BYTES || w[3] != bytes || w[4] != MOVIE_HEADER_BYTES || w[6] != MOVIE_DIR_STRIDE || !w[5] || w[5] > MOVIE_DIR_MAX ||
-      w[7] || w[9] != W || w[10] != H || w[12] != 256u || w[14] || w[15]) return MOVIE_BAD_HEADER;
+      w[7] || w[8] || w[9] != W || w[10] != H || w[12] != 256u || w[14] || w[15]) return MOVIE_BAD_HEADER;
   if (crc32_words(w, 0, bytes, 52u) != w[13]) return MOVIE_BAD_CHECKSUM;
   const File f = {w, bytes, w[5]};
   uint32_t last = MOVIE_HEADER_BYTES + f.sections * MOVIE_DIR_STRIDE;
@@ -119,6 +119,7 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
     if (p->w < 0 || p->h < 0 || p->w > 255 || p->h > 255 || !signed_range((uint32_t)p->x, -4096, 4096) || !signed_range((uint32_t)p->y, -4096, 4096) || (p->w && p->h && !inside(&part, p->data, ((uint32_t)(p->w * p->h) + 3u) / 4u, 4u))) return MOVIE_BAD_RECORD;
   }
   if (role.count < MOVIE_ROLE_COUNT) return MOVIE_BAD_ROLE;
+  for (uint32_t i = 0; i < role.count; ++i) if (rec(&f, &role, i)[3]) return MOVIE_BAD_RECORD;
   static const uint8_t kinds[MOVIE_ROLE_COUNT] = {
 #define MOVIE_ROLE_KIND(id, name, text, kind) [id] = MOVIE_ROLE_##kind,
     MOVIE_ROLES(MOVIE_ROLE_KIND)
@@ -219,11 +220,14 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   const uint32_t tiles = rec(&f, &arts, rec(&f, &role, ROLE_tiles)[1])[5];
   for (uint32_t i = 0; i < q[3]; ++i) if (packed_byte(at(&f, q[2]), i) > tiles) return MOVIE_BAD_RECORD;
   const uint32_t *t = rec(&f, &time, 0);
+  if (t[5] || t[6] || t[7]) return MOVIE_BAD_RECORD;
   if (!t[0] || t[0] > 60000u || !t[1] || !inside(&time, t[2], (t[0] + 2u) / 2u, 4u) || !inside(&time, t[3], t[4], 16u)) return MOVIE_BAD_RECORD;
   const uint32_t *s = rec(&f, &stry, 0);
+  for (uint32_t i = 12; i < 16; ++i) if (s[i]) return MOVIE_BAD_RECORD;
   if (!s[1] || !inside(&stry, s[0], s[1] / 4u + (s[1] % 4u != 0), 4u) || !inside(&stry, s[2], s[3], sizeof(Say)) || !inside(&stry, s[4], s[5], sizeof(Shout)) || !inside(&stry, s[6], s[7], sizeof(Step)) ||
       !inside(&stry, s[8], s[9], sizeof(Heaven)) || !inside(&stry, s[10], s[11], sizeof(Effect))) return MOVIE_BAD_RECORD;
   const uint32_t *m = rec(&f, &meta, 0);
+  for (uint32_t i = 7; i < 16; ++i) if (m[i]) return MOVIE_BAD_RECORD;
   if (m[1] > 80u || !inside(&meta, m[0], (m[1] + 4u) / 4u, 4u) || m[3] > 3u || !inside(&meta, m[5], m[6], 4u)) return MOVIE_BAD_RECORD;
   if (!m[2] || m[2] > MOVIE_MS_MAX || m[2] != w[11] || !valid_text(&f, &meta, m[0], 32, 126) ||
       packed_byte(at(&f, m[0]), m[1]) != 0) return MOVIE_BAD_RECORD;
@@ -269,7 +273,7 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   for (uint32_t i = 0; i < scen.count; ++i) {
     const uint32_t *r = rec(&f, &scen, i);
     if (r[8] > MOVIE_ITEMS || r[10] > 8u || r[12] > MOVIE_RIGS || r[14] > MOVIE_GROUNDS) return MOVIE_TOO_BIG;
-    if (!r[3] || !inside(&scen, r[7], r[8], 60u) || !inside(&scen, r[9], r[10], 56u) ||
+    if (r[23] || !r[3] || !inside(&scen, r[7], r[8], 60u) || !inside(&scen, r[9], r[10], 56u) ||
         !inside(&scen, r[11], r[12], 16u) || !inside(&scen, r[13], r[14], 16u) ||
         !inside(&scen, r[15], r[16], 52u) || !inside(&scen, r[17], r[18], 60u) ||
         !inside(&scen, r[19], r[20], 4u) || !inside(&scen, r[22], 1u, 92u)) return MOVIE_BAD_RECORD;
@@ -280,7 +284,7 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   if (play.count != t[4]) return MOVIE_BAD_RECORD;
   for (uint32_t i = 0; i < play.count; ++i) {
     const uint32_t *r = rec(&f, &play, i);
-    if (r[0] >= scen.count || r[3] > 1u || r[4] > MOVIE_MS_MAX || r[5] != at(&f, t[3])[i*4u] || r[6] > 4000000u || !valid_fires(&f, &play, r[1], r[2], rec(&f, &scen, r[0])[10])) return MOVIE_BAD_RECORD;
+    if (r[7] || r[0] >= scen.count || r[3] > 1u || r[4] > MOVIE_MS_MAX || r[5] != at(&f, t[3])[i*4u] || r[6] > 4000000u || !valid_fires(&f, &play, r[1], r[2], rec(&f, &scen, r[0])[10])) return MOVIE_BAD_RECORD;
   }
   // ---- Songs: ESPTB, each one checked as the tracker checks it ----
   if (!song.count || song.count > MOVIE_SONGS) return MOVIE_TOO_BIG;

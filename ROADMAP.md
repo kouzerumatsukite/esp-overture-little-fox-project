@@ -208,3 +208,7 @@ The host reference defines **TLFC v1**: 64 little-endian bytes at the fixed meta
 
 
 PR #14 repaired cache boot: push CI 52524842377 passed all 15 jobs; OLED player 198,948 bytes, movie 673,732 bytes, 33 fps and zero reported audio gaps in the short emulator run. Valid/erased/corrupt flash images unchanged. JEDEC cache-off helper kept in IRAM with noinline. Combined loader/player integration and physical tests remain open.
+
+### Issue #16 validation hardening (29 December 2026 WITA)
+
+Current ESP8266 exporter profile rejects the reviewed count, text, duration and size mismatches, including the SFX bank's song slot, empty walk, 256-byte text limit and 65,535 keys (255 camera keys). The candidate 782,336-byte cache limit is checked before allocating the output package. Diagnostics identify the normalized record or scene. Both header feature masks must be zero in draft v1.0 pending an explicit registry; mapped reader also rejects the reviewed SCEN, PLAY, ROLE, META, TIME and STRY reserved words. Host regression cases recompute CRCs and test the canonical exported show. This does not yet implement every nested semantic check at export or through read_at, general padding checks, fuzzing, a stable registry, or physical hardware testing. CI verification pending.

@@ -16,6 +16,7 @@ for movie in 0 1; do
       "$tmp/tlfs-source" "$tmp/$movie/overture/overture.tlfsmovie"
       gcc -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined -Iengine engine/tlfs-source.c engine/tlfs-cache.c workshop/test/tlfs-cache.c -o "$tmp/tlfs-cache"
       "$tmp/tlfs-cache" "$tmp/$movie/overture/overture.tlfsmovie"
+      node workshop/test/movie-export-limits.mjs "$tmp/$movie/overture"
       node workshop/test/movie-library.mjs "$tmp/$movie/overture" "$tmp/$movie/overture/host"
     fi
     args=(--movie "$tmp/$movie/overture/overture.tlfsmovie")

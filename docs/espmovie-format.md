@@ -26,7 +26,7 @@ Every numeric field is explicit, little-endian, 32-bit unless identified otherwi
 | 5 | dir_count | number of entries |
 | 6 | dir_stride | 24 bytes for v1.0 |
 | 7 | required_features | required runtime capability bits; initially zero until registry is defined |
-| 8 | optional_features | advisory capability bits |
+| 8 | optional_features | advisory capability bits; zero in draft v1.0 until the registry is defined |
 | 9 | width | logical picture width, 128 in first player |
 | 10 | height | logical picture height, 48 in first player |
 | 11 | duration_ms | show duration, excluding startup/replay silence |
@@ -180,3 +180,7 @@ A MOVIE=1 PC build can play a trusted external package using `host --movie FILE 
 ## Cross-movie shared assets (R9)
 
 The [shared library design](shared-assets.md) intentionally leaves the TLFM format unchanged. Host tools can externalize identical offset-free binary payloads into immutable SHA-256 objects and produce TLFR recipes or a compact TLFL archive. Selecting/extracting a movie recreates the exact standalone TLFM, including its original file-relative offsets and CRCs. These separately versioned source formats are not accepted by `movie_open()`; a bounded LittleFS resolver and cache activation path remain future device work.
+
+### Issue #16 validation hardening (29 December 2026 WITA)
+
+Current ESP8266 exporter profile rejects the reviewed count, text, duration and size mismatches, including the SFX bank's song slot, empty walk, 256-byte text limit and 65,535 keys (255 camera keys). The candidate 782,336-byte cache limit is checked before allocating the output package. Diagnostics identify the normalized record or scene. Both header feature masks must be zero in draft v1.0 pending an explicit registry; mapped reader also rejects the reviewed SCEN, PLAY, ROLE, META, TIME and STRY reserved words. Host regression cases recompute CRCs and test the canonical exported show. This does not yet implement every nested semantic check at export or through read_at, general padding checks, fuzzing, a stable registry, or physical hardware testing. CI verification pending.

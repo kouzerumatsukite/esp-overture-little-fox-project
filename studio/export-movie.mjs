@@ -9,12 +9,39 @@ import {ROLES} from './movie-roles.mjs';
 import {songWords, bankWords} from '../music/esptb.mjs';
 import {readUnpacked, writeUnpacked} from './unpacked-movie.mjs';
 
-export const LIMITS = {items: 48, rigs: 16, grounds: 8, tiles: 8, triggers: 8, songs: 8, sfx: 3};   // what the player has room for, engine/movie.h
+export const LIMITS = {items: 48, rigs: 16, grounds: 8, tiles: 8, triggers: 8, songs: 8, sfx: 3, ms: 3600000, textBytes: 256, keys: 65535, cameraKeys: 255, packBytes: 782336};   // what the player has room for, engine/movie.h
 
 const hex = v => typeof v === 'object' && v && 'hex' in v ? Buffer.from(v.hex, 'hex') : v;
 export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
   const S = {}; for (const [t, n] of [['META', 64], ['ARTS', 24], ['PART', 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12]]) S[t] = new Section(t, n);
   const fail = m => { throw Error('movie: ' + m); };
+  // Limits of the current ESP8266 candidate profile, not arbitrary authoring limits.
+  const duration = (n, where, allowZero = false) => {
+    if (!Number.isInteger(n) || n < (allowZero ? 0 : 1) || n > LIMITS.ms) fail(`${where}: duration must be ${allowZero ? 0 : 1}–${LIMITS.ms} ms`);
+  };
+  const count = (n, lo, hi, where) => { if (n < lo || n > hi) fail(`${where}: ${n} records, expected ${lo}–${hi}`); };
+  const text = (words, where) => {
+    for (let i = 0; i <= LIMITS.textBytes && i < words.length * 4; i++)
+      if (((words[i >>> 2] >>> ((i & 3) * 8)) & 255) === 0) return;
+    fail(`${where}: text must end within ${LIMITS.textBytes} bytes (plus NUL)`);
+  };
+  duration(music.ms, 'movie');
+  count(songs.length, 1, LIMITS.songs - (show.sounds.room ? 1 : 0), 'songs (SFX bank occupies one song slot)');
+  if (show.sounds.room && !bank) fail('SFX bank is missing');
+  count(show.story.walk.length, 1, 0xffffffff, 'story walk');
+  show.story.says.forEach((q,i) => text(q[7], `dialogue record ${i + 1}`));
+  show.story.shouts.forEach((q,i) => text(q[6], `shout record ${i + 1}`));
+  for (const [si,s] of show.scenes.entries()) {
+    const name = `scene ${si + 1} "${s.name ?? ''}"`;
+    duration(s.ms, name);
+    count(s.cam.length, 1, LIMITS.cameraKeys, name + ' camera keys');
+    count(s.cues.length, 0, LIMITS.keys, name + ' trigger cues');
+    s.items.forEach((i,ii) => count(i.key.length, 1, LIMITS.keys, `${name}, item ${ii + 1} "${i.name ?? ''}" keys`));
+  }
+  show.played.forEach((p,i) => {
+    duration(p.ms, `play record ${i + 1}`, true);
+    count(p.fires.length, 0, LIMITS.keys, `play record ${i + 1} fires`);
+  });
   // ---- Pictures: one record each, in the order of their names; the same bytes are kept once ----
   const artIndex = new Map(), byName = new Map(art.arts.map(a => [a.name, a]));
   for (const a of art.arts) {
@@ -64,13 +91,13 @@ export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
   }
   for (const p of show.played) S.PLAY.record([p.scene, p.fires.length ? S.PLAY.put(p.fires.flat()) : 0, p.fires.length, p.again, p.ms, p.from, p.fit]);
   // ---- Music: every song as an ESPTB container, then the bank of sounds ----
-  const all = [...songs.map(songWords), ...(show.sounds.room ? [bankWords(bank)] : [])]; if (songs.length > LIMITS.songs) fail('too many songs');
+  const all = [...songs.map(songWords), ...(show.sounds.room ? [bankWords(bank)] : [])];
   for (const w of all) S.SONG.record([S.SONG.put(w), w.length]);
   for (const c of show.sounds.cues) S.CUES.record(c);
   if (show.sounds.room > LIMITS.sfx) fail(`${show.sounds.room} sounds at once, the player has room for ${LIMITS.sfx}`);
   const title = [...new TextEncoder().encode(music.title)]; if (title.length > 80 || title.some(b => b < 32 || b > 126)) fail('the title must be at most 80 letters of ASCII');
   S.META.record([S.META.put(bytesToWords([...title, 0])), title.length, music.ms, show.sounds.room, show.sounds.room ? songs.length : NONE, S.META.put(art.macro_kinds), art.macro_kinds.length]);
-  return writeMovie(Object.values(S), {durationMs: music.ms, onBlock});
+  return writeMovie(Object.values(S), {durationMs: music.ms, onBlock, maxBytes: LIMITS.packBytes});
 }
 
 export function loadInputs(out) {
