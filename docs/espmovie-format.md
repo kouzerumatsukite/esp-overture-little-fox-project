@@ -131,8 +131,16 @@ What `studio/export-movie.mjs` writes and `engine/movie.c` reads today. The head
 | SONG | 8 | a song: offset and words of an ESPTB container (versions 2 and 3); the bank of sounds is the last one | ESPTB |
 | CUES | 12 | at, what, how, as `engine/sounds.h` | — |
 
-The player keeps fixed room (`MOVIE_ITEMS` 48 things in a scene, 8 triggers, 16 rigs, 8 grounds and maps, 8 songs, 3 sounds at once) and the exporter refuses a movie that needs more. R1 checks the header, the checksums, the directory, every section prefix, the pictures, parts, roles, world, time, story tables and every song with the tracker's own ESPTB validator; the scene tables are not yet checked field by field (R2).
+The player keeps fixed room (`MOVIE_ITEMS` 48 things in a scene, 8 triggers, 16 rigs, 8 grounds and maps, 8 songs, 3 sounds at once) and the exporter refuses a movie that needs more. R1 checks the header, the checksums, the directory, every section prefix, the pictures, parts, roles, world, time, story tables and every song with the tracker's own ESPTB validator; the initial R1 scene checks were shallow; further checks are described below.
 
+
+## R2 continuation: nested validation
+
+The loader rejects bad references before publishing the movie globals or binding a scene. It checks the entire nested scene graph, rather than trusting a valid CRC. The current renderer accepts only the 128 × 48 logical grayscale canvas, including on TFT: a nonzero local palette would select a 16-bit writer and is refused. All counted arrays must lie inside their owning section payload. Picture crops and packed row entries must stay inside their image data; map cells, rig frame ranges, placement picture indices, ground targets, item keys, camera targets, text ranges and trigger indices must resolve. The minimum frame/word counts in `engine/movie.c` preserve the firmware's fixed animation role indices.
+
+Additional current-player limits: a scene or package is at most 3,600,000 ms; key positions are bounded to ±4096 dots (8 fractional bits), key scale and scene zoom to 1–4096 (256 = 1×), easing to 0–5, and camera keys to 255 (native count width). Ordinary story text is printable ASCII; large text uses nonzero glyph IDs bounded by the letter widths table. Strings require a terminator in their own section, within 256 bytes of text. Trigger percentages and depths are restricted to the renderer's conservative working range. These are preliminary compatibility constraints, not a final ABI freeze.
+
+`workshop/test/movie-bounds.mjs` exercises 42 malformed packages whose CRCs have been recomputed and renders a positive second package containing rig, map, ground, text, picture and trigger content. Further arithmetic stress/fuzzing, independent golden fixtures, exporter-side diagnostics for all range rules and target measurements remain open. In particular, a successful validation is not a security guarantee for untrusted third-party movies.
 
 ## Unpacked development format (manifest v1)
 

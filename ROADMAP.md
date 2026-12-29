@@ -94,13 +94,20 @@ The OLED has almost no worst-frame headroom. TFT values include display service/
 - `studio/export-movie.mjs` packs that content and the songs (as ESPTB) into `build/overture/overture.espmovie` (657.9 KB for the stock show). The same inputs give the same bytes; no C is read.
 - `studio_picture()` is runtime code now (`engine/show.c`). `engine/movie.h` is the one view of the content for both paths: `MOVIE=0` reads the generated C, `MOVIE=1` the package through `engine/movie.c`, which checks it first. `overture/scenes.c` is the same source for both; the pictures it draws by name are roles (`engine/movie-roles.h`). With `MOVIE=0`, `scenes.o` compiles to the same machine code as before, and the studio's WebAssembly is unchanged.
 - `workshop/test/movie-parity.sh` (CI, PC job): the full show, 8,890 logical frames (picture and scroller), the 3-bit planes and 8,533,920 samples are identical from C and from the package, nearest and `BILINEAR=1 AA=2`, built with ASan and UBSan. CI also builds `MOVIE=1` firmware for all three screens; it has not been flashed.
-- Still compiled in from the build with `MOVIE=1`: `DEMO_NAME`, `DEMO_MS`, `SOUNDS_ROOM`, the layer and hook numbers (`layers.h`), `gamma.h` and the firmware tables (R3). Scene records are bound but not yet checked field by field (R2).
+- At the initial R1 checkpoint, title/duration, SFX room and renderer constants remained build-generated; scene records had only shallow bounds checks. See the continuations below.
 
 ### R1 continuation — unpacked development and memory budget
 
 - Export a manifest-based development folder and repack it without regeneration of C or other assets. The normalized folder round trip is checked in CI. The PC player accepts an external trusted binary to preview an edit without rebuilding.
 - Bound scene cache moved into word-only spare IRAM; only one active music header and the SFX bank header are retained. MOVIE=1 now reserves a fixed three-voice SFX pool and chooses active voices from the package; the PC host uses package duration. This targets the initial MOVIE=1 chip link failures (DRAM/stack reservation); actual chip CI and profile are required before marking target playback passed.
 - The directory bounds check and initial scene-cache capacity checks were hardened; full nested validation, remaining runtime constants, LittleFS activation and direct folder updates remain R2–R7.
+
+### R2 continuation — checked scene references and runtime metadata
+
+- The mapped reader now checks every nested scene array before publishing the movie view: key counts and ordering, renderer canvas and palette compatibility, rig steps and placements, picture pixel spans, map indices and ground columns, text letter ends, camera targets, triggers and their fires. It also checks cropped/packed art row spans, minimum role frame/word counts, story string termination and glyph indices, beat ordering, walk path bounds and sound cue indices.
+- The same PC binary opens a second fixture with a different title and a rig, map, ground-follow, picture, text and trigger, using the regular packer. The regression suite mutates both packages, recalculates CRCs, and demands rejection of 42 invalid files. This is not yet the independent encoder/golden fixture or fuzz campaign required to close R2.
+- Firmware now reads the movie title and playback duration from META, with no generated song header in the MOVIE=1 path. SFX capacity is a fixed engine limit, with active voices selected by the package. The layer/hook numbers and generated engine tables still need an independent standalone build check (R3).
+- New bounds are conservative schema-1 renderer limits; verify against external Studio projects before freezing the format. No LittleFS writes, partition changes, or board sign-off in this step.
 
 ### R4–R7 — deployment and regression gates
 

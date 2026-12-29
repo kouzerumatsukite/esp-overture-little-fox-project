@@ -5,6 +5,8 @@
 #if MOVIE
 #include "player.h"
 #include "esptb.h"
+#include "fox_scene.h"
+#include "layers.h"
 
 MovieView movie;
 uint32_t movie_world_w, movie_world_h, movie_things, movie_beats, movie_beat_step;
@@ -59,6 +61,8 @@ static int inside(const Sec *s, uint32_t at, uint32_t many, uint32_t stride) {
 static const uint32_t *rec(const File *f, const Sec *s, uint32_t i) { return f->w + ((s->table + i * s->stride) >> 2); }
 static int read_mem(void *ctx, uint32_t i, uint32_t *out) { *out = ((const uint32_t *)ctx)[i]; return 1; }
 
+#include "movie-validate.h"
+
 // The active music and the SFX bank are independent. The only music selection
 // callers immediately restart the Player; its song pointer remains valid until
 // the next selection. The SFX bank stays bound throughout the movie.
@@ -108,11 +112,11 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   // ---- Pictures and parts ----
   for (uint32_t i = 0; i < arts.count; ++i) {
     const Art *a = (const Art *)(const void *)rec(&f, &arts, i);
-    if (!a->w || !a->h || !a->frames || a->w > 4096u || a->h > 4096u || a->frames > 4096u || !inside(&arts, a->boxes, a->frames * 3u, 4u) || !inside(&arts, a->data, a->bytes / 4u + (a->bytes % 4u != 0), 4u)) return MOVIE_BAD_RECORD;
+    if (!a->w || !a->h || !a->frames || a->w > 4096u || a->h > 4096u || a->frames > 4096u || !inside(&arts, a->boxes, a->frames * 3u, 4u) || !inside(&arts, a->data, a->bytes / 4u + (a->bytes % 4u != 0), 4u) || !valid_art(&f, a)) return MOVIE_BAD_RECORD;
   }
   for (uint32_t i = 0; i < part.count; ++i) {
     const Part *p = (const Part *)(const void *)rec(&f, &part, i);
-    if (p->w < 0 || p->h < 0 || p->w > 255 || p->h > 255 || (p->w && p->h && !inside(&part, p->data, ((uint32_t)(p->w * p->h) + 3u) / 4u, 4u))) return MOVIE_BAD_RECORD;
+    if (p->w < 0 || p->h < 0 || p->w > 255 || p->h > 255 || !signed_range((uint32_t)p->x, -4096, 4096) || !signed_range((uint32_t)p->y, -4096, 4096) || (p->w && p->h && !inside(&part, p->data, ((uint32_t)(p->w * p->h) + 3u) / 4u, 4u))) return MOVIE_BAD_RECORD;
   }
   if (role.count < MOVIE_ROLE_COUNT) return MOVIE_BAD_ROLE;
   static const uint8_t kinds[MOVIE_ROLE_COUNT] = {
@@ -120,19 +124,100 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
     MOVIE_ROLES(MOVIE_ROLE_KIND)
 #undef MOVIE_ROLE_KIND
   };
+  // Minimum frames/words of the role ABI, used by fixed animation indices.
+  static const uint8_t minimum[MOVIE_ROLE_COUNT] = {
+    [ROLE_cutiedot_faces] = 12,
+    [ROLE_cutiedot_front] = 8,
+    [ROLE_cutiedot_play] = 8,
+    [ROLE_cutiedot_poses] = 12,
+    [ROLE_cutiedot_pull] = 8,
+    [ROLE_cutiedot_ready] = 8,
+    [ROLE_cutiedot_walk] = 8,
+    [ROLE_effects] = 24,
+    [ROLE_frame_face] = 4,
+    [ROLE_frame_text] = 3,
+    [ROLE_friend_bass] = 2,
+    [ROLE_friend_cello] = 2,
+    [ROLE_friend_cymbal] = 2,
+    [ROLE_friend_drum] = 2,
+    [ROLE_friend_faces] = 16,
+    [ROLE_friend_harp] = 2,
+    [ROLE_friend_horn] = 2,
+    [ROLE_friend_trumpet] = 2,
+    [ROLE_friend_violin] = 2,
+    [ROLE_gate] = 4,
+    [ROLE_heavens] = 24,
+    [ROLE_hider] = 8,
+    [ROLE_kouzy_back] = 8,
+    [ROLE_kouzy_creep] = 8,
+    [ROLE_kouzy_faces] = 14,
+    [ROLE_kouzy_front] = 8,
+    [ROLE_kouzy_hop] = 8,
+    [ROLE_kouzy_idle] = 8,
+    [ROLE_kouzy_jump] = 8,
+    [ROLE_kouzy_look] = 8,
+    [ROLE_kouzy_play] = 8,
+    [ROLE_kouzy_poses] = 12,
+    [ROLE_kouzy_pull] = 8,
+    [ROLE_kouzy_ready] = 8,
+    [ROLE_kouzy_scare] = 8,
+    [ROLE_kouzy_sights] = 8,
+    [ROLE_kouzy_solo] = 8,
+    [ROLE_kouzy_stroll] = 8,
+    [ROLE_kouzy_walk] = 8,
+    [ROLE_letters] = 74,
+    [ROLE_near] = 8,
+    [ROLE_stage] = 8,
+    [ROLE_tiles] = 17,
+    [ROLE_together] = 4,
+    [ROLE_kouzy_head] = 2,
+    [ROLE_kouzy_tail] = 2,
+    [ROLE_kouzy_halo] = 2,
+    [ROLE_kouzy_trot_body] = 8,
+    [ROLE_cutiedot_head] = 2,
+    [ROLE_kouzy_run_head] = 2,
+    [ROLE_kouzy_run_tail] = 2,
+    [ROLE_kouzy_run_halo] = 2,
+    [ROLE_kouzy_run_scarf] = 2,
+    [ROLE_kouzy_run_legs] = 8,
+    [ROLE_kouzy_flee_head] = 2,
+    [ROLE_kouzy_flee_halo] = 2,
+    [ROLE_kouzy_flee_drops] = 8,
+    [ROLE_cutiedot_run_head] = 2,
+    [ROLE_cutiedot_run_drops] = 8,
+    [ROLE_kouzy_slope_heads] = 8,
+    [ROLE_kouzy_slope_legs] = 8,
+    [ROLE_kouzy_up_tail] = 2,
+    [ROLE_kouzy_up_scarf] = 2,
+    [ROLE_kouzy_up_halo] = 2,
+    [ROLE_cutiedot_up_head] = 2,
+    [ROLE_kouzy_down_tail] = 2,
+    [ROLE_kouzy_down_scarf] = 2,
+    [ROLE_kouzy_down_halo] = 2,
+    [ROLE_cutiedot_down_head] = 2,
+    [ROLE_kouzy_trot_joints] = 16,
+    [ROLE_cutiedot_shades] = 2,
+    [ROLE_kouzy_run_joints] = 16,
+    [ROLE_kouzy_flee_joints] = 16,
+    [ROLE_cutiedot_run_joints] = 16,
+    [ROLE_kouzy_up_joints] = 8,
+    [ROLE_kouzy_down_joints] = 8,
+  };
   for (uint32_t i = 1; i < MOVIE_ROLE_COUNT; ++i) {      // every role that the firmware knows, of the kind it expects
     const MovieRole *r = (const MovieRole *)(const void *)rec(&f, &role, i);
     if (!kinds[i]) continue;
     if (r->kind != kinds[i]) return MOVIE_BAD_ROLE;
-    if (r->kind == MOVIE_ROLE_ART && r->index >= arts.count) return MOVIE_BAD_ROLE;
-    if (r->kind == MOVIE_ROLE_PART && (!r->count || r->count > 255u || r->index >= part.count || r->count > part.count - r->index)) return MOVIE_BAD_ROLE;
-    if (r->kind == MOVIE_ROLE_WORDS && (!r->count || !inside(&role, r->index, r->count, 4u))) return MOVIE_BAD_ROLE;
+    if (r->kind == MOVIE_ROLE_ART && (r->index >= arts.count || rec(&f, &arts, r->index)[5] < minimum[i])) return MOVIE_BAD_ROLE;
+    if (r->kind == MOVIE_ROLE_PART && (!r->count || r->count < minimum[i] || r->count > 255u || r->index >= part.count || r->count > part.count - r->index)) return MOVIE_BAD_ROLE;
+    if (r->kind == MOVIE_ROLE_WORDS && (!r->count || r->count < minimum[i] || !inside(&role, r->index, r->count, 4u))) return MOVIE_BAD_ROLE;
   }
   // ---- The world, time and story ----
   const uint32_t *q = rec(&f, &wrld, 0);
   if (!q[0] || !q[1] || q[0] > 4096u || q[1] > 256u || q[3] != q[0] * q[1] || !inside(&wrld, q[2], (q[3] + 3u) / 4u, 4u) || !inside(&wrld, q[4], q[5], 12u) ||
       q[7] != q[0] * 8u || !inside(&wrld, q[6], q[7], 4u)) return MOVIE_BAD_RECORD;
   for (uint32_t i = 0; i < q[5]; ++i) if (w[(q[4] >> 2) + i * 3u] >= arts.count) return MOVIE_BAD_RECORD;
+  const uint32_t tiles = rec(&f, &arts, rec(&f, &role, ROLE_tiles)[1])[5];
+  for (uint32_t i = 0; i < q[3]; ++i) if (packed_byte(at(&f, q[2]), i) > tiles) return MOVIE_BAD_RECORD;
   const uint32_t *t = rec(&f, &time, 0);
   if (!t[0] || t[0] > 60000u || !t[1] || !inside(&time, t[2], (t[0] + 2u) / 2u, 4u) || !inside(&time, t[3], t[4], 16u)) return MOVIE_BAD_RECORD;
   const uint32_t *s = rec(&f, &stry, 0);
@@ -140,8 +225,47 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
       !inside(&stry, s[8], s[9], sizeof(Heaven)) || !inside(&stry, s[10], s[11], sizeof(Effect))) return MOVIE_BAD_RECORD;
   const uint32_t *m = rec(&f, &meta, 0);
   if (m[1] > 80u || !inside(&meta, m[0], (m[1] + 4u) / 4u, 4u) || m[3] > 3u || !inside(&meta, m[5], m[6], 4u)) return MOVIE_BAD_RECORD;
-  // Bound the native scene cache before any caller can bind it. Full nested
-  // record semantics (keys, references, text, etc.) are still R2 work.
+  if (!m[2] || m[2] > MOVIE_MS_MAX || m[2] != w[11] || !valid_text(&f, &meta, m[0], 32, 126) ||
+      packed_byte(at(&f, m[0]), m[1]) != 0) return MOVIE_BAD_RECORD;
+  const uint32_t *beat_words = at(&f, t[2]);
+  if (t[1] > 32u) return MOVIE_BAD_RECORD;
+  for (uint32_t i = 1; i <= t[0]; ++i) if (packed_half(beat_words, i) <= packed_half(beat_words, i-1u)) return MOVIE_BAD_RECORD;
+  const uint32_t *letters = rec(&f, &arts, rec(&f, &role, ROLE_letters)[1]);
+  if (s[1] > letters[5] || !s[7]) return MOVIE_BAD_RECORD;
+  const uint32_t *line = at(&f, s[2]);
+  for (uint32_t i = 0; i < s[3]; ++i, line += 8) {
+    if (line[0] >= line[1] || line[1] > 4000000u || line[2] > MOUSE || line[4] > 12u || (line[5] & ~511u) ||
+        (line[5] & 255u) > FLOAT_TEXT || line[6] > 3u || ((line[6] & 1u) && (!i || (!(line[5] & 256u) && (line[-3] & 256u)))) || ((line[6] & 2u) && i+1u == s[3]) ||
+        !valid_text(&f, &stry, line[7], line[5] & 256u ? 1u : 32u, line[5] & 256u ? s[1] : 126u)) return MOVIE_BAD_RECORD;
+    if (line[2] >= KOUZY) {
+      const uint32_t who = line[2] == KOUZY ? ROLE_kouzy_faces : line[2] == CUTIEDOT ? ROLE_cutiedot_faces : ROLE_friend_faces;
+      if (line[3] >= rec(&f, &arts, rec(&f, &role, who)[1])[5]) return MOVIE_BAD_RECORD;
+    }
+  }
+  line = at(&f, s[4]);
+  for (uint32_t i = 0; i < s[5]; ++i, line += 7)
+    if (line[0] >= line[1] || line[1] > 4000000u || line[2] > FLOAT_TEXT || !line[3] || line[3] > 4096u ||
+        !coordinate(line[4]) || !coordinate(line[5]) || !valid_text(&f, &stry, line[6], 1u, s[1])) return MOVIE_BAD_RECORD;
+  line = at(&f, s[6]);
+  for (uint32_t i = 0; i < s[7]; ++i, line += 3) {
+    if (line[0] > 4000000u || line[1] >= q[0]*16u || line[2] > FLEE || (i && line[0] <= line[-3])) return MOVIE_BAD_RECORD;
+    if (i && (uint64_t)(line[0] - line[-3]) * (line[1] > line[-2] ? line[1] - line[-2] : line[-2] - line[1]) > INT32_MAX) return MOVIE_BAD_RECORD;
+  }
+  line = at(&f, t[3]);
+  for (uint32_t i = 0; i < t[4]; ++i, line += 4)
+    if (line[0] >= line[1] || line[1] > 4000000u || line[2] > 10u || line[3] > line[1]-line[0] ||
+        (i && line[0] < line[-3])) return MOVIE_BAD_RECORD;
+  line = at(&f, s[8]);
+  const uint32_t sky_frames = rec(&f, &arts, rec(&f, &role, ROLE_heavens)[1])[5];
+  for (uint32_t i = 0; i < s[9]; ++i, line += 9)
+    if (line[0] >= line[1] || line[1] > 4000000u || line[2] >= sky_frames || !line[7] || line[7] > 4096u || line[8] > 256u ||
+        !coordinate(line[3]) || !coordinate(line[4]) || !coordinate(line[5]) || !coordinate(line[6])) return MOVIE_BAD_RECORD;
+  line = at(&f, s[10]);
+  const uint32_t fx_frames = rec(&f, &arts, rec(&f, &role, ROLE_effects)[1])[5];
+  for (uint32_t i = 0; i < s[11]; ++i, line += 4)
+    if (line[0] > 4000000u || (i && line[0] < line[-4]) || line[1] >= fx_frames ||
+        (line[1] < 12u && line[1]+5u >= fx_frames) || !coordinate(line[2]) || !coordinate(line[3])) return MOVIE_BAD_RECORD;
+  // Bound the native scene cache and every nested renderer reference before binding.
   for (uint32_t i = 0; i < scen.count; ++i) {
     const uint32_t *r = rec(&f, &scen, i);
     if (r[8] > MOVIE_ITEMS || r[10] > 8u || r[12] > MOVIE_RIGS || r[14] > MOVIE_GROUNDS) return MOVIE_TOO_BIG;
@@ -151,11 +275,12 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
         !inside(&scen, r[19], r[20], 4u) || !inside(&scen, r[22], 1u, 92u)) return MOVIE_BAD_RECORD;
     const uint32_t *a = w + (r[22] >> 2);
     if (a[11] > MOVIE_TILES) return MOVIE_TOO_BIG;
-    if (!inside(&scen, a[10], a[11], 44u)) return MOVIE_BAD_RECORD;
+    if (!inside(&scen, a[10], a[11], 44u) || !valid_scene(&f, &scen, r, arts.count)) return MOVIE_BAD_RECORD;
   }
+  if (play.count != t[4]) return MOVIE_BAD_RECORD;
   for (uint32_t i = 0; i < play.count; ++i) {
     const uint32_t *r = rec(&f, &play, i);
-    if (r[0] >= scen.count || !inside(&play, r[1], r[2], 60u)) return MOVIE_BAD_RECORD;
+    if (r[0] >= scen.count || r[3] > 1u || r[4] > MOVIE_MS_MAX || r[5] != at(&f, t[3])[i*4u] || r[6] > 4000000u || !valid_fires(&f, &play, r[1], r[2], rec(&f, &scen, r[0])[10])) return MOVIE_BAD_RECORD;
   }
   // ---- Songs: ESPTB, each one checked as the tracker checks it ----
   if (!song.count || song.count > MOVIE_SONGS) return MOVIE_TOO_BIG;
@@ -166,13 +291,17 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   }
   const uint32_t songs_many = m[3] ? song.count - 1u : song.count;
   if (!songs_many) return MOVIE_BAD_RECORD;
+  uint32_t bank_macros = 0;
   if (m[3]) {
     const uint32_t *h = movie_words_of(w, rec(&f, &song, song.count - 1u)[0]);
+    bank_macros = h[23] & 65535u;
     if (h[11] != m[3]) return MOVIE_BAD_RECORD; // prevent SFX voice pool overflow
   }
   for (uint32_t i = 0; i < cues.count; ++i) {
-    const uint32_t *r = rec(&f, &cues, i);
-    if ((r[1] & 0x10000u) ? (r[1] & 0xFFFFu) >= songs_many : !m[3]) return MOVIE_BAD_RECORD;
+    const uint32_t *r = rec(&f, &cues, i), id = r[1] & 65535u, flags = r[1] >> 16;
+    if (flags > 2u || (i && r[0] < r[-3])) return MOVIE_BAD_RECORD;
+    if (flags == 1u) { if (id >= songs_many) return MOVIE_BAD_RECORD; }
+    else if (!m[3] || id >= bank_macros || (flags == 2u && (r[2] & 255u) >= bank_macros) || (r[2] >> 8 & 255u) > 15u) return MOVIE_BAD_RECORD;
   }
   // ---- All is well: point everything at it ----
   movie.base = w; movie.bytes = bytes;

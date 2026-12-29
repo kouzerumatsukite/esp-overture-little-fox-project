@@ -22,6 +22,7 @@ static inline void dab(uint8_t *o, uint32_t c, int32_t light) {
 // One row of a picture. Pictures are cut to their edges, and outside of that there is nothing.
 typedef struct { const uint32_t *data; uint32_t at, wide; int32_t from; } Row;
 static inline Row row_of(const Art *a, uint32_t frame, int32_t y) {
+  if (frame >= a->frames) return (Row){0};
   const uint32_t *b = &ART_BOXES(a)[frame * 3u], across = b[1], down = b[2], wide = across >> 16, r = (uint32_t)(y - (int32_t)(down & 0xFFFFu));
   const int32_t left = (int32_t)(across & 0xFFFFu);
   if (r >= down >> 16) return (Row){0};
@@ -60,6 +61,7 @@ static struct { int32_t size, x, y, on, left, right, seen; } eye = {256, 0, 0, 0
 #define EX(v) ((v) * eye.size + eye.x)
 #define EY(v) ((v) * eye.size + eye.y)
 static void eye_set(int32_t size, int32_t x, int32_t y) {
+  if (size < 1) size = 1;
   eye.size = size; eye.x = x; eye.y = y; eye.on = size != 256 || x || y; eye.left = 0; eye.right = W; eye.seen = 256;
   if (eye.on) { eye.left = (x > 0 ? -(x / size) - 1 : -x / size) - 1; eye.right = (W * 256 - x) / size + 1; }
 }
@@ -1152,7 +1154,7 @@ void demo_layer(uint8_t *px, const FoxSprite *q) {
     case FLASH_LAYER: if (share(q->x) >= 255) fill(px, 255); else flash(px, share(q->x)); break;
     case GLOW_LAYER: glow(px, x, y, clip(most(r * z >> 8, 2)), light); break;
     case RAYS_LAYER: rays(px, x, y, (uint32_t)(b * r), (uint32_t)n, light + (q->mirror ? fades(s->voice_since[15], 260) / 8 : 0)); break;
-    case RING_LAYER: ring(px, x, y, n < 16 ? s->voice_since[n] : (int32_t)(s->ms % 700u) + 100); break;
+    case RING_LAYER: ring(px, x, y, (uint32_t)n < 16u ? s->voice_since[n] : (int32_t)(s->ms % 700u) + 100); break;
     case MIST_LAYER: mist(px, s, share(q->x)); break;
     case FIREFLIES_LAYER:
       if (q->mirror) where();
