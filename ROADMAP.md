@@ -43,7 +43,7 @@ Not everything is data yet: several Overture-specific C layers, walking paths, a
 
 | ID | Work | Exit gate | State |
 | --- | --- | --- | --- |
-| R0 | Freeze reproducible baseline and inventory | Current main, project/song hashes, image/ELF size, RAM/IRAM/stack, video/audio hashes and complete CPU traces on each panel recorded with tool revisions | [ ] |
+| R0 | Freeze reproducible baseline and inventory | Current main, project/song hashes, image/ELF size, RAM/IRAM/stack, video/audio hashes and complete CPU traces on each panel recorded with tool revisions | [x] simulated (29 Dec 2026); filter variants and board runs open |
 | R1 | Separate the runtime from generated data | Export deterministic binary data from one normalized project; compile the legacy and embedded-pack paths with the same sources; prove host parity | [ ] |
 | R2 | Define and validate the portable movie ABI | Versioned, bounded offset-based tables, stable IDs, required features, independent JS/Python exporter and C reader; corrupt inputs cannot escape a section or crash playback | [ ] |
 | R3 | Make show content truly replaceable | Move art/rigs/maps/word-packed text, world sizes/path, timeline, beats, scenes, camera/trigger flags, songs, bank and cues into the pack; no build-generated movie constants left in standalone build | [ ] |
@@ -71,6 +71,32 @@ Historical nearest-neighbor espemu full-show profile (approximately 177.5 second
 | ILI9341 | 90.19% | 118.38% | 349 / 6,552 | 36.91 |
 
 The OLED has almost no worst-frame headroom. TFT values include display service/blocking relative to the same reference budget, not an assertion that every panel runs at exactly 33.39 fps. The ILI9341 already exceeds that budget at some points; a new loader must not make those worse. Existing TFT timing is tinted luma, not a benchmark of full-colour artwork. Capture timestamp reversals rather than dropping frames. See `workshop/test/frame-profile.py` and the [workshop notes](workshop/README.md).
+
+#### Measured R0 baseline (simulated)
+
+Measured 29 December 2026, 07:49 WITA, on main [`c9ba85a`](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/commit/c9ba85a5e68e3865d7c025419e70be77fd798ba5). Its code is the same as `7344f07`; only documents changed since. Nearest sampling, default build (250% volume, 8 shades on the OLED profile). Everything below comes from espemu and the PC build. **No physical board has run this baseline yet.**
+
+The numbers, the tool revisions and every frame of the first show are in [`workshop/baseline/r0/`](workshop/baseline/README.md). `.github/workflows/baseline.yml` measures them again.
+
+| Screen | Frames | Mean | p95 | p99 | Peak (at) | Over 100% | Pictures/s | Slowest loop |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SSD1306 | 5,926 | 67.81% | 78.51% | 84.53% | 99.66% (27.6 s) | 0 | 33.39 | 21.88 ms |
+| ST7735 | 13,167 | 44.75% | 55.81% | 65.13% | 88.91% (111.9 s) | 0 | 74.18 | 26.65 ms |
+| ILI9341 | 6,548 | 90.24% | 100.36% | 107.26% | 118.05% (65.0 s) | 365 | 36.89 | 35.38 ms |
+
+The ILI9341 trace also has 1,494 scene timestamp reversals (max 130 ms), kept as measured.
+
+| Shipped image | Image | Code | Asset | Song | Timeline | Generated code | IRAM free | DRAM free | Mapped flash free | Deepest stack |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SSD1306 | 812,212 B | 78,209 B | 561,580 B | 62,282 B | 31,848 B | 12,600 B | 5,188 B | 4,544 B | 233,472 B | 2,160 B |
+| ST7735 | 809,272 B | 75,271 B | 561,580 B | 62,282 B | 31,848 B | 12,604 B | 6,172 B | 5,656 B | 237,568 B | 2,096 B |
+| ILI9341 | 809,372 B | 75,358 B | 561,580 B | 62,282 B | 31,848 B | 12,604 B | 6,172 B | 5,656 B | 237,568 B | 2,080 B |
+
+- Composition is the mapped flash code section (`.irom0.text`) split by input object: asset = `art.o`, song = `songs.o` and `cues.o`, timeline = data of `story.o` and `studio.o`, generated code = code that those generators emit (e.g. `studio_picture`). About 668 KB of the image is movie data today; moving it out would leave roughly 880 KiB of the 1 MiB mapped window for a movie slot (estimate only).
+- DRAM free is the room between `.bss` and the ROM's data; nothing writes there today. The stack starts at 0x3FFFFFF0 and uses at most 2,160 B, leaving about 6 KB above the ROM data. Loader scratch: none yet (`TRACKER_SCRATCH_START` is 0).
+- Whole-show SHA-256 from the PC build (logical frames before the panel, 8,890 frames; PCM 8,533,920 samples at 100% volume): sound `f4c70b56…`, 4 shades `4fe50c16…`, 8 shades `4adc654a…`, 16 shades `9aa02d0d…`, with per-second hashes in `baseline.json`. Project `overture.fox.json` `859964ee…`, song `song.json` `8c9e732f…`.
+- Tools: xtensa-lx106-elf-gcc 10.3.0 (esp-quick-toolchain 3.2.0), esptool 5.7.0, Node 22.23.5, Python 3.12.3, numpy 2.6.0, OpenCV 5.1.0.95, cairocffi 1.7.1, espemu `dfd88cf`, host gcc 13.3.0, ubuntu-24.04 runner.
+- Still open in R0: the bilinear, 2×2 AA and TFT-filter variants (run **R0 baseline** with a sampling choice once the workflow is on main), the font/expression/timing/movement/transition/camera checks, and SSD1306, ST7735 and ILI9341 runs on real boards.
 
 - Add machine-readable composition (code vs asset/song/timeline sections), peak stack, loader scratch and mapped-slot capacity to the build report.
 - Keep nearest, bilinear, 2×2 AA and TFT filtering results separate; nearest remains the initial regression reference. Keep defaults including 250% volume.
