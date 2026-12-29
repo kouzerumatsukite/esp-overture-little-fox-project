@@ -137,3 +137,5 @@ Want to animate a fox without any code, or change the demo itself? Open the [TLF
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Credits for the start-up code are in [CREDITS.md](CREDITS.md).
+
+Experimental R4 cache-only player (`MOVIE=1 CACHE_MOVIE=1 ./build.sh`): see [content loader design](docs/content-loader.md). This is a read-only emulator bring-up, not a LittleFS uploader or a supported board-update path.

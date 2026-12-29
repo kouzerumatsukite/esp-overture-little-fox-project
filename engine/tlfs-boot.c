@@ -1,0 +1,42 @@
+// Experimental cold boot from a preprovisioned TLFC cache, not a filesystem loader.
+// No flash writes, no DMA or display activity before validation.
+#include "board.h"
+#include "movie.h"
+#include "tlfs-cache.h"
+
+static int mapped_read(void *ctx,uint32_t at,void *dst,uint32_t n) {
+  (void)ctx;
+  if (at<TLFS_LAYOUT_CACHE_START || at>TLFS_LAYOUT_CACHE_END ||
+      n>TLFS_LAYOUT_CACHE_END-at || (at&3u) || (n&3u) || n>TLFS_READ_CHUNK)
+    return 0;
+  const volatile uint32_t *w=flash_window(at);
+  uint8_t *p=dst;
+  // Only aligned 32-bit loads from the ESP8266 mapped flash window.
+  for (uint32_t i=0;i<n;i+=4u) {
+    const uint32_t v=w[i>>2];
+    p[i]=(uint8_t)v; p[i+1]=(uint8_t)(v>>8);
+    p[i+2]=(uint8_t)(v>>16); p[i+3]=(uint8_t)(v>>24);
+  }
+  return 1;
+}
+int tlfs_boot_movie(void) {
+  const uint32_t capacity=flash_capacity(), fw_end=flash_free();
+  TlfsSource raw={0,mapped_read,capacity};
+  TlfsCache cache;
+  TlfsSourceInfo info;
+  uint8_t scratch[TLFS_READ_CHUNK];
+  print("TLFS cache: capacity "); print_number(capacity,1);
+  print(", mapped firmware end "); print_number(fw_end,1); print("\r\n"); uart_pump();
+  const TlfsCacheResult r=tlfs_cache_probe(&raw,fw_end,scratch,&cache,&info);
+  if (r!=TLFS_CACHE_OK) {
+    print("TLFS cache rejected: "); print_number((uint32_t)r,1); print("\r\n");
+    return 0;
+  }
+  const uint32_t bad=movie_open(flash_window(TLFS_LAYOUT_DATA_START),info.bytes);
+  if (bad) {
+    print("TLFS movie rejected: "); print(movie_error(bad)); print("\r\n");
+    return 0;
+  }
+  print("TLFS cache accepted: "); print_number(info.bytes,1); print(" bytes\r\n");
+  return 1;
+}
