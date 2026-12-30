@@ -73,13 +73,14 @@ class Pen {
 }
 ['parts.js', 'tiles-data.js', 'common.js', 'pack.js'].forEach(run);
 box.png_ = png;
+box.COLOR_ART = process.env.COLOR_ART === '1';
 vm.runInContext(`
 function putPart(q) { const d = png_(q.png, q.name), c = newCanvas(d.w, d.h); c.px.set(d.px); q.w = d.w; q.h = d.h; q.can = c; q.pv = q.pv || [q.w / 2, q.h / 2]; q.k = q.k || (Math.max(q.w, q.h) > 160 ? DOT : 1); if (!P[q.id]) order.push(q.id); P[q.id] = q; }
 for (const q of RIG_PARTS) putPart({...q, k: DOT});
 for (const q of STUDIO_TILES) { putPart({...q, id: 't:' + q.id, who: q.group, k: TK}); const p = P['t:' + q.id]; if (!p.whole) p.pv = [p.w / 2, p.h]; }
 function openProject(q) { for (const o of q.own || []) if (o && o.id && !P[o.id]) putPart({...o, mine: true}); J = adoptProject(q); rev++; }
 function slug(n) { return n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-function packScene(want, name) { const s = want ? J.scenes.find(q => slug(q.name) === slug(want)) : J.scenes[0]; if (!s) return {no: J.scenes.map(q => slug(q.name)).join(', ')}; S = s; const o = {fine: 1, grey: true}, text = sceneC({...s, name}, o); return {text, id: text.match(/static const FoxScene (\\w+)/)[1], s: JSON.parse(JSON.stringify(s)), made: {...o.made, text: '', data: null}, data: o.data, words: s.items.filter(i => i.k === 'text' && !i.off).map(i => i.name), slugs: s.triggers.map(g => slug(g.name))}; }`, box);
+function packScene(want, name) { const s = want ? J.scenes.find(q => slug(q.name) === slug(want)) : J.scenes[0]; if (!s) return {no: J.scenes.map(q => slug(q.name)).join(', ')}; S = s; const o = {fine: 1, grey: !COLOR_ART}, text = sceneC({...s, name}, o); return {text, id: text.match(/static const FoxScene (\\w+)/)[1], s: JSON.parse(JSON.stringify(s)), made: {...o.made, text: '', data: null}, data: o.data, words: s.items.filter(i => i.k === 'text' && !i.off).map(i => i.name), slugs: s.triggers.map(g => slug(g.name))}; }`, box);
 
 // ---- What the story asks for ----
 const done = new Map(), hookOf = g => g.code ? box.DEMO_HOOKS.findIndex(h => h.id === box.STORY.slug(g.name)) : -1; let text = HEAD + '#include "show.h"                // engine/show.c plays these\n', shows = '', fires = '';

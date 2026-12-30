@@ -7,6 +7,13 @@
 # TFT=ili9341 or TFT=st7735 builds build/overture-demo-ili9341.bin (or -st7735) for a colour TFT instead of the SSD1306; see engine/tft.c.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; name=overture; src="$here/player"; engine="$here/engine"; demo="$here/overture"
+export COLOR_ART="${COLOR_ART:-0}"
+[[ "$COLOR_ART" = 0 || "$COLOR_ART" = 1 ]] || { echo "COLOR_ART must be 0 or 1" >&2; exit 2; }
+if [ "$COLOR_ART" = 1 ]; then
+  [[ "${MOVIE:-0}" = 0 && "${BILINEAR:-0}" = 0 && "${AA:-0}" = 0 ]] || { echo "Color prototype supports compiled content and nearest artwork only" >&2; exit 2; }
+  [[ "${PC:-0}" = 1 || "${TFT:-}" = st7735 || "${TFT:-}" = ili9341 ]] || { echo "COLOR_ART=1 needs PC=1 or a TFT" >&2; exit 2; }
+  export TFT_COLOR=1
+fi
 cache="${CACHE_MOVIE:-0}"
 fs_movie="${FS_MOVIE:-0}"
 [[ "$fs_movie" = 0 || "$fs_movie" = 1 ]] || { echo "FS_MOVIE must be 0 or 1" >&2; exit 2; }
@@ -16,12 +23,13 @@ if [ "$cache" = 1 ]; then
   [[ "${MOVIE:-0}" = 1 && "${PC:-0}" != 1 ]] || { echo "CACHE_MOVIE=1 needs MOVIE=1 and a chip build" >&2; exit 2; }
 fi
 [ $# -eq 0 ] || cp "$1" "$here/overture/studio/overture.fox.json"
-top="${OUT_DIR:-$here/build}"; out="$top/$name"; mkdir -p "$out"
+top="${OUT_DIR:-$here/build}"; if [ "$COLOR_ART" = 1 ]; then top="$top/color"; fi
+out="$top/$name"; mkdir -p "$out"
 node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or the song that the project brings
 mode="${PACK_ROWS:-1}"
 [[ "$mode" = 0 || "$mode" = 1 ]] || { echo "PACK_ROWS must be 0 or 1" >&2; exit 2; }
 if [[ ! -f "$out/arts.json" || ! -f "$out/art.c" || ! -f "$out/tables.c" || ! -f "$out/movie/art.json" || ! -f "$out/pack-mode" || "$(<"$out/pack-mode")" != "$mode" ]] ||
-   [[ -n "$(find "$demo" "$here/build.sh" "$out/beats.json" "$out/song.json" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name '*.tlfs.json' ! -name 'chip-load.json' -type f -print -quit)" ]]; then
+   [[ -n "$(find "$demo" "$here/studio/full" "$here/build.sh" "$out/beats.json" "$out/song.json" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name '*.tlfs.json' ! -name 'chip-load.json' -type f -print -quit)" ]]; then
   rm -f "$out/pack-mode"
   PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
   echo "$mode" > "$out/pack-mode"
@@ -47,7 +55,7 @@ bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
 [[ "$bilinear" = 0 || "$bilinear" = 1 ]] && [[ "$aa" = 0 || "$aa" = 2 ]] && [[ "$tft_filter" = 0 || "$tft_filter" = 1 ]] || {
   echo "BILINEAR=0|1 AA=0|2 TFT_FILTER=0|1" >&2; exit 2;
 }
-filters=(-DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter")
+filters=(-DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
 if [ "${PC:-0}" = 1 ]; then
   gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
   exit
@@ -57,7 +65,7 @@ screen=(-DOLED=1); panel=("$src"/{oled,oled_port}.c); looks=("$engine"/{quant,gr
 case "${TFT:-}" in
   "") ;;
   ili9341|st7735) n=1; [ "$TFT" = st7735 ] && n=2; screen=(-DTFT="$n"); panel=(); looks=("$engine/tft.c"); bin="$top/$name-demo-$TFT.bin"
-    for k in TFT_SPI_DIV TFT_SCALE TFT_FLIP TFT_RGB TFT_INVERT TFT_X_OFF TFT_Y_OFF TFT_DC TFT_RST TFT_LOOK TFT_W TFT_H TFT_MADCTL TFT_COLOR; do
+    for k in TFT_SPI_DIV TFT_SCALE TFT_FLIP TFT_RGB TFT_INVERT TFT_X_OFF TFT_Y_OFF TFT_DC TFT_RST TFT_LOOK TFT_W TFT_H TFT_MADCTL TFT_COLOR TFT_NATIVE; do
       [ -z "${!k:-}" ] || screen+=(-D"$k=${!k}"); done ;;
   *) echo "TFT must be ili9341 or st7735" >&2; exit 2 ;;
 esac

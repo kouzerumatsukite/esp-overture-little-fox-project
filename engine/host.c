@@ -34,6 +34,9 @@ int main(int c, char **a) {
   if (bad) { fprintf(stderr, "movie: %s\n", movie_error(bad)); free(owned_movie); return 1; }
 #endif
   if (c < 4) return 2;
+#if COLOR_ART
+  if (atoi(a[3])!=0) { fprintf(stderr,"Color host expects PLANES=0 (RGB332 bytes + text rows)\n"); return 2; }
+#endif
   FILE *v = fopen(a[1], "wb"), *w = fopen(a[2], "wb");
   if (!v || !w) { if (v) fclose(v); if (w) fclose(w);
 #if MOVIE

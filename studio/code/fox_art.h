@@ -13,6 +13,9 @@
 #ifndef FOX_ART_H
 #define FOX_ART_H
 #include "fox_scene.h"
+#if COLOR_ART
+#include "color332.h"
+#endif
 #ifndef FOX_FLASH
 #if defined(ESP8266) && defined(ARDUINO)
 #include <pgmspace.h>
@@ -159,12 +162,18 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
       const uint32_t color = pal ? (uint32_t)pal[c] : 0;
       uint32_t lit = color;
       if (pal && white) { const uint32_t r = color >> 11, g = (color >> 5) & 63u, b = color & 31u; lit = (r + ((31u-r)*white+127u)/255u) << 11 | (g + ((63u-g)*white+127u)/255u) << 5 | (b + ((31u-b)*white+127u)/255u); }
+#if COLOR_ART
+      (void)o16;
+      const uint32_t col=pal?lit:rgb565_gray((int)c);
+      *o8=(uint8_t)rgb332_paint(*o8,(col<<16)|0xF0u,256,0,alpha>=255?256:(int)alpha);
+#else
       if (!pal) *o8 = (uint8_t)(alpha >= 255 ? (int32_t)c : *o8 + ((((int32_t)c - *o8) * (int32_t)alpha) >> 8));
       else if (alpha >= 255) *o16 = (uint16_t)lit;
       else {
         const uint32_t q = alpha >> 3, f = (lit | lit << 16) & 0x07E0F81Fu, k = ((uint32_t)*o16 | (uint32_t)*o16 << 16) & 0x07E0F81Fu, z = (k + (((f - k) * q) >> 5)) & 0x07E0F81Fu;
         *o16 = (uint16_t)(z | z >> 16);
       }
+#endif
     }
   }
 }
@@ -228,9 +237,14 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
 // Draws `rows` rows from `top` on into `to`: uint16_t with a palette, uint8_t without
 static inline void fox_paint(const FoxPlayer *p, const FoxArt *a, uint32_t now, void *to, int16_t top, int16_t rows) {
   const FoxPen_ g = {a, to, (int32_t)p->scene->w, top, rows}; const uint32_t n = (uint32_t)p->scene->w * (uint32_t)rows;
+#if COLOR_ART
+  const uint8_t bg=(uint8_t)(a->palette?rgb332_paint(0,((uint32_t)a->palette[0]<<16)|0xF0u,256,0,256):rgb332_gray(a->back));
+  for(uint32_t i=0;i<n;++i){((uint8_t *)to)[i]=bg;if(!(i&255u))FOX_POLL();}
+#else
   if (a->palette) for (uint32_t i = 0; i < n; i++) { ((uint16_t *)to)[i] = (uint16_t)a->palette[0]; if (!(i & 255u)) FOX_POLL(); }
   else if (!((uintptr_t)to & 3u) && !(n & 3u)) for (uint32_t i = 0; i < n / 4u; i++) { ((uint32_t *)to)[i] = (uint32_t)a->back * 0x01010101u; if (!(i & 255u)) FOX_POLL(); }   // four dots at once
   else for (uint32_t i = 0; i < n; i++) { ((uint8_t *)to)[i] = (uint8_t)a->back; if (!(i & 255u)) FOX_POLL(); }
+#endif
   fox_draw(p, now, fox_sprite_, (void *)(uintptr_t)&g);
 }
 #ifdef __cplusplus

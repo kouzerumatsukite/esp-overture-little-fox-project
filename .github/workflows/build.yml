@@ -166,6 +166,12 @@ jobs:
             gcc -O2 -std=c11 -Wall -Wextra -Werror -DTFT=$n -DTFT_FILTER=$f -DTFT_COLOR=1 -Iengine -Iplayer workshop/test/tft-color-check.c engine/tft.c -o "$RUNNER_TEMP/tft-color"
             "$RUNNER_TEMP/tft-color"
           done; done
+      - name: ILI9341 native RGB565 strip transfer
+        run: |
+          gcc -O2 -std=c11 -Wall -Wextra -Werror -DTFT=1 -DTFT_NATIVE=1 -DTFT_COLOR=1 -Iengine -Iplayer workshop/test/tft-native-check.c engine/tft.c -o "$RUNNER_TEMP/tft-native"
+          "$RUNNER_TEMP/tft-native"
+          gcc -O2 -std=c11 -Wall -Wextra -Werror -Iengine workshop/test/scanline-check.c -o "$RUNNER_TEMP/scanline-check"
+          "$RUNNER_TEMP/scanline-check"
       - name: Artwork sampling, coverage and packed exports
         run: |
           for b in 0 1; do for a in 0 2; do
