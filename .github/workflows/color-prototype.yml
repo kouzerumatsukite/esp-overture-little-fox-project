@@ -79,7 +79,7 @@ jobs:
                 --tft-controller "$target" --st7735-cs 15 --st7735-dc 5 \
                 --st7735-size "$size" "${flip[@]}" "$@"
             }
-            run_panel --max-seconds "$seconds" --uart-log media/uart.txt --st7735-out media/panel.ppm > media/emu.log 2>&1
+            run_panel --max-seconds "$seconds" --uart-log media/uart.txt --i2s-out panel.i2s --st7735-out media/panel.ppm > media/emu.log 2>&1
             grep -F 'TFT CPU ' media/uart.txt
             python workshop/test/panel-video.py "$target" "$seconds"
             run_panel --max-seconds 12 --script workshop/test/control-input.txt --uart-log media/controls.txt > media/controls.log 2>&1
