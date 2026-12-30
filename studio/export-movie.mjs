@@ -13,6 +13,7 @@ export const LIMITS = {items: 48, rigs: 16, grounds: 8, tiles: 8, triggers: 8, s
 
 const hex = v => typeof v === 'object' && v && 'hex' in v ? Buffer.from(v.hex, 'hex') : v;
 export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
+  if (art.color_art) throw Error('Color artwork requires the future color TLFM feature; compiled prototype only');
   const S = {}; for (const [t, n] of [['META', 64], ['ARTS', 24], ['PART', 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12]]) S[t] = new Section(t, n);
   const fail = m => { throw Error('movie: ' + m); };
   // Limits of the current ESP8266 candidate profile, not arbitrary authoring limits.

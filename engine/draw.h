@@ -2,6 +2,22 @@
 #pragma once
 #include "scenes.h"
 #define UNUSED __attribute__((unused))
+#if COLOR_ART
+#include "color332.h"
+#define PIX_GRAY(v) rgb332_gray(v)
+#define PIX_SCALE(p,k) rgb332_scale(p,k)
+#define PIX_ADD(p,v) rgb332_add(p,v)
+#define PIX_MIX_GRAY(p,v,a,d) rgb332_toward_gray(p,v,a,d)
+#define PIX_MIX(p,v,a,d) rgb332_mix(p,v,a,d)
+#define PIX_AVG4(a,b,c,d) rgb332_avg4(a,b,c,d)
+#else
+#define PIX_GRAY(v) (v)
+#define PIX_SCALE(p,k) ((p)*(k)>>8)
+#define PIX_ADD(p,v) clip((p)+(v))
+#define PIX_MIX_GRAY(p,v,a,d) ((p)+((int32_t)(v)-(int32_t)(p))*(a)/(d))
+#define PIX_MIX(p,v,a,d) PIX_MIX_GRAY(p,v,a,d)
+#define PIX_AVG4(a,b,c,d) (((a)+(b)+(c)+(d))>>2)
+#endif
 // In the studio, the page can draw along with the original art: everything that is a picture or a plain box is told to it (studio/full.js).
 // What only changes light, such as mist or rays, it takes from the small picture. On the chip none of this exists.
 #ifdef LIVE
@@ -28,18 +44,18 @@ UNUSED static uint32_t hash(uint32_t x, uint32_t y) { uint32_t h = x * 374761393
 UNUSED static int32_t fades(uint32_t age, int32_t length) { return (int32_t)age < length ? 255 * (length - (int32_t)age) / length : 0; }   // 255 at first, 0 after length
 static inline int32_t smooth(int32_t x) { return x <= 0 ? 0 : x >= 256 ? 256 : x * x * (768 - 2 * x) >> 16; }   // 0 to 256, slow at both ends
 
-UNUSED static void fill(uint8_t *px, uint32_t v) { HI(hi_box(0, 0, W, H, (int32_t)v, (int32_t)v)); for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)v; if (!(i & 255u)) demo_poll(); }  HI(hi_done()); }
+UNUSED static void fill(uint8_t *px, uint32_t v) { HI(hi_box(0, 0, W, H, (int32_t)v, (int32_t)v)); for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)PIX_GRAY(v); if (!(i & 255u)) demo_poll(); }  HI(hi_done()); }
 UNUSED static void sky(uint8_t *px, int32_t top, int32_t bottom, int32_t rows) {
   for (int32_t y = 0; y < H; ++y) {
-    const uint8_t v = (uint8_t)(top + (bottom - top) * least(y, rows) / rows);
+    const uint8_t v = (uint8_t)PIX_GRAY(top + (bottom - top) * least(y, rows) / rows);
     if (y & 1) demo_poll();
     for (int32_t x = 0; x < W; ++x) *px++ = v;
   }
 }
-UNUSED static void add(uint8_t *px, int32_t x, int32_t y, int32_t v) { if (x >= 0 && x < W && y >= 0 && y < H) px[y * W + x] = (uint8_t)clip(px[y * W + x] + v); }
+UNUSED static void add(uint8_t *px, int32_t x, int32_t y, int32_t v) { if (x >= 0 && x < W && y >= 0 && y < H) px[y * W + x] = (uint8_t)PIX_ADD(px[y * W + x],v); }
 UNUSED static void box(uint8_t *px, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t v) {
   HI(if (x1 - x0 > 60) hi_box(x0, y0, x1, y1, (int32_t)v, (int32_t)v));   // small ones are letters and eyes
-  for (int32_t y = most(y0, 0); y < least(y1, H); ++y) for (int32_t x = most(x0, 0); x < least(x1, W); ++x) px[y * W + x] = (uint8_t)v;
+  for (int32_t y = most(y0, 0); y < least(y1, H); ++y) for (int32_t x = most(x0, 0); x < least(x1, W); ++x) px[y * W + x] = (uint8_t)PIX_GRAY(v);
   HI(if (x1 - x0 > 60) hi_done());
 }
 UNUSED static void glow(uint8_t *px, int32_t cx, int32_t cy, int32_t r, int32_t power) {
@@ -48,7 +64,7 @@ UNUSED static void glow(uint8_t *px, int32_t cx, int32_t cy, int32_t r, int32_t 
     const int32_t left = rr - (x - cx) * (x - cx) - (y - cy) * (y - cy);
     if (left <= 0) continue;
     const int32_t q = left * k >> 8;                    // 0 to 256
-    px[y * W + x] = (uint8_t)clip(px[y * W + x] + (q * q >> 8) * power / 256);
+    px[y * W + x] = (uint8_t)PIX_ADD(px[y * W + x],(q * q >> 8) * power / 256);
   }
 }
 // A disc with a soft edge.
@@ -57,7 +73,7 @@ UNUSED static void disc(uint8_t *px, int32_t cx, int32_t cy, int32_t r, int32_t 
     const int32_t in = r * r - (x - cx) * (x - cx) - (y - cy) * (y - cy);
     if (in <= 0) continue;
     const int32_t a = least(in * 128 / r, 256);
-    uint8_t *p = &px[y * W + x]; *p = (uint8_t)(*p + (v - *p) * a / 256);
+    uint8_t *p = &px[y * W + x]; *p = (uint8_t)PIX_MIX_GRAY(*p,v,a,256);
   }
 }
 // w x h bytes, cover in the high half and light in the low half. zoom 256 = as drawn; x and y are its middle.
@@ -72,7 +88,7 @@ UNUSED static void sprite(uint8_t *px, const uint32_t *words, uint32_t first, in
       const uint32_t c = byte_at(words, line + (uint32_t)least(i * step >> 8, w - 1));
       if (c < 16u) continue;
       const int32_t v = clip((int32_t)(c & 15u) * 17 * light >> 8), was = out[x + i];
-      out[x + i] = (uint8_t)(was + (v - was) * (int32_t)(c >> 4) / 15);
+      out[x + i] = (uint8_t)PIX_MIX_GRAY(was,v,(int32_t)(c >> 4),15);
     }
   }
 }
@@ -105,8 +121,8 @@ UNUSED static void moon(uint8_t *px, int32_t x, int32_t y, int32_t r) {
   disc(px, x, y, r, 235);
   disc(px, x - r / 3, y - r / 4, r / 4 + 1, 190); disc(px, x + r / 3, y + r / 3, r / 3, 200); disc(px, x + r / 4, y - r / 2, r / 6 + 1, 200);
 }
-UNUSED static void dim(uint8_t *px, int32_t level) { HI(hi_dim(level)); if (level < 256) for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)(px[i] * level >> 8); if (!(i & 127u)) demo_poll(); }  HI(hi_done()); }
-UNUSED static void flash(uint8_t *px, int32_t v) { if (v > 0) for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)(px[i] + ((255 - px[i]) * v >> 8)); if (!(i & 127u)) demo_poll(); } }
+UNUSED static void dim(uint8_t *px, int32_t level) { HI(hi_dim(level)); if (level < 256) for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)PIX_SCALE(px[i],level); if (!(i & 127u)) demo_poll(); }  HI(hi_done()); }
+UNUSED static void flash(uint8_t *px, int32_t v) { if (v > 0) for (uint32_t i = 0; i < W * H; ++i) { px[i] = (uint8_t)PIX_MIX_GRAY(px[i],255,v,256); if (!(i & 127u)) demo_poll(); } }
 
 // ---- From one scene to the next --------------------------------------------------------------
 // Both go on moving meanwhile: the old one is drawn first and waits in instruction RAM, a word for four pixels.
@@ -128,7 +144,13 @@ UNUSED static void change(uint8_t *px, uint32_t kind, int32_t p, int32_t edge) {
       const int32_t mist = most(0, 16 - size_of(y - d)) * (128 - size_of(e - 128)) / 9;   // 0 to 227
       for (int32_t x = 0; x < W; ++x) {
         const int32_t v = y >= d ? was(x, y - d) : px[(y + H - d) * W + x];
-        px[y * W + x] = (uint8_t)(v + ((235 - v) * mist >> 8));
+        px[y * W + x] = (uint8_t)(
+#if COLOR_ART
+          PIX_MIX_GRAY(v,235,mist,256)
+#else
+          v + ((235 - v) * mist >> 8)
+#endif
+        );
       }
       demo_poll();
     }
@@ -163,7 +185,13 @@ UNUSED static void change(uint8_t *px, uint32_t kind, int32_t p, int32_t edge) {
       default: m = p;
     }
     uint8_t *o = &px[y * W + x];
-    if (m < 255) { const int32_t a = was(x, y); *o = (uint8_t)(a + ((*o - a) * m >> 8)); }
-    if (shine > 0) *o = (uint8_t)clip(*o + shine);
+    if (m < 255) { const int32_t a = was(x, y); *o = (uint8_t)(
+#if COLOR_ART
+      PIX_MIX(a,*o,m,256)
+#else
+      a + ((*o - a) * m >> 8)
+#endif
+    ); }
+    if (shine > 0) *o = (uint8_t)PIX_ADD(*o,shine);
   }
 }

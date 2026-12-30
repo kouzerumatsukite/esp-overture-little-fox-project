@@ -15,12 +15,32 @@ void demo_set_filter(uint32_t mode) { filter_mode = mode & 3u; }
 #endif
 
 // ---- Pictures --------------------------------------------------------------------------------
+#if COLOR_ART
+static inline uint32_t color_texel(uint32_t c,const uint32_t *pal) {
+  if(c<16u)return c;
+  const uint32_t i=c&15u, p=pal ? (pal[i>>1]>>((i&1u)*16u)&65535u) : rgb565_gray((int)i*17);
+  return c|(p<<16);
+}
+#endif
 static inline void dab(uint8_t *o, uint32_t c, int32_t light) {
+#if COLOR_ART
+  *o=(uint8_t)rgb332_paint(*o,c,light,0,256);
+#else
   const int32_t v = (int32_t)(c & 15u) * 17 * light >> 8;
   *o = c >= 0xF0u ? (uint8_t)least(v, 255) : (uint8_t)(*o + (least(v, 255) - *o) * (int32_t)(c >> 4) / 15);
+#endif
 }
 // One row of a picture. Pictures are cut to their edges, and outside of that there is nothing.
-typedef struct { const uint32_t *data; uint32_t at, wide; int32_t from; } Row;
+typedef struct { const uint32_t *data; uint32_t at, wide; int32_t from;
+#if COLOR_ART
+ const uint32_t *palette;
+#endif
+} Row;
+#if COLOR_ART
+#define ROW_PAL(a) , (a)->palette
+#else
+#define ROW_PAL(a)
+#endif
 static inline Row row_of(const Art *a, uint32_t frame, int32_t y) {
   if (frame >= a->frames) return (Row){0};
   const uint32_t *b = &ART_BOXES(a)[frame * 3u], across = b[1], down = b[2], wide = across >> 16, r = (uint32_t)(y - (int32_t)(down & 0xFFFFu));
@@ -29,11 +49,19 @@ static inline Row row_of(const Art *a, uint32_t frame, int32_t y) {
   const uint32_t start = b[0];
   if (start & 0x80000000u) {
     const uint32_t entry = ART_DATA(a)[(start & 0x7FFFFFFFu) + r];
-    return (Row){ART_DATA(a), entry & 65535u, entry >> 24, left + (int32_t)((entry >> 16) & 255u)};
+    return (Row){ART_DATA(a), entry & 65535u, entry >> 24, left + (int32_t)((entry >> 16) & 255u) ROW_PAL(a)};
   }
-  return (Row){ART_DATA(a), start + r * wide, wide, left};
+  return (Row){ART_DATA(a), start + r * wide, wide, left ROW_PAL(a)};
 }
-static inline uint32_t dot_of(const Row *r, int32_t x) { const uint32_t u = (uint32_t)(x - r->from); return u < r->wide ? byte_at(r->data, r->at + u) : 0u; }
+static inline uint32_t row_byte(const Row *r,uint32_t u) {
+  const uint32_t c=byte_at(r->data,r->at+u);
+#if COLOR_ART
+  return color_texel(c,r->palette);
+#else
+  return c;
+#endif
+}
+static inline uint32_t dot_of(const Row *r, int32_t x) { const uint32_t u = (uint32_t)(x - r->from); return u < r->wide ? row_byte(r,u) : 0u; }
 #ifdef LIVE
 // The studio colour picker and the actual renderer share the same decoder.
 uint32_t live_art_dot(const Art *a, uint32_t frame, int32_t x, int32_t y) {
@@ -50,9 +78,13 @@ static int32_t veil = 256;                              // less than 256: stretc
 uint32_t hi_on; static int32_t hi_fx, hi_fy;            // parts of a dot, which only the big picture can show
 #endif
 static inline void art_dab(uint8_t *o, uint32_t c, int32_t light) {
+#if COLOR_ART
+  *o=(uint8_t)rgb332_paint(*o,c,light,whiten,veil);
+#else
   if (whiten) c = (c & 240u) | ((c & 15u) + ((15u - (c & 15u)) * (uint32_t)whiten + 127u) / 255u);
   if (veil < 256) { c = (c & 15u) | ((c >> 4) * (uint32_t)veil >> 8) << 4; if (c <= 15u) return; }
   dab(o, c, light);
+#endif
 }
 static int32_t ceiling, mirror;                        // mirror: looks the other way
 // The camera of a scene. Layers draw as if there was none; when it has moved, their dot x is at x * size + eye.x on the screen, in 1/256 dot.
@@ -185,7 +217,7 @@ static void blit(uint8_t *px, const Art *a, uint32_t frame, int32_t x, int32_t y
     const int32_t end = least(left + n, x1 - x);
     for (int32_t i = most(left, x0 - x); i < end; ++i) {
       const uint32_t u = (uint32_t)(i - left);
-      const uint32_t c = byte_at(row.data, row.at + (mirror ? row.wide - 1u - u : u));
+      const uint32_t c = row_byte(&row,mirror ? row.wide - 1u - u : u);
       if (c > 15u) art_dab(&px[(y + j) * W + x + i], c, light);
     }
     if (j & 1) demo_poll();
@@ -210,6 +242,16 @@ static const Fox slopes[2][2] FLASH = {                 // uphill and downhill, 
    {FOX_PARTS(kouzy_down_tail), FOX_PARTS(kouzy_slope_legs) + 4, FOX_PARTS(kouzy_down_scarf), FOX_NONE, FOX_PARTS(kouzy_slope_heads) + 4, FOX_PARTS(kouzy_down_halo), FOX_WORDS(kouzy_down_joints), FOX_NONE}},
   {{FOX_PARTS(kouzy_up_tail), FOX_PARTS(kouzy_slope_legs), FOX_PARTS(kouzy_up_scarf), FOX_PARTS(cutiedot_up_head), FOX_NONE, FOX_PARTS(kouzy_up_halo), FOX_WORDS(kouzy_up_joints), FOX_WORDS(cutiedot_shades)},
    {FOX_PARTS(kouzy_down_tail), FOX_PARTS(kouzy_slope_legs) + 4, FOX_PARTS(kouzy_down_scarf), FOX_PARTS(cutiedot_down_head), FOX_NONE, FOX_PARTS(kouzy_down_halo), FOX_WORDS(kouzy_down_joints), FOX_WORDS(cutiedot_shades)}}};
+static inline uint32_t part_texel(const Part *p,uint32_t c,uint32_t low,uint32_t high,int her) {
+#if COLOR_ART
+  (void)low;(void)high;
+  return color_texel(c,her&&p->her?p->her:p->palette);
+#else
+  (void)p;(void)her;
+  const uint32_t l=c&15u;
+  return (c&0xF0u)|((l<8u?low:high)>>((l&7u)*4u)&15u);
+#endif
+}
 static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t left, int32_t top, int32_t dx, int32_t dy, int32_t light) {
   const int32_t w = p->w, h = p->h, x = left + (mirror ? 48 - p->x - dx - w : p->x + dx), y = top + p->y + dy;
   const uint32_t *data = PART_DATA(p), low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
@@ -225,8 +267,8 @@ static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t le
       const int32_t r = least(jj >> 16, h - 1); if (ceiling > 0 && y + r < ceiling) continue;
       int32_t ii = u.from;
       for (int32_t i = u.first; i < u.last; ++i, ii += u.step) {
-        const int32_t k = least(ii >> 16, w - 1); const uint32_t c = byte_at(data, (uint32_t)(r * w + (mirror ? w - 1 - k : k))), l = c & 15u;
-        if (c > 15u) dab(&px[j * W + i], (c & 0xF0u) | ((l < 8u ? low : high) >> (l & 7u) * 4u & 15u), light);
+        const int32_t k = least(ii >> 16, w - 1); const uint32_t c = byte_at(data, (uint32_t)(r * w + (mirror ? w - 1 - k : k)));
+        if (c > 15u) dab(&px[j * W + i],part_texel(p,c,low,high,shades!=0),light);
       }
       if (j & 1) demo_poll();
     }
@@ -235,8 +277,8 @@ static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t le
   for (int32_t j = most(0, ceiling - y); j < h && y + j < H; ++j) {
     const uint32_t line = (uint32_t)(j * w);
     for (int32_t i = most(0, -x); i < w && x + i < W; ++i) {
-      const uint32_t c = byte_at(data, line + (uint32_t)(mirror ? w - 1 - i : i)), l = c & 15u;
-      if (c > 15u) dab(&px[(y + j) * W + x + i], (c & 0xF0u) | ((l < 8u ? low : high) >> (l & 7u) * 4u & 15u), light);
+      const uint32_t c = byte_at(data, line + (uint32_t)(mirror ? w - 1 - i : i));
+      if (c > 15u) dab(&px[(y + j) * W + x + i],part_texel(p,c,low,high,shades!=0),light);
     }
     if (j & 1) demo_poll();
   }
@@ -305,7 +347,7 @@ static void strip(uint8_t *px, const Art *a, int32_t scroll, int32_t y, int32_t 
     if (row.wide) for (int32_t base = from - first + row.from; base < to; base += w) {
       const int32_t end = least(to, base + (int32_t)row.wide);
       for (int32_t x = most(from, base); x < end; ++x) {
-        const uint32_t c = byte_at(row.data, row.at + (uint32_t)(x - base));
+        const uint32_t c = row_byte(&row,(uint32_t)(x-base));
         if (c > 15u) art_dab(&out[x], c, light);
       }
     }
@@ -326,7 +368,7 @@ static void lamp(uint8_t *px, int32_t cx, int32_t cy, int32_t r, int32_t dark) {
   for (int32_t y = 0; y < H; ++y) {
     for (int32_t x = 0; x < W; ++x) {
       const int32_t in = rr - (x - cx) * (x - cx) - (y - cy) * (y - cy) * 2, q = in > 0 ? in * k >> 8 : 0;
-      px[y * W + x] = (uint8_t)(px[y * W + x] * (dark + ((256 - dark) * least(q * 2, 256) >> 8)) >> 8);
+      px[y * W + x] = (uint8_t)PIX_SCALE(px[y * W + x],dark + ((256 - dark) * least(q * 2, 256) >> 8));
     }
     demo_poll();
   }
@@ -342,7 +384,7 @@ static void rays(uint8_t *px, int32_t cx, int32_t cy, uint32_t turn, uint32_t ma
       if (dx < 0) a = 32768u - a;
       if (dy < 0) a = 65536u - a;
       const int32_t v = size_of((int32_t)((a * many + turn) & 65535u) - 32768) / 128;   // 0 to 256
-      px[y * W + x] = (uint8_t)clip(px[y * W + x] + (clip((v - 100) * 4) * light >> 8));
+      px[y * W + x] = (uint8_t)PIX_ADD(px[y * W + x],(clip((v - 100) * 4) * light >> 8));
       if ((x & 31) == 31) demo_poll();
     }
   }
@@ -504,7 +546,7 @@ static void portrait(uint8_t *px, int32_t b) {
   const int32_t in = arrive(s, b);
   const int32_t left = on_the_left(s, b);
   const int32_t w = 42, x = left ? -w - 2 + (in * (w + 4) >> 8) : W + 2 - (in * (w + 4) >> 8), y = 4;
-  for (int32_t j = 0; j <= 38; ++j) for (int32_t i = most(0, -x); i < w && x + i < W; ++i) px[(y + j) * W + x + i] = (uint8_t)(24 + j);
+  for (int32_t j = 0; j <= 38; ++j) for (int32_t i = most(0, -x); i < w && x + i < W; ++i) px[(y + j) * W + x + i] = (uint8_t)PIX_GRAY(24+j);
   HI(hi_box(x, y, x + w, y + 39, 24, 62); hi_done());
   demo_poll();
   const int32_t x0 = most(x, 0), x1 = least(x + w, W), nod = speaks(s, b);
@@ -515,7 +557,7 @@ static void portrait(uint8_t *px, int32_t b) {
   else blit(px, s->who == CUTIEDOT ? ART(cutiedot_faces) : ART(friend_faces), s->face, x, y + nod, 256, x0, x1);
   ceiling = 0;
   blit(px, ART(frame_face), s->who == KOUZY ? 0u : s->who == CUTIEDOT ? 1u : 3u, x - 2, y - 2, 256, 0, W);
-  for (int32_t i = x0; i < x1; ++i) for (int32_t j = 45; j < H; ++j) px[j * W + i] = (uint8_t)(px[j * W + i] / 4);
+  for (int32_t i = x0; i < x1; ++i) for (int32_t j = 45; j < H; ++j) px[j * W + i] = (uint8_t)PIX_SCALE(px[j * W + i],64);
 }
 
 // Whoever speaks acts it out. Returns 0 if they have nothing to say, and somebody else has to draw them.
@@ -675,7 +717,7 @@ static void flute(uint8_t *px, const Sync *s, int32_t b, int32_t x, int32_t bott
 static void close_up(uint8_t *px, const Sync *s, int32_t b) {   // the clarinet is small, so there is a second picture of it
   const int32_t in = smooth(least((b - B(170.3)) * 2, (B(173.8) - b) * 2)), left = W + 2 - (in * 48 >> 8);
   if (in <= 0) return;
-  for (int32_t j = 4; j < 43; ++j) for (int32_t i = left; i < least(left + 42, W); ++i) px[j * W + i] = (uint8_t)(16 + j);
+  for (int32_t j = 4; j < 43; ++j) for (int32_t i = left; i < least(left + 42, W); ++i) px[j * W + i] = (uint8_t)PIX_GRAY(16+j);
   HI(hi_box(left, 4, left + 42, 43, 20, 58); hi_done());
   demo_poll();
   blit(px, ART(kouzy_solo), breath(b), left, 4 + (s->voice_since[1] < 130), 256, 0, W);
@@ -724,10 +766,10 @@ static void theatre(uint8_t *px, int32_t open, int32_t near) {
       if (d == 32) demo_poll();
       for (int32_t side = 0; side < 2; ++side) {
         uint8_t *o = &px[y * W + (side ? 64 + d : 63 - d)];
-        if (cloth < 0xF0u) {
+        if ((cloth&255u) < 0xF0u) {
           const int32_t x = side ? 64 + u : 63 - u, x1 = side ? least(x + 1, W - 1) : most(x - 1, 0);
           *o = u > 63 || r < 6 ? 0 :       // beside the stage and above the rod it is dark
-                size_ == 256 ? (uint8_t)was(x, y) : (uint8_t)((was(x, v) + was(x1, v) + was(x, v1) + was(x1, v1)) >> 2);
+                size_ == 256 ? (uint8_t)was(x, y) : (uint8_t)PIX_AVG4(was(x,v),was(x1,v),was(x,v1),was(x1,v1));
         }
         if (cloth > 15u) dab(o, cloth, 256);
       }
@@ -741,7 +783,7 @@ static void ring(uint8_t *px, int32_t cx, int32_t cy, int32_t age) {   // a call
   for (int32_t y = 0; y < H; ++y) {
     for (int32_t x = 0; x < W; ++x) {
       const int32_t d = size_of((x - cx) * (x - cx) + (y - cy) * (y - cy) - r * r) / r;
-      if (d < 4) { uint8_t *o = &px[y * W + x]; *o = (uint8_t)clip(*o + v * (4 - d) / 4); }
+      if (d < 4) { uint8_t *o = &px[y * W + x]; *o = (uint8_t)PIX_ADD(*o,v*(4-d)/4); }
     }
     demo_poll();
   }
@@ -752,7 +794,13 @@ static void mist(uint8_t *px, const Sync *s, int32_t thick) {
     const int32_t deep = 60 + y * 4, wave = sn(t + (uint32_t)y * 30u) >> 7;
     for (int32_t x = 0; x < W; ++x) {
       const int32_t m = most(0, deep + ((sn((uint32_t)(x * 9 + wave) + t) + sn((uint32_t)(x * 5 + y * 22) - t * 2u)) >> 9)) * thick >> 8;
-      uint8_t *o = &px[y * W + x]; *o = (uint8_t)(*o + ((165 - *o) * least(m, 240) >> 8));
+      uint8_t *o = &px[y * W + x]; *o = (uint8_t)(
+#if COLOR_ART
+      PIX_MIX_GRAY(*o,165,least(m,240),256)
+#else
+      *o + ((165 - *o) * least(m, 240) >> 8)
+#endif
+    );
       if ((x & 63) == 63) demo_poll();
     }
   }
@@ -836,7 +884,12 @@ static void sky_band(uint8_t *px, const Art *a, int32_t scroll, int32_t height, 
 static void world_sky(uint8_t *px, const FoxSprite *q) {
   const int32_t dusk = smooth(at.night * 2), stars = smooth(at.night * 2 - 256);
   const Row sky = row_of(ART(hills_day), 0, 0);
+#if COLOR_ART
+  const uint8_t bg=(uint8_t)rgb332_paint(0,dot_of(&sky,0)|0xF0u,at.day*(256-dusk)>>8,0,256);
+  for(uint32_t i=0;i<W*H;++i){px[i]=bg;if(!(i&255u))demo_poll();}
+#else
   fill(px, (uint32_t)((int32_t)(dot_of(&sky, 0) & 15u) * 17 * (at.day * (256 - dusk) >> 8) >> 8));
+#endif
   if (dusk < 256) {
     look(q, 256 / 6);
     strip(px, ART(hills_day), at.camx / 6, (64 - at.camy) / 3 - 4, at.day, ALWAYS);
@@ -1345,7 +1398,7 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
       m.y = most(-1, least(m.y, 1));
       if (c > 1u) for (int32_t j = 1; j < 17; ++j) {
         const Row row = row_of(ART(letters), c - 1u, j);
-        for (int32_t k = 0; k <= wide; ++k) { const uint32_t p = dot_of(&row, k); if (p >= 0x80u && (p & 15u) > 7u) dot(rows, x + k + m.x, y + j - 1 + m.y, m.see * end >> 8); }
+        for (int32_t k = 0; k <= wide; ++k) { const uint32_t p = dot_of(&row, k); if ((p&255u) >= 0x80u && (p & 15u) > 7u) dot(rows, x + k + m.x, y + j - 1 + m.y, m.see * end >> 8); }
       }
       x += wide; ++n; demo_poll();
       continue;

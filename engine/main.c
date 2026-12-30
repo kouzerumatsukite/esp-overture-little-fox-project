@@ -181,7 +181,11 @@ void main_loop(void) {
     const uint32_t render = took - (pa - a0) - (pd - d0);
     const uint32_t send0 = cycles(), as = pa, ds = pd;
 #endif
+#if COLOR_ART
+    tft_show_rgb332(px, rows);
+#else
     tft_show(px, rows);
+#endif
 #ifdef FRAME_PROFILE
     // tft_show waits for the preceding transfer, polling it and feeding sound.
     // Count the remaining blocked/copy/submit time as display, without double-counting.
