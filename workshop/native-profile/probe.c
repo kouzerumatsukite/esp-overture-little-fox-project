@@ -98,7 +98,7 @@ void tft_wire(const uint8_t *b, uint32_t n, uint32_t data) {
 }
 
 static void picture(unsigned step, unsigned parity, unsigned tick, unsigned expected) {
-    ScanLine line;
+    ScanLine line = {0};
     active = 1;
     first = row = parity;
     stride = step;
