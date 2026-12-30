@@ -10,7 +10,7 @@ The beginning of a game that does not exist yet, for an **ESP8266** and a small 
 
 ![Stills from the demo](docs/stills.png)
 
-- **Real greys** on an ordinary black and white SSD1306: 8 shades, 33 pictures a second
+- **Real greys** on an ordinary black and white SSD1306: 8 shades, adapting to the completed-plane refresh cadence
 - A small **tile engine**: the map is a text file, story and scenes are data from its own studio, and the fox finds his own way over the hills
 - **Dialogues** with faces, moving letters and speech bubbles, all in time with the orchestra
 - **No SDK, no Wi-Fi, no operating system.** Just the bare chip.
@@ -37,6 +37,8 @@ Flash [`ready-to-flash/overture-demo.bin`](ready-to-flash) at address 0:
 A piezo buzzer can go straight on the sound pin, a bare speaker or headphones cannot. The [player's README](https://github.com/kouzerumatsukite/esp32-macro-tracker/blob/main/esp8266/README.md) shows how to connect an amplifier. An OLED on D2 (SDA) and D1 (SCL) works too, but those pins are too slow for greys, so there it shows dots.
 
 **The FLASH button:** a tap changes between 4, 8 and 16 shades (more shades flicker more). Holding it for 0.6 s makes every plane 0.5 ms longer. Try that if dark bands move over the picture. The serial port (115200) says what is set.
+
+The OLED scheduler parks at 16 rows, waits one configured scan duration, transfers every artwork page (and a new scroller if needed), then releases the 64-row MUX at a completed page boundary. A complete picture owns all its planes; if the renderer misses a boundary the old picture repeats. The animation selects committed audio-clock snapshots using measured picture cadence, rather than advancing by an assumed FPS. This conservative timing intentionally lowers maximum refresh and changes the late counter to late park requests. The 100% profiling reference remains 29.952 ms for cross-panel comparisons; actual picture/plane rates are printed separately. Panel scan phase is not readable, so the configured scan duration still needs hardware tuning. Parked scroller updates can still be visible.
 
 ### On a colour TFT
 

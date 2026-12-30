@@ -153,6 +153,10 @@ jobs:
             gcc -O2 -Wall -Wextra $flag -Istudio/code workshop/test/scene-controls.c -o "$RUNNER_TEMP/scene-controls"
             "$RUNNER_TEMP/scene-controls"
           done
+      - name: OLED complete-plane scheduling checks
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer workshop/test/grey-check.c -o "$RUNNER_TEMP/grey-check"
+          "$RUNNER_TEMP/grey-check"
       - name: TFT checks (ILI9341 and ST7735)
         run: |
           mkdir -p workshop/test/out

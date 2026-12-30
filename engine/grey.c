@@ -1,14 +1,13 @@
 // The grey OLED of Minespclone (MIT, Copyright (c) 2026 Kouzerumatsukite), without interrupts: the SPI transmitter makes
 // the I2C signals on two lines, and whoever draws calls grey_poll() every few microseconds.
 //
-// The panel's own picture clock cannot be read, so it is caught instead. Kouzy's panel needs 9.5 ms for its 64 rows, a plane
-// lasts 10. In every plane, counted from its release:
-//   0.0 ms  release: this plane's light, 64 rows. The panel starts with the scroller, whose rows come first.
-//           The last two pages of the picture are written, and the scroller if it moved; the panel gets there later.
-//   4.5     park: 16 rows. The panel still finishes its 64, then goes round in the scroller, the same in all planes.
-//   6.0     the other four pages of the next plane; the panel is through with them.
-//  10.0     the next release.
-// So every plane is shown exactly once, and at its own light. Between 1.5 and 6 there is time for other things.
+// The panel's scan clock cannot be read. Park at 16 rows, allow the previous
+// 64-row scan to finish, then write ALL six artwork pages while parked.
+// Update the scroller once per new picture, also while parked. Release to
+// 64 rows only at a complete page transaction boundary. Never catch up by
+// changing contrast or overwriting an active picture. The measured cadence
+// includes the real transfer/service time; sound remains the master clock.
+// The guard is a tuned scan-duration assumption, not physical scan feedback.
 #include "grey.h"
 #include "board.h"
 #include "oled.h"
@@ -23,7 +22,7 @@
 #define SPI_BUSY  (1u << 18)
 
 #ifndef GREY_BITS
-#define GREY_BITS 3                                     // 8 shades, 33 whole pictures a second
+#define GREY_BITS 3                                     // 8 shades; actual cadence depends on the panel
 #endif
 #ifndef GREY_PLANE_US
 #define GREY_PLANE_US 9984                              // as long as a block of sound, so there is one of each
@@ -33,6 +32,8 @@ static Planes sets[2] SPARE;
 static uint32_t units[256][2] SPARE;                    // every byte as the 56 bits that the two lines need for it
 static uint32_t showing, ready;                         // ready = the other set waits
 static uint32_t plane, step, left, released, fresh_top;
+static uint32_t parked, active_us, active_bits, ready_bits, have_release;
+static uint32_t frame_at, frame_marked, prepare_us, period_us;
 static const uint32_t *data;
 
 // ---- One SPI transfer ------------------------------------------------------------------------
@@ -68,43 +69,81 @@ static uint32_t page_units(uint32_t *list, uint32_t page) {
   list[0] = ADDRESS; list[1] = 0x80; list[2] = 0xB0u | page; list[3] = 0x80; list[4] = 0x00; list[5] = 0x80; list[6] = 0x10; list[7] = 0x40;
   return 8;
 }
-static uint32_t since_release(void) { return (cycles() - released) / CPU_MHZ; }
-static void next_picture(void) { fresh_top = ready; if (ready) { showing ^= 1u; ready = 0; ++grey_shown; } }
-enum {FIRST, RELEASE = 4, LAST, SCROLLER = 7, PARK = 9};   // steps: four pages, release, two pages, two of the scroller, park
-static uint32_t next_units(uint32_t *list) {            // returns how many; may set data and left
-  if (oled_kind == OLED_GPIO) {                         // one bit per pixel, page after page
-    if (step == 8u) { step = 0; ++grey_sent; next_picture(); }
+static uint32_t age_us(uint32_t at) { return (cycles() - at) / CPU_MHZ; }
+static void next_picture(void) {
+  fresh_top = ready;
+  if (ready) { showing ^= 1u; ready = 0; active_bits = ready_bits; }
+}
+enum { RELEASE = 8, PARK, WAIT }; // steps 0..7 are whole page transactions
+static uint32_t next_units(uint32_t *list) {
+  if (oled_kind == OLED_GPIO) {
+    if (step == 8u) {
+      step = 0; ++grey_sent; next_picture(); if (fresh_top) ++grey_shown;
+    }
     return page_units(list, step++);
   }
-  if (step == FIRST) {
-    if (since_release() < grey_plane_us * 3u / 5u) return 0;
-    if (plane == 0u) next_picture();
-  }
-  if (step == RELEASE) {
-    const uint32_t at = since_release();
-    if (at < grey_plane_us) return 0;
-    if (at > grey_plane_us + 200u) ++grey_late;
-    released = at < 2u * grey_plane_us ? released + grey_plane_us * CPU_MHZ : cycles();
-    ++step;
-    list[0] = ADDRESS; list[1] = 0x00; list[2] = 0x81; list[3] = 0xFFu >> plane; list[4] = 0xA8; list[5] = STOP | 0x3Fu;
-    return 6;
-  }
-  if (step == SCROLLER && !(fresh_top && plane == 0u)) step = PARK;   // once per picture
   if (step == PARK) {
-    if (since_release() < grey_plane_us * 9u / 20u) return 0;
-    step = FIRST; ++grey_sent; if (++plane >= grey_bits) plane = 0;
+    const uint32_t at = age_us(released), target = active_us * 9u / 20u;
+    if (at < target) return 0;
+    if (at > target + 200u) ++grey_late;
+    // Do not assume the park command takes effect in the middle of a scan.
+    // Wait a complete configured scan AFTER issuing it before touching GRAM.
+    parked = cycles();
+    step = WAIT;
+    if (++plane >= active_bits) plane = 0;
     list[0] = ADDRESS; list[1] = 0x00; list[2] = 0xA8; list[3] = STOP | 0x0Fu;
     return 4;
   }
-  const uint32_t page = step < RELEASE ? step : step - 1u;
-  ++step;
-  return page_units(list, page);
+  if (step == WAIT) {
+    if (age_us(parked) < active_us) return 0;
+    if (have_release) ++grey_sent;
+    if (!plane) {
+      // Swap exactly once at the beginning of a complete bitplane sequence.
+      // If the renderer missed it, repeat the same entire picture.
+      if (frame_marked) period_us = age_us(frame_at);
+      frame_at = cycles(); frame_marked = 1;
+      next_picture();
+    }
+    step = 0;
+  }
+  if (step == 6u && !(fresh_top && plane == 0u)) step = RELEASE;
+  if (step == RELEASE) {
+    // All image pages (and any new scroller) have completed, because
+    // grey_poll calls us only once the last SPI transaction is idle.
+    // Release starts the new visible scan at a page boundary, not halfway
+    // through an update. A slow transfer extends the period, never overlaps it.
+    active_us = grey_plane_us;
+    released = cycles();
+    have_release = 1;
+    if (!plane) {
+      prepare_us = age_us(frame_at);
+      if (fresh_top) ++grey_shown;
+    }
+    step = PARK;
+    list[0] = ADDRESS; list[1] = 0x00; list[2] = 0x81; list[3] = 0xFFu >> plane; list[4] = 0xA8; list[5] = STOP | 0x3Fu;
+    return 6;
+  }
+  return page_units(list, step++);
 }
-uint32_t grey_pause(void) {                             // microseconds in which the panel needs nothing
+uint32_t grey_pause(void) {
   if (oled_kind != OLED_SPI) return 10000;
-  if (left || (step != FIRST && step != PARK)) return 0;
-  const uint32_t at = since_release(), until = grey_plane_us * 3u / 5u;
+  if (left) return 0;
+  uint32_t at, until;
+  if (step == PARK) { at = age_us(released); until = active_us * 9u / 20u; }
+  else if (step == WAIT) { at = age_us(parked); until = active_us; }
+  else return 0;
   return at < until ? until - at : 0;
+}
+uint32_t grey_present_us(void) {
+  // Predict the release of the next available complete picture from the
+  // observed full-picture cadence, not a fixed +2 audio-block offset.
+  if (oled_kind != OLED_SPI) return 19968u;
+  if (!frame_marked) return active_us + 4000u;
+  const uint32_t period = period_us ? period_us :
+    active_bits * (active_us + active_us * 9u / 20u + 4000u);
+  const uint32_t target = period + (prepare_us ? prepare_us : 4000u);
+  const uint32_t age = age_us(frame_at);
+  return age < target ? target - age : 0;
 }
 void grey_poll(void) {
   static uint32_t list[8], at, count;
@@ -123,8 +162,13 @@ void grey_poll(void) {
   }
 }
 Planes *grey_next(void) { return oled_kind && !ready ? &sets[showing ^ 1u] : 0; }
-void grey_commit(void) { ready = 1; }
-void grey_set(uint32_t bits) { grey_bits = oled_kind == OLED_GPIO ? 1u : bits; plane = plane < grey_bits ? plane : 0; quant_start(grey_bits); }
+void grey_commit(void) { ready_bits = grey_bits; ready = 1; }
+void grey_set(uint32_t bits) {
+  // The new quantization applies only when its complete buffer is consumed.
+  // Changing shade count must not cut an existing bitplane sequence short.
+  grey_bits = oled_kind == OLED_GPIO ? 1u : bits < 1u ? 1u : bits > 4u ? 4u : bits;
+  quant_start(grey_bits);
+}
 
 uint32_t grey_start(void) {
   for (uint32_t s = 0; s < 2u; ++s) for (uint32_t i = 0; i < sizeof(Planes) / 4u; ++i) ((uint32_t *)&sets[s])[i] = 0;
@@ -133,7 +177,7 @@ uint32_t grey_start(void) {
   for (uint32_t v = 0; v < 256u; ++v) { uint32_t w[2] = {0, 0}; (void)oled_encode((uint8_t *)w, v); units[v][0] = w[0]; units[v][1] = w[1]; }
   // Minespclone's tuned numbers: fastest picture clock, short charging, scan from below, rows turned by 16 so that the first
   // 16 rows of every scan are the scroller.
-  static const uint32_t greys[] FLASH = {ADDRESS, 0x00, 0xD5, 0xF0, 0xD9, 0x32, 0xDB, 0x00, 0xC0, 0xD3, 0x10, 0x70, 0xA8, STOP | 0x3Fu};
+  static const uint32_t greys[] FLASH = {ADDRESS, 0x00, 0xD5, 0xF0, 0xD9, 0x32, 0xDB, 0x00, 0xC0, 0xD3, 0x10, 0x70, 0xA8, STOP | 0x0Fu};
   static const uint32_t plain[] FLASH = {ADDRESS, 0x00, 0xC0, STOP | 0x40u};
   const uint32_t spi = oled_kind == OLED_SPI, n = spi ? sizeof greys / 4u : sizeof plain / 4u;
   for (uint32_t i = 0; i < n; ++i) queue[head++ & (QUEUE - 1u)] = (uint16_t)(spi ? greys[i] : plain[i]);
@@ -143,5 +187,7 @@ uint32_t grey_start(void) {
     REG(0x118) = (GREY_SPI_DIV - 1u) << 12 | GREY_SPI_DIV / 2u;
   }
   grey_set(grey_bits);
+  active_bits = grey_bits; active_us = grey_plane_us;
+  step = spi ? WAIT : 0u; plane = 0; parked = cycles();
   return oled_kind;
 }
