@@ -69,6 +69,12 @@ static inline void fox_tap_(const FoxPen_ *pen, const FoxPic *p, const FoxCut_ *
   if (!c) return;
   s->a += w;
   if (a->halves) c = (c-1u)*18u + ((c-1u)>>2);
+#if COLOR_ART
+  const uint32_t col = a->palette ? (uint32_t)a->palette[c] : rgb565_gray(c);
+  s->r += rgb332_lit((col>>11)*255u/31u,256,white)*w;
+  s->g += rgb332_lit(((col>>5)&63u)*255u/63u,256,white)*w;
+  s->b += rgb332_lit((col&31u)*255u/31u,256,white)*w;
+#else
   if (!a->palette) { c += ((255u-c)*white+127u)/255u; s->r += c*w; }
   else {
     const uint32_t col = a->palette[c], r=col>>11, g=(col>>5)&63u, b=col&31u;
@@ -76,6 +82,7 @@ static inline void fox_tap_(const FoxPen_ *pen, const FoxPic *p, const FoxCut_ *
     s->g += (g+((63u-g)*white+127u)/255u)*w;
     s->b += (b+((31u-b)*white+127u)/255u)*w;
   }
+#endif
 }
 static inline void fox_sample_(const FoxPen_ *g, const FoxPic *p, const FoxCut_ *cut, uint8_t white, FoxFilter_ *s, int32_t u, int32_t v) {
 #if BILINEAR
@@ -134,6 +141,9 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
       // Keep exact, aligned texels sharp, even when AA and bilinear are on.
       if ((du != 65536 && du != -65536) || dv || eu || (ev != 65536 && ev != -65536) || ((u & 65535) != 32768) || ((v & 65535) != 32768)) {
         if ((int64_t)u < -1073741824LL || (int64_t)u > 1073741824LL || (int64_t)v < -1073741824LL || (int64_t)v > 1073741824LL) continue;
+#if COLOR_ART
+        if (!(n & 15)) FOX_POLL();
+#endif
         FoxFilter_ sum={0,0,0,0};
 #if AA
         const int32_t dx1=du/4, dy1=dv/4, dx2=eu/4, dy2=ev/4;
@@ -146,8 +156,15 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
 #endif
         if (sum.a) {
           const uint32_t a=alpha>=255u?256u:alpha;
+#if COLOR_ART
+          const uint32_t old=*o8;
+          *o8=(uint8_t)rgb332_pack(fox_mix_channel_(rgb332_r(old),sum.r,sum.a,a),
+                                   fox_mix_channel_(rgb332_g(old),sum.g,sum.a,a),
+                                   fox_mix_channel_(rgb332_b(old),sum.b,sum.a,a));
+#else
           if (!pal) *o8=(uint8_t)fox_mix_channel_(*o8,sum.r,sum.a,a);
           else { const uint32_t old=*o16; *o16=(uint16_t)(fox_mix_channel_(old>>11,sum.r,sum.a,a)<<11 | fox_mix_channel_((old>>5)&63u,sum.g,sum.a,a)<<5 | fox_mix_channel_(old&31u,sum.b,sum.a,a)); }
+#endif
         }
         continue;
       }

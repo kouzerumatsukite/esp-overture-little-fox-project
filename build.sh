@@ -10,7 +10,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; name=overture; src="$here/player"; engine
 export COLOR_ART="${COLOR_ART:-0}"
 [[ "$COLOR_ART" = 0 || "$COLOR_ART" = 1 ]] || { echo "COLOR_ART must be 0 or 1" >&2; exit 2; }
 if [ "$COLOR_ART" = 1 ]; then
-  [[ "${MOVIE:-0}" = 0 && "${BILINEAR:-0}" = 0 && "${AA:-0}" = 0 ]] || { echo "Color prototype supports compiled content and nearest artwork only" >&2; exit 2; }
+  [[ "${MOVIE:-0}" = 0 ]] || { echo "Color prototype supports compiled content only" >&2; exit 2; }
   [[ "${PC:-0}" = 1 || "${TFT:-}" = st7735 || "${TFT:-}" = ili9341 ]] || { echo "COLOR_ART=1 needs PC=1 or a TFT" >&2; exit 2; }
   export TFT_COLOR=1
 fi
@@ -65,7 +65,7 @@ screen=(-DOLED=1); panel=("$src"/{oled,oled_port}.c); looks=("$engine"/{quant,gr
 case "${TFT:-}" in
   "") ;;
   ili9341|st7735) n=1; [ "$TFT" = st7735 ] && n=2; screen=(-DTFT="$n"); panel=(); looks=("$engine/tft.c"); bin="$top/$name-demo-$TFT.bin"
-    for k in TFT_SPI_DIV TFT_SCALE TFT_FLIP TFT_RGB TFT_INVERT TFT_X_OFF TFT_Y_OFF TFT_DC TFT_RST TFT_LOOK TFT_W TFT_H TFT_MADCTL TFT_COLOR TFT_NATIVE; do
+    for k in TFT_SPI_DIV TFT_SCALE TFT_FLIP TFT_RGB TFT_INVERT TFT_X_OFF TFT_Y_OFF TFT_DC TFT_RST TFT_LOOK TFT_W TFT_H TFT_MADCTL TFT_COLOR TFT_NATIVE TFT_MONITOR; do
       [ -z "${!k:-}" ] || screen+=(-D"$k=${!k}"); done ;;
   *) echo "TFT must be ili9341 or st7735" >&2; exit 2 ;;
 esac

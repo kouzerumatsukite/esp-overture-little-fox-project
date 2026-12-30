@@ -110,12 +110,22 @@ static Span seen(int32_t at_, int32_t many, int32_t move, int32_t end) {
   if (s.first < s.last) s.from = (int32_t)((int64_t)(s.first * 256 + 128 - a) * 65536 / eye.size);
   return s;
 }
+static inline uint32_t part_texel(const Part *p,uint32_t c,uint32_t low,uint32_t high,int her) {
+#if COLOR_ART
+  (void)low;(void)high;
+  return color_texel(c,her&&p->her?p->her:p->palette);
+#else
+  (void)p;(void)her;
+  const uint32_t l=c&15u;
+  return (c&0xF0u)|((l<8u?low:high)>>((l&7u)*4u)&15u);
+#endif
+}
 // A common sampled path for pictures, cropped rows, moving fox parts and
 // repeating scenery. The nearest default retains the original tight loops.
 // Four cached source rows cover the vertical taps of both sampling modes.
 typedef struct {
   const Art *art; const Part *part;
-  uint32_t frame, low, high; int32_t w, h, min_y, mirror, wrap, origin;
+  uint32_t frame, low, high, her; int32_t w, h, min_y, mirror, wrap, origin;
   int32_t alive, chest, head, halo, swing;
   int32_t tag[4]; Row cache[4];
 } FilterImage;
@@ -131,8 +141,8 @@ static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
     if (y < 0 || x < 0) return 0;
   }
   if (a->part) {
-    const uint32_t c = byte_at(PART_DATA(a->part), (uint32_t)(y * a->w + x)), l = c & 15u;
-    return (c & 240u) | ((l < 8u ? a->low : a->high) >> ((l & 7u) * 4u) & 15u);
+    const uint32_t c = byte_at(PART_DATA(a->part), (uint32_t)(y * a->w + x));
+    return part_texel(a->part, c, a->low, a->high, a->her);
   }
   const unsigned slot = (unsigned)y & 3u;
   if (a->tag[slot] != y) { a->tag[slot] = y; a->cache[slot] = row_of(a->art, a->frame, y); }
@@ -175,7 +185,10 @@ static void filtered_image(uint8_t *px, FilterImage *a, int32_t dx, int32_t dy, 
   for (int32_t y = t; y < b; ++y, v += dv) {
     int32_t u = u0;
     for (int32_t x = l; x < r; ++x, u += du) {
-      FilterSum sum = {0, 0};
+#if COLOR_ART
+      if (!(x & 15)) demo_poll();
+#endif
+      FilterSum sum = {0};
       if (samples == 4u) {
         filtered_sample(a, &sum, u-ox, v-oy, light, white, mode);
         filtered_sample(a, &sum, u+ox, v-oy, light, white, mode);
@@ -242,22 +255,12 @@ static const Fox slopes[2][2] FLASH = {                 // uphill and downhill, 
    {FOX_PARTS(kouzy_down_tail), FOX_PARTS(kouzy_slope_legs) + 4, FOX_PARTS(kouzy_down_scarf), FOX_NONE, FOX_PARTS(kouzy_slope_heads) + 4, FOX_PARTS(kouzy_down_halo), FOX_WORDS(kouzy_down_joints), FOX_NONE}},
   {{FOX_PARTS(kouzy_up_tail), FOX_PARTS(kouzy_slope_legs), FOX_PARTS(kouzy_up_scarf), FOX_PARTS(cutiedot_up_head), FOX_NONE, FOX_PARTS(kouzy_up_halo), FOX_WORDS(kouzy_up_joints), FOX_WORDS(cutiedot_shades)},
    {FOX_PARTS(kouzy_down_tail), FOX_PARTS(kouzy_slope_legs) + 4, FOX_PARTS(kouzy_down_scarf), FOX_PARTS(cutiedot_down_head), FOX_NONE, FOX_PARTS(kouzy_down_halo), FOX_WORDS(kouzy_down_joints), FOX_WORDS(cutiedot_shades)}}};
-static inline uint32_t part_texel(const Part *p,uint32_t c,uint32_t low,uint32_t high,int her) {
-#if COLOR_ART
-  (void)low;(void)high;
-  return color_texel(c,her&&p->her?p->her:p->palette);
-#else
-  (void)p;(void)her;
-  const uint32_t l=c&15u;
-  return (c&0xF0u)|((l<8u?low:high)>>((l&7u)*4u)&15u);
-#endif
-}
 static void piece(uint8_t *px, const Part *p, const uint32_t *shades, int32_t left, int32_t top, int32_t dx, int32_t dy, int32_t light) {
   const int32_t w = p->w, h = p->h, x = left + (mirror ? 48 - p->x - dx - w : p->x + dx), y = top + p->y + dy;
   const uint32_t *data = PART_DATA(p), low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
   HI(hi_clip(0, ceiling > 0 ? EY(ceiling) >> 8 : -99, W, H); hi_image(p, 1, 0, 0, 0, 0, 0, EX(left), EY(y - p->y), eye.size, 0, light, 256, (mirror ? 1u : 0u) | (shades ? 2u : 0u) | (uint32_t)(uint8_t)(int8_t)(mirror ? -dx : dx) << 8));   // the whole cell: the page knows its size
   if (filtered_transform(EX(x), EY(y), w * eye.size, h * eye.size, w, h)) {
-    FilterImage in = {.part=p, .w=w, .h=h, .min_y=ceiling > 0 || !eye.on ? most(0, ceiling-y) : 0, .mirror=mirror, .low=low, .high=high};
+    FilterImage in = {.part=p, .w=w, .h=h, .min_y=ceiling > 0 || !eye.on ? most(0, ceiling-y) : 0, .mirror=mirror, .low=low, .high=high, .her=shades!=0};
     filtered_image(px, &in, EX(x), EY(y), w*eye.size, h*eye.size, light, 256, 0, 0, W);
     HI(hi_done()); return;
   }

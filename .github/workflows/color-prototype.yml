@@ -1,8 +1,13 @@
 name: Compiled true-color movie prototype
 on:
   pull_request:
-    paths: ['overture/color_asset.py','overture/gen.py','engine/color332.h','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
+    paths: ['overture/color_asset.py','overture/gen.py','engine/color332.h','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
   workflow_dispatch:
+    inputs:
+      full_show:
+        description: Capture 182 seconds instead of the 24-second opening
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -29,9 +34,11 @@ jobs:
           path: espemu
       - run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 libcairo2
+          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 libcairo2 ffmpeg
           python -m pip install numpy opencv-python-headless cairocffi esptool
           PYTHONPATH=overture python workshop/test/color-asset-check.py
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/color-filter
+          /tmp/color-filter
       - name: Build and render
         run: |
           mkdir -p media
@@ -53,12 +60,15 @@ jobs:
               Path(f'media/color-{n}.ppm').write_bytes(b'P6\n128 48\n255\n'+c)
           PY
           else
+            git -C espemu apply ../workshop/test/espemu-panel.patch
             make -C espemu -j2
-            COLOR_ART=1 TFT="$target" FRAME_PROFILE=1 ./build.sh | tee media/build.log
+            COLOR_ART=1 BILINEAR=1 AA=2 TFT_FILTER=1 TFT_MONITOR=1 TFT="$target" FRAME_PROFILE=1 ./build.sh | tee media/build.log
             python -c "from pathlib import Path; import sys; b=Path(sys.argv[1]).read_bytes(); assert len(b)<=4194304; Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))" "build/color/overture-demo-$target.bin"
             if [ "$target" = st7735 ]; then size=128x160; flip=(--tft-flip y); else size=240x320; flip=(); fi
-            espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds 24 --uart-log media/uart.txt --tft-controller "$target" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out media/panel.ppm "${flip[@]}" > media/emu.log 2>&1
-            grep -F 'pictures ' media/uart.txt
+            seconds=${{ inputs.full_show && 182 || 24 }}
+            espemu/build/esp8266emu --quiet --flash flash.bin --no-stdin --speed 0 --max-seconds "$seconds" --uart-log media/uart.txt --tft-controller "$target" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out media/panel.ppm "${flip[@]}" > media/emu.log 2>&1
+            grep -F 'TFT CPU ' media/uart.txt
+            python workshop/test/panel-video.py "$target" "$seconds"
             if grep -F 'CRASH ' media/uart.txt media/emu.log; then exit 1; fi
           fi
           cp build/color/overture/color-assets.json media/

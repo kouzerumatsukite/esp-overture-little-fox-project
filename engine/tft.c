@@ -153,6 +153,42 @@ static void window(uint32_t x, uint32_t y, uint32_t w, uint32_t h) {   // then R
   command(0x2A, cols, 4); command(0x2B, rows_, 4); command(0x2C, 0, 0);
 }
 
+#if TFT_MONITOR
+// The compiled show leaves a black border. Update it only at report time,
+// without touching the scrolling text, artwork, or picture counters.
+static void digits(char *p, uint32_t value) {
+  p[0] = value >= 100 ? '0' + value / 100 : ' ';
+  p[1] = value >= 10 ? '0' + value / 10 % 10 : ' ';
+  p[2] = '0' + value % 10;
+}
+void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display) {
+  if (Y0 < 8u * TFT_SCALE) return;
+  char label[] = "FPS000 DRAW000% TFT000%";
+  digits(label+3, fps);
+  digits(label+11, draw);
+  digits(label+19, display);
+  uint8_t columns[128] = {0};
+  uint32_t n = 0;
+  for (unsigned i = 0; label[i]; ++i) {
+    const uint32_t *glyph = title_font[label[i]-32];
+    for (unsigned k = 0; k < (glyph[1] >> 24) && n < sizeof columns; ++k)
+      columns[n++] = glyph[k >> 2] >> (8 * (k & 3));
+  }
+  while (sending) demo_poll();
+  window(X0, (Y0 - 8u*TFT_SCALE)/2u, 128u*TFT_SCALE, 8u*TFT_SCALE);
+  for (unsigned y = 0; y < 8u*TFT_SCALE; ++y) {
+    for (unsigned x = 0; x < 128u*TFT_SCALE; x += 32) {
+      uint8_t pixels[64];
+      for (unsigned i = 0; i < 32; ++i)
+        pixels[2*i] = pixels[2*i+1] = (columns[(x+i)/TFT_SCALE] >> (y/TFT_SCALE)) & 1u ? 255 : 0;
+      send(pixels, sizeof pixels);
+    }
+    demo_poll();
+  }
+  idle();
+}
+#endif
+
 // ---- Colours -----------------------------------------------------------------------------------
 // One channel, from dark to light at shade v, in `steps` steps, with `eighths` of a step added before it is cut: 1, 3, 5, 7 for the pattern
 static uint32_t channel(uint32_t from, uint32_t to, uint32_t v, uint32_t steps, uint32_t eighths) {

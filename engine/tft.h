@@ -13,6 +13,12 @@
 
 #define TFT_ILI9341 1
 #define TFT_ST7735 2
+#ifndef TFT_MONITOR
+#define TFT_MONITOR COLOR_ART
+#endif
+#if TFT_MONITOR
+void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display);
+#endif
 #ifndef TFT_NATIVE
 #define TFT_NATIVE 0
 #endif
