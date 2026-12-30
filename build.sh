@@ -91,7 +91,8 @@ bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
 }
 [[ "${ST_FULLSCREEN:-0}" =~ ^[01]$ && "${ST_INTERLACE:-0}" =~ ^[01]$ ]] || { echo "ST_FULLSCREEN and ST_INTERLACE must be 0 or 1" >&2; exit 2; }
 [[ "${ILI_INTERLACE:-0}" =~ ^[01]$ ]] || { echo "ILI_INTERLACE must be 0 or 1" >&2; exit 2; }
-filters=(-DILI_INTERLACE="${ILI_INTERLACE:-0}" -DST_FULLSCREEN="${ST_FULLSCREEN:-0}" -DST_INTERLACE="${ST_INTERLACE:-0}" -DST_VIEW_X="${ST_VIEW_X:-34}" -DILI_FULLSCREEN="$fullscreen" -DILI_VIEW_X="${ILI_VIEW_X:-32}" -DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
+[[ "${ST_CLASSIC:-0}" =~ ^[01]$ ]] || { echo "ST_CLASSIC must be 0 or 1" >&2; exit 2; }
+filters=(-DST_CLASSIC="${ST_CLASSIC:-0}" -DILI_INTERLACE="${ILI_INTERLACE:-0}" -DST_FULLSCREEN="${ST_FULLSCREEN:-0}" -DST_INTERLACE="${ST_INTERLACE:-0}" -DST_VIEW_X="${ST_VIEW_X:-34}" -DILI_FULLSCREEN="$fullscreen" -DILI_VIEW_X="${ILI_VIEW_X:-32}" -DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
 if [ "${PC:-0}" = 1 ]; then
   gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
   exit

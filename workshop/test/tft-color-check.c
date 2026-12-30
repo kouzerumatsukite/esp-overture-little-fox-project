@@ -116,6 +116,34 @@ static void check_picture(unsigned before, int native) {
   }
 }
 #if ST_STRIPS
+static void check_classic(void) {
+  static uint32_t px[W*H],rows[16][4];
+  const unsigned before=tft_shown, updates=tft_updates;
+  // Enter from fullscreen and immediately reuse the source canvas.
+  assert(st_full);
+  for (int i=0;i<W*H;++i) px[i]=0xff0000;
+  rows[0][0]=1u<<31;
+  tft_st_classic(px,rows);
+  assert(tft_busy() && !st_full && strip_field<0);
+  for (int i=0;i<W*H;++i) px[i]=0x00ff00;
+  rows[0][0]=0;
+  while (tft_busy()) tft_poll();
+  assert(screen[32][16] && !screen[0][0] && !screen[127][159]);
+  assert(screen[48][16]==0xf800 && screen[95][143]==0xf800);
+  // A steady-state classic transfer owns exactly one 128x64 window.
+  unsigned start=pixel_writes, windows_before=windows;
+  tft_st_classic(px,rows);
+  assert(tft_busy());
+  while (tft_busy()) tft_poll();
+  assert(windows==windows_before+1 && pixel_writes-start==128*64);
+  assert(!screen[32][16] && screen[48][16]==0x07e0);
+  // Going back to strips must drain the final canvas before reusing masks.
+  tft_st_classic(px,rows);
+  assert(tft_busy());
+  tft_st_begin(6,0,rows);
+  assert(!tft_busy() && strip_field<0);
+  assert(tft_shown==before+3 && tft_updates==updates+3);
+}
 static void check_fields(unsigned full) {
   static uint32_t px[160*STRIP_ROWS],rows[16][4];
   const unsigned w=full?160:128,h=full?128:48,left=full?0:16,base=full?0:48;
@@ -181,6 +209,7 @@ int main(void) {
 #if ST_STRIPS
   check_fields(0);
   check_fields(1);
+  check_classic();
   check_fields(0);
   assert(!screen[0][0] && !screen[127][159]);
 #endif

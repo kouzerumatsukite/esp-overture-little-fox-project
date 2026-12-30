@@ -60,6 +60,10 @@ static uint32_t serial_on, pause_requested, paused, restart_requested;
 #ifndef ST_INTERLACE
 #define ST_INTERLACE 0
 #endif
+#ifndef ST_CLASSIC
+#define ST_CLASSIC 0
+#endif
+static unsigned classic_requested=ST_CLASSIC;
 static unsigned scan_mode=ST_FULLSCREEN | (ST_INTERLACE<<1);
 #elif DOUBLE_ART
 #ifndef ILI_INTERLACE
@@ -79,6 +83,7 @@ static void controls(void) {
     const char key = (char)REG(0x000);
     switch (key) {
 #if ST_STRIPS
+      case 'c': classic_requested ^= 1; break;
       case 'f': scan_mode ^= 1; break;
 #endif
 #if SCENE_STRIPS
@@ -96,6 +101,9 @@ static void controls(void) {
     }
 #if SCENE_STRIPS
     if (key=='r') scan_refresh=1;
+#if ST_STRIPS
+    if (key=='f' || key=='i' || key=='s') classic_requested=0;
+#endif
 #endif
     print("AA="); print_number(!!(requested_filter & FILTER_AA),1);
     print(" bilinear="); print_number(requested_filter & FILTER_LINEAR,1);
@@ -103,11 +111,16 @@ static void controls(void) {
     if (restart_requested) print(" restart");
     print(" dither="); print_number(requested_dither,1);
 #if ST_STRIPS
-    print(" full="); print_number(scan_mode&1,1);
+    print(" classic="); print_number(classic_requested,1);
+    print(" full="); print_number(classic_requested ? 0 : scan_mode&1,1);
+    if (classic_requested) print(" interlace=0 strips=0");
+    else
 #endif
 #if SCENE_STRIPS
-    print(" interlace="); print_number(scan_mode>>1,1);
-    print(" strips="); print_number(strips_enabled,1);
+    {
+      print(" interlace="); print_number(scan_mode>>1,1);
+      print(" strips="); print_number(strips_enabled,1);
+    }
 #endif
     print("\r\n");
   }
@@ -217,7 +230,7 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
         REG(0x814) = 1u << 7; // GPIO3 as U0RXD, pull-up
         for (unsigned i=0; i<128 && (REG(0x01C)&255u); ++i) (void)REG(0x000);
 #if ST_STRIPS
-        print("f fullscreen, i interlace, s native strips\r\n");
+        print("c classic canvas, f fullscreen, i interlace, s native strips\r\n");
 #elif DOUBLE_ART
         print("i interlace, s native strips\r\n");
 #endif
@@ -294,6 +307,9 @@ void main_loop(void) {
 #if SCENE_STRIPS
   uint32_t native_frames=0, compatibility_frames=0;
   unsigned updates=0;
+#if ST_STRIPS
+  unsigned classic_frames=0;
+#endif
 #endif
 #if TFT_MONITOR
   uint32_t draw_cycles = 0, last_display = pd;
@@ -315,27 +331,41 @@ void main_loop(void) {
     Sync s = notes[(audio_played() + 2u) % NOTES];      // it will be seen a moment from now
     board_led(DEMO_LED(s));
 #if ST_STRIPS
-    demo_scroller(rows,&s);
-#if defined(FRAME_PROFILE) || TFT_MONITOR
-    const uint32_t init=cycles(), ia=pa, id=pd;
-#endif
-    tft_st_begin(scan_mode | strips_enabled<<2 | filter_mode<<3 | tft_dither<<5,scan_refresh,rows);
-    scan_refresh=0;
-#if defined(FRAME_PROFILE) || TFT_MONITOR
-    pd+=(cycles()-init)-(pa-ia)-(pd-id);
-#endif
-    int planned=strips_enabled && demo_plan(px,&s,tft_masks());
-    if (planned) ++native_frames;
-    else { ++compatibility_frames; demo_picture(px,&s); }
-    for (int y=0;y<STRIP_HEIGHT;y+=strip_span()) {
-      if (planned) demo_strip(px,y);
+    // Latch once: demo_poll can receive serial commands during drawing.
+    if (classic_requested) {
+      ++classic_frames;
+      demo_picture(px,&s);
+      demo_scroller(rows,&s);
 #if defined(FRAME_PROFILE) || TFT_MONITOR
       const uint32_t t=cycles(), a=pa, d=pd;
 #endif
-      tft_st_strip(px,rows,y,!planned);
+      tft_st_classic(px,rows);
 #if defined(FRAME_PROFILE) || TFT_MONITOR
       pd+=(cycles()-t)-(pa-a)-(pd-d);
 #endif
+    } else {
+      demo_scroller(rows,&s);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+      const uint32_t init=cycles(), ia=pa, id=pd;
+#endif
+      tft_st_begin(scan_mode | strips_enabled<<2 | filter_mode<<3 | tft_dither<<5,scan_refresh,rows);
+      scan_refresh=0;
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+      pd+=(cycles()-init)-(pa-ia)-(pd-id);
+#endif
+      int planned=strips_enabled && demo_plan(px,&s,tft_masks());
+      if (planned) ++native_frames;
+      else { ++compatibility_frames; demo_picture(px,&s); }
+      for (int y=0;y<STRIP_HEIGHT;y+=strip_span()) {
+        if (planned) demo_strip(px,y);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        const uint32_t t=cycles(), a=pa, d=pd;
+#endif
+        tft_st_strip(px,rows,y,!planned);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        pd+=(cycles()-t)-(pa-a)-(pd-d);
+#endif
+      }
     }
 #elif DOUBLE_ART
     demo_scroller(rows, &s);
@@ -432,6 +462,9 @@ void main_loop(void) {
       updates=tft_updates;
       print(", native=");print_number(native_frames,1);
       print(" fallback=");print_number(compatibility_frames,1);
+#if ST_STRIPS
+      print(" classic_frames=");print_number(classic_frames,1);
+#endif
 #endif
       print("\r\n");
       shown = tft_shown; gaps = audio_underruns; longest = busy_sound = worst_sound = 0; report = cycles();

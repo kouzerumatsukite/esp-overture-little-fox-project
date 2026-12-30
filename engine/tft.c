@@ -369,7 +369,16 @@ HOT void tft_poll(void) {                               // 32 dots of the panel:
   for (uint32_t i = 0; i < 16u; ++i, across += 2u)
     fifo[i] = dot(across, row, t) | dot(across + 1u, row, t | 1u) << 16;
   go(64);
-  if (across >= 128u * TFT_SCALE) { across = 0; if (++row >= 64u * TFT_SCALE) { sending = 0; ++tft_shown; } }
+  if (across >= 128u * TFT_SCALE) {
+    across = 0;
+    if (++row >= 64u * TFT_SCALE) {
+      sending = 0;
+      ++tft_shown;
+#if ST_STRIPS
+      ++tft_updates;
+#endif
+    }
+  }
 }
 uint32_t tft_busy(void) { return sending; }
 #if TFT_NATIVE
@@ -555,6 +564,19 @@ static void caption_update(uint32_t rows[16][4]) {
     }
     send(b,64); demo_poll();
   }
+}
+
+// Queue the original 128x64 picture (caption plus canvas). submit_picture
+// drains the previous transfer only after the next canvas has been drawn.
+// Returning to strips drains it before reusing shown[] for effect masks.
+void tft_st_classic(const uint32_t *px,uint32_t rows[16][4]) {
+  if (st_full) clear=1;
+  st_full=0;
+  strip_field=-1;
+  last_mode=0;
+  next_field=0;
+  caption_valid=0;
+  tft_show_rgb888(px,rows);
 }
 
 // Latch before planning. A mode change or restart replaces both fields.

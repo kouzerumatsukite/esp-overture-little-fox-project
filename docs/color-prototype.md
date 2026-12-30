@@ -12,10 +12,24 @@ Build with `COLOR_ART=1 TFT=st7735 ./build.sh`. The same firmware supports all f
 
 | Control | Boot setting | Effect |
 |---|---|---|
+| `c` | `ST_CLASSIC=0` | Toggle the original progressive canvas and whole-picture transfer |
 | `f` | `ST_FULLSCREEN=0` | Switch between the complete 128×48 scene and a 160×128 crop |
 | `i` | `ST_INTERLACE=0` | Switch between progressive and alternating odd/even rows |
 | `s` | Strips on | Compare direct eight-row rendering with the 128×48 canvas |
 | `?` | | Report requested settings |
+
+For a direct comparison, press `c` on the default strip build. Classic mode
+renders the complete 128×48 RGB888 scene, packs a snapshot into the existing
+12 KiB RGB565 buffer and sends it with 16 caption rows in one 128×64 window.
+While the CPU draws the next picture, `tft_poll()` feeds that snapshot to SPI.
+The HUD has its own window. Both renderers use the same current palette,
+filter and dither settings. Build with `ST_CLASSIC=1` to start in classic mode.
+
+Press `c` again to restore the previous size, scan mode and strip preference.
+The `f`, `i` and `s` keys leave classic mode and toggle the corresponding saved
+setting. With `s` alone, canvas rendering still uses the pipelined scanline
+transfer. UART reports `classic=1` for the requested classic mode and counts
+its submissions separately under `classic_frames`.
 
 The small picture starts at (16,48). It updates 6,144 RGB565 pixels per progressive picture. Captions above it transfer only when changed, and the CPU monitor has its own window. Fullscreen draws 20,480 pixels per picture, with outlined captions at the bottom and the monitor at the top. Its camera shows 60×48 authored dots, so subjects near the edges can leave the frame. `ST_VIEW_X=0..68` sets the left edge at build time, centered at 34 by default. Titles and portraits use the full screen width. Both modes use the ST7735 artwork bank and palettes.
 
@@ -68,6 +82,7 @@ Build with `COLOR_ART=1 TFT=ili9341 ./build.sh` or substitute `st7735`. Both boo
 | `d` | Toggle Bayer dithering independently of sampling |
 | `n` | Restore nearest sampling and leave dithering unchanged |
 | `s` | Toggle native strips on ST7735 and double ILI9341 |
+| `c` | Toggle ST7735 classic canvas and whole-picture transfer |
 | `f` | Toggle ST7735 fullscreen |
 | `i` | Toggle interlace on ST7735 and double-art ILI9341 |
 | `p` | Pause or resume the audio-led timeline |

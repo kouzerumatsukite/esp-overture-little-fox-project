@@ -27,6 +27,7 @@ extern unsigned tft_updates;
 void tft_scan_begin(unsigned mode,int refresh);
 #endif
 #if ST_STRIPS
+void tft_st_classic(const uint32_t *px,uint32_t rows[16][4]);
 void tft_st_begin(unsigned mode,int refresh,uint32_t rows[16][4]);
 void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas);
 #endif
