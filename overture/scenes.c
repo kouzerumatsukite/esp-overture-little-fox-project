@@ -186,7 +186,7 @@ static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
   if (a->part) {
 #if DOUBLE_ART
     if (a->part->detail) {
-      const uint32_t texel = detail_texel(a->part->detail, a->w*a->h, y*a->w+x, phase);
+      const uint32_t texel = detail_texel(a->part->detail, a->w*a->h, y*a->w+x, phase + (a->her && a->part->her ? 4u : 0u));
       return part_texel(a->part, texel, a->low, a->high, a->her);
     }
 #endif
@@ -194,13 +194,13 @@ static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
   }
 #if DOUBLE_ART
   if (a->frame >= a->art->frames) return 0;
-  const uint32_t base = a->art->detail[a->frame];
-  if (base) {
-    const uint32_t *box = a->art->boxes + a->frame * 3;
+  if (a->art->detail) {
+    const uint32_t *box = a->art->detail + a->frame * 3;
+    const uint32_t base = box[0];
     const uint32_t w = box[1] >> 16, h = box[2] >> 16;
     const uint32_t u = x - (box[1] & 65535u), v = y - (box[2] & 65535u);
     if (u >= w || v >= h) return 0;
-    return color_texel(detail_texel(base, w*h, v*w+u, phase), a->art->palette);
+    return color_texel(detail_texel(base, w*h, v*w+u, phase), a->art->detail_palette);
   }
 #endif
   const unsigned slot = (unsigned)y & 3u;
@@ -265,7 +265,7 @@ static void filtered_image(DemoPixel *px, FilterImage *a, int32_t dx, int32_t dy
 #if DOUBLE_ART
       if (!mode) {
         uint32_t c = sampled_dot(a, u>>16, v>>16);
-        if (c & 240u) px[y*W+x] = rgb888_paint(px[y*W+x],c,light,white,opacity);
+        if (c >> 24) px[y*W+x] = rgb888_paint(px[y*W+x],c,light,white,opacity);
         continue;
       }
 #endif

@@ -11,7 +11,11 @@ export ST_RGBA="${ST_RGBA:-0}"
 if [[ $ST_RGBA != 0 && ( $ST_RGBA != 1 || ${TFT:-} != st7735 || ${PC:-0} != 0 ) ]]; then
   echo "ST_RGBA=1 needs a compiled ST7735 build" >&2; exit 2
 fi
-export ST_PALETTE="${ST_PALETTE:-0}"
+default_palette=0
+if [[ ${COLOR_ART:-0} = 1 && ${TFT:-} = st7735 && $ST_RGBA = 0 && ${PC:-0} != 1 ]]; then
+  default_palette=3
+fi
+export ST_PALETTE="${ST_PALETTE:-$default_palette}"
 if [[ $ST_PALETTE != 0 && ( $ST_PALETTE != [123] || $ST_RGBA != 0 || ${TFT:-} != st7735 || ${PC:-0} != 0 ) ]]; then
   echo "ST_PALETTE=1, 2 or 3 needs a compiled ST7735 build without ST_RGBA" >&2; exit 2
 fi
@@ -33,6 +37,8 @@ fi
 if [[ $DOUBLE_ART != 0 && ( $DOUBLE_ART != 1 || $serial != 1 || ${TFT:-} != ili9341 || ${TFT_SCALE:-2} != 2 ) ]]; then
   echo "Double artwork requires a compiled color ILI9341 at scale 2" >&2; exit 2
 fi
+export ART_PALETTE="$ST_PALETTE"
+if [[ $DOUBLE_ART = 1 ]]; then export ART_PALETTE=3; fi
 cache="${CACHE_MOVIE:-0}"
 fs_movie="${FS_MOVIE:-0}"
 [[ "$fs_movie" = 0 || "$fs_movie" = 1 ]] || { echo "FS_MOVIE must be 0 or 1" >&2; exit 2; }
@@ -79,7 +85,7 @@ bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
 [[ "$bilinear" = 0 || "$bilinear" = 1 ]] && [[ "$aa" = 0 || "$aa" = 2 ]] && [[ "$tft_filter" = 0 || "$tft_filter" = 1 ]] || {
   echo "BILINEAR=0|1 AA=0|2 TFT_FILTER=0|1" >&2; exit 2;
 }
-filters=(-DST_PALETTE="$ST_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
+filters=(-DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
 if [ "${PC:-0}" = 1 ]; then
   gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
   exit

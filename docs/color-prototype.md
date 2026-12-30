@@ -1,10 +1,10 @@
 # C1/C2 compiled-color prototype — 30 December 2026 WITA
 
-Build the compiled Overture with `COLOR_ART=1 TFT=st7735 ./build.sh` or substitute `ili9341`. The compact builds use RGB565 palettes. The converter downsamples Studio WebP art with premultiplied alpha and keeps the existing PNG coverage. Each A4:index4 texel stores four bits of coverage and a four-bit palette index. Each 16-color palette costs 32 bytes, with an alternate palette for CutieDot where available. The converter lists missing or mismatched source art in color-assets.json. Dialogue retains its grayscale nibble format.
+Build the compiled Overture with `COLOR_ART=1 TFT=st7735 ./build.sh` or substitute `ili9341`. Both color TFT builds default to RGBA8888 palettes. Use `ST_PALETTE=0 COLOR_ART=1 TFT=st7735 ./build.sh` for the compact RGB565 palette variant. The converter downsamples Studio WebP art with premultiplied alpha and keeps the existing PNG coverage. In the compact variant each A4:index4 texel stores four bits of coverage and a four-bit palette index. Each 16-color palette costs 32 bytes, with an alternate palette for CutieDot where available. The converter lists missing or mismatched source art in color-assets.json. Dialogue retains its grayscale nibble format.
 
 The renderer expands palette colors to RGB888 for lighting, filtering, blending and transitions. Each 128×48 canvas takes 24 KiB in aligned 0x00RRGGBB words. The previous scene uses another 24 KiB in instruction RAM. Finished pixels are converted to RGB565 for transfer. To leave room for the canvas and 12 KiB transfer buffer, the color build reads the PDM audio lookup table from mapped flash. Palette size still limits the source colors.
 
-`PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host. With PLANES=0 each frame contains 12,288 bytes of little-endian RGB565 followed by 256 bytes of scroller data. Device binaries are in build/color for ST7735 and build/double for ILI9341. The default OLED build retains its byte canvas.
+`PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host. With PLANES=0 each frame contains 12,288 bytes of little-endian RGB565 followed by 256 bytes of scroller data. Default color binaries are in build/palette-rgba for ST7735 and build/double for ILI9341. The default OLED build retains its byte canvas.
 
 ## ST7735 with an RGBA8888 palette
 
@@ -12,7 +12,7 @@ Run `ST_PALETTE=3 TFT=st7735 ./build.sh` for `build/palette-rgba/overture-demo-s
 
 The converter preserves exact visible RGBA values when they fit. For larger sheets, it groups colors by their appearance on light and dark backgrounds and dithers between nearby entries. It keeps fully opaque pixels opaque. Different opacities of one color can occupy multiple slots. The firmware expands a single palette entry before lighting, filtering and blending. Serial `d` still controls only the final RGB565 dithering.
 
-The tested image uses 927,904 bytes and fits in mapped flash. CI publishes it as `color-prototype-st7735-palette-rgba`. The full four-byte-per-texel build remains available with `ST_RGBA=1`.
+The tested image uses 927,904 bytes and fits in mapped flash. CI publishes it as `color-prototype-st7735`. The full four-byte-per-texel build remains available with `ST_RGBA=1`.
 
 ## ST7735 with two-bit alpha
 
@@ -58,11 +58,11 @@ No newline is needed. Playback commands apply at audio block boundaries. The sta
 
 ## Double artwork on ILI9341
 
-The compiled color build writes a 320×240 RGB565 frame. Each frozen timestamp is rendered four times at different sample centers on the same 128×48 RGB888 canvas. For each source row parity, the first horizontal sample is packed to RGB565 and interleaved with the second at transfer. Both passes share a timestamp. During refresh, some rows can still show the previous frame. This produces a 256×96 scene, fitted to 320×120 to retain the authored 2:1 aspect ratio. Text, status and margins use the remaining rows. The 458 cropped frame entries use original Studio sources at twice the small dimensions, with shared palettes and four-bit storage for opaque crops. Dialogue, procedural effects and missing-source artwork such as curtains still use legacy detail. Transitions recompute both scenes per phase. The trade-off is substantial CPU cost. Use `ILI_DOUBLE=0` for the earlier single-plane color build in build/color.
+The compiled color build writes a 320×240 RGB565 frame. Each frozen timestamp is rendered four times at different sample centers on the same 128×48 RGB888 canvas. For each source row parity, the first horizontal sample is packed to RGB565 and interleaved with the second at transfer. Both passes share a timestamp. During refresh, some rows can still show the previous frame. This produces a 256×96 scene, fitted to 320×120 to retain the authored 2:1 aspect ratio. Text, status and margins use the remaining rows. The converter reads the original Studio WebP files again and downsamples them directly to twice the small dimensions. It derives independent crop bounds and RGBA8888 palettes for the 2× textures. Each of the 466 cropped frame entries uses one byte per texel. The four sample positions are stored consecutively for sequential reads. Alternate character parts have their own indices and palettes. The renderer uses 2× parts directly and retains standard textures for paths that sample at the original resolution. Dialogue, procedural effects and missing-source artwork such as curtains still use legacy detail. Transitions recompute both scenes per phase. The trade-off is substantial CPU cost. Use `ILI_DOUBLE=0` for the earlier single-plane color build in build/color.
 
 **Flash warning.** The double image is for a dedicated 4 MiB device. Flashing at offset zero replaces any data in the image range, including overlapping filesystem or TLFS data. Back up existing flash first. This compiled build has no filesystem and cannot be combined with MOVIE=1. Code and standard artwork occupy the first mapped MiB. The 2× bank starts at 0x100000, with a 512-byte aligned read cache. The build rejects images extending beyond 0x3f8000.
 
-On the tested Xtensa build the bank used 2,399,104 bytes and the complete image used 3,447,680 bytes. The OLED build's linked art.o contribution (sum of mapped sections in demo.map) was 561,580 bytes. Adding that as a conservative separate payload leaves 152,276 bytes before the last 32 KiB. This estimates storage only. The image does not embed an OLED player or select controllers at runtime.
+On the tested Xtensa build the bank used 2,572,544 bytes and the complete image used 3,621,120 bytes. That leaves 540,416 bytes before the last 32 KiB. A separate 561,580-byte copy of the OLED artwork would exceed that space by 21,164 bytes. The image does not embed an OLED player or select controllers at runtime.
 
 ## Recording the TFTs
 

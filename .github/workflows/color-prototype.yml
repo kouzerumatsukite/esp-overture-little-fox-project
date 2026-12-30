@@ -1,7 +1,7 @@
 name: Compiled true-color movie prototype
 on:
   pull_request:
-    paths: ['workshop/test/detail-check.c','overture/double_art.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
+    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
   workflow_dispatch:
     inputs:
       full_show:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [pc, st7735, st7735-rgba, st7735-palette, st7735-a2, st7735-palette-rgba, ili9341]
+        target: [pc, st7735, st7735-rgba, st7735-palette, st7735-a2, st7735-compact, ili9341]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -38,6 +38,7 @@ jobs:
           python -m pip install numpy opencv-python-headless cairocffi esptool
           PYTHONPATH=overture python workshop/test/color-asset-check.py
           PYTHONPATH=overture python workshop/test/palette-check.py
+          PYTHONPATH=overture python workshop/test/double-palette-check.py
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/color-filter
           /tmp/color-filter
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DST_RGBA=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/rgba-filter
@@ -46,6 +47,8 @@ jobs:
           /tmp/palette-filter
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DST_PALETTE=2 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/a2-filter
           /tmp/a2-filter
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DST_PALETTE=3 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/rgba-palette-filter
+          /tmp/rgba-palette-filter
           for panel in 1 2; do
             gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=$panel -DDOUBLE_ART=$((2-panel)) -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 workshop/test/tft-color-check.c engine/tft.c -o /tmp/color-panel
             /tmp/color-panel
@@ -59,10 +62,10 @@ jobs:
           mkdir -p media
           target="${{ matrix.target }}"
           out=build/color
-          if [ "$target" = st7735-palette-rgba ]; then
-            export ST_PALETTE=3
+          if [ "$target" = st7735 ]; then out=build/palette-rgba; fi
+          if [ "$target" = st7735-compact ]; then
+            export ST_PALETTE=0
             target=st7735
-            out=build/palette-rgba
           fi
           if [ "$target" = st7735-a2 ]; then
             export ST_PALETTE=2
