@@ -35,6 +35,21 @@
 uint32_t tft_native_begin(void);
 uint32_t tft_native_strip(const uint32_t *pairs, uint32_t y, uint32_t rows);
 uint32_t tft_native_end(void);
+
+#include "field.h"
+// Configure while idle, then complete a progressive native refresh. Repeat
+// that refresh after cancellation, legacy output or a change of policy.
+// For seeks call cancel even between fields. No automatic deadline skipping.
+// Pass the current audio tick on each begin. Freeze the scene at the returned
+// tick, retaining the first snapshot through both coherent fields. Submit
+// exactly parity, parity+2, ... using the same aligned pair layout as strips.
+// End drains the bus. Fields and pairs have separate counters from tft_shown.
+uint32_t tft_field_config(uint32_t policy, uint32_t first_parity);
+uint32_t tft_field_begin(uint32_t parity, uint32_t audio_tick, uint32_t *snapshot_tick);
+uint32_t tft_field_row(const uint32_t *pairs, uint32_t y);
+uint32_t tft_field_end(void);
+void tft_native_cancel(void);
+extern uint32_t tft_fields, tft_pairs;
 #endif
 #if TFT == TFT_ST7735
 #define TFT_NAME "ST7735"

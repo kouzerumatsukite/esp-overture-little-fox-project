@@ -114,6 +114,9 @@ static uint32_t clear, left, then;                     // the whole panel goes d
 #if TFT_NATIVE
 _Static_assert(TFT_W==TFT_NATIVE_W && TFT_H==TFT_NATIVE_H, "native sink requires a 320x240 panel");
 _Static_assert(TFT_NATIVE_W*TFT_NATIVE_ROWS*2u<=sizeof(shown), "reuse existing transfer buffer");
+enum { NATIVE_IDLE, NATIVE_PROGRESSIVE, NATIVE_FIELD };
+static FieldSchedule schedule;
+uint32_t tft_fields, tft_pairs;
 static uint32_t native_frame, native_y, native_at, native_words;
 #endif
 
@@ -276,24 +279,79 @@ uint32_t tft_native_begin(void) {
   if (native_frame) return 0;
   native_drain();
   window(0,0,TFT_NATIVE_W,TFT_NATIVE_H);
-  native_frame=1; native_y=0; native_at=0; native_words=0;
+  native_frame=NATIVE_PROGRESSIVE; native_y=0; native_at=0; native_words=0;
   // A later legacy frame must restore its margins and LUT background.
   clear=1;
   return 1;
 }
-uint32_t tft_native_strip(const uint32_t *pairs,uint32_t y,uint32_t rows) {
-  if (!native_frame || !pairs || ((uintptr_t)pairs&3u) || y!=native_y ||
-      !rows || rows>TFT_NATIVE_ROWS || rows>TFT_NATIVE_H-native_y) return 0;
-  native_drain();
+static void native_copy(const uint32_t *pairs,uint32_t rows) {
   const uint32_t n=TFT_NATIVE_W*rows/2u;
   for (uint32_t i=0;i<n;++i) shown[i]=pairs[i];
-  native_at=0; native_words=n; native_y+=rows; sending=1;
+  native_at=0; native_words=n; sending=1;
+}
+uint32_t tft_native_strip(const uint32_t *pairs,uint32_t y,uint32_t rows) {
+  if (native_frame!=NATIVE_PROGRESSIVE || !pairs || ((uintptr_t)pairs&3u) || y!=native_y ||
+      !rows || rows>TFT_NATIVE_ROWS || rows>TFT_NATIVE_H-native_y) return 0;
+  native_drain();
+  native_copy(pairs,rows);
+  native_y+=rows;
   return 1;
 }
 uint32_t tft_native_end(void) {
-  if (!native_frame || native_y!=TFT_NATIVE_H) return 0;
+  if (native_frame!=NATIVE_PROGRESSIVE || native_y!=TFT_NATIVE_H) return 0;
   native_drain();
-  native_frame=0; ++tft_shown;
+  field_reset(&schedule,1);
+  native_frame=NATIVE_IDLE; ++tft_shown;
+  return 1;
+}
+
+void tft_native_cancel(void) {
+  native_drain();
+  native_frame=NATIVE_IDLE;
+  field_reset(&schedule,0);
+}
+
+uint32_t tft_field_config(uint32_t policy, uint32_t first_parity) {
+  if (native_frame || first_parity>1u ||
+      (policy!=FIELD_COHERENT && policy!=FIELD_TEMPORAL)) return 0;
+  schedule.policy=policy;
+  schedule.first=first_parity;
+  field_reset(&schedule,0);
+  return 1;
+}
+
+uint32_t tft_field_begin(uint32_t parity,uint32_t audio_tick,uint32_t *snapshot_tick) {
+  if (native_frame || !field_select(&schedule,parity,audio_tick,snapshot_tick)) return 0;
+  native_frame=NATIVE_FIELD;
+  native_y=parity;
+  clear=1;
+  return 1;
+}
+
+uint32_t tft_field_row(const uint32_t *pairs,uint32_t y) {
+  if (native_frame!=NATIVE_FIELD || !pairs || ((uintptr_t)pairs&3u) ||
+      y!=native_y || y>=TFT_NATIVE_H) return 0;
+  native_drain();
+  // No intervening window commands within a field. RAMWR restarts at
+  // the retained column origin after each single-row page selection.
+  if (y<2u) window(0,y,TFT_NATIVE_W,1);
+  else {
+    const uint32_t page=y+TFT_Y_OFF;
+    const uint8_t rows[4]={page>>8,(uint8_t)page,page>>8,(uint8_t)page};
+    command(0x2B,rows,4);
+    command(0x2C,0,0);
+  }
+  native_copy(pairs,1);
+  native_y+=2u;
+  return 1;
+}
+
+uint32_t tft_field_end(void) {
+  if (native_frame!=NATIVE_FIELD || native_y<TFT_NATIVE_H) return 0;
+  native_drain();
+  native_frame=NATIVE_IDLE;
+  ++tft_fields;
+  tft_pairs+=field_commit(&schedule);
   return 1;
 }
 #endif
@@ -302,7 +360,8 @@ static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t col
 #if TFT_NATIVE
   // Explicit legacy submission abandons any incomplete native frame.
   // It does not increment the native frame counter.
-  native_frame=0; native_words=0;
+  field_reset(&schedule,0);
+  native_frame=NATIVE_IDLE; native_words=0;
 #endif
 #if TFT_COLOR
   if(full_color!=color){full_color=color;clear=1;}
