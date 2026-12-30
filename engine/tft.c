@@ -111,6 +111,11 @@ static uint32_t full_color; // the same 6144-byte transfer buffer holds RGB332 o
 #endif
 static uint32_t dark, words, sending, row, dc;          // row: of the panel, from the top of the demo
 static uint32_t clear, left, then;                     // the whole panel goes dark first: after other colours. left: bytes of that, then: a picture follows
+#if TFT_NATIVE
+_Static_assert(TFT_W==TFT_NATIVE_W && TFT_H==TFT_NATIVE_H, "native sink requires a 320x240 panel");
+_Static_assert(TFT_NATIVE_W*TFT_NATIVE_ROWS*2u<=sizeof(shown), "reuse existing transfer buffer");
+static uint32_t native_frame, native_y, native_at, native_words;
+#endif
 
 // ---- The SPI ---------------------------------------------------------------------------------
 static void idle(void) { while (SPI_CMD & SPI_BUSY) {} }
@@ -231,6 +236,19 @@ HOT void tft_poll(void) {                               // 32 dots of the panel:
   static uint32_t across;
   if (!sending || (SPI_CMD & SPI_BUSY)) return;
   volatile uint32_t *fifo = SPI_FIFO;
+#if TFT_NATIVE
+  if (native_words) {
+    // 320 pixels is divisible by the 32-pixel FIFO payload; even a
+    // one-row strip needs no special tail. RGB565 host-order pairs.
+    for (uint32_t i=0;i<16u;++i) {
+      const uint32_t p=shown[native_at++];
+      fifo[i]=((p&0x00FF00FFu)<<8)|((p&0xFF00FF00u)>>8);
+    }
+    go(64);
+    if (!(native_words-=16u)) sending=0;
+    return;
+  }
+#endif
   if (left) {
     const uint32_t bytes = left < 64u ? left : 64u;
     uint32_t edge=dark;
@@ -249,8 +267,43 @@ HOT void tft_poll(void) {                               // 32 dots of the panel:
   if (across >= 128u * TFT_SCALE) { across = 0; if (++row >= 64u * TFT_SCALE) { sending = 0; ++tft_shown; } }
 }
 uint32_t tft_busy(void) { return sending; }
+#if TFT_NATIVE
+static void native_drain(void) {
+  // Keep sound serviced even during the last physical SPI transaction.
+  while (sending || (SPI_CMD & SPI_BUSY)) demo_poll();
+}
+uint32_t tft_native_begin(void) {
+  if (native_frame) return 0;
+  native_drain();
+  window(0,0,TFT_NATIVE_W,TFT_NATIVE_H);
+  native_frame=1; native_y=0; native_at=0; native_words=0;
+  // A later legacy frame must restore its margins and LUT background.
+  clear=1;
+  return 1;
+}
+uint32_t tft_native_strip(const uint32_t *pairs,uint32_t y,uint32_t rows) {
+  if (!native_frame || !pairs || ((uintptr_t)pairs&3u) || y!=native_y ||
+      !rows || rows>TFT_NATIVE_ROWS || rows>TFT_NATIVE_H-native_y) return 0;
+  native_drain();
+  const uint32_t n=TFT_NATIVE_W*rows/2u;
+  for (uint32_t i=0;i<n;++i) shown[i]=pairs[i];
+  native_at=0; native_words=n; native_y+=rows; sending=1;
+  return 1;
+}
+uint32_t tft_native_end(void) {
+  if (!native_frame || native_y!=TFT_NATIVE_H) return 0;
+  native_drain();
+  native_frame=0; ++tft_shown;
+  return 1;
+}
+#endif
 static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t color) {
   while (sending) demo_poll();
+#if TFT_NATIVE
+  // Explicit legacy submission abandons any incomplete native frame.
+  // It does not increment the native frame counter.
+  native_frame=0; native_words=0;
+#endif
 #if TFT_COLOR
   if(full_color!=color){full_color=color;clear=1;}
 #else

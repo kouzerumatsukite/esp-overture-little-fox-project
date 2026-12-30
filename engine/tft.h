@@ -13,6 +13,29 @@
 
 #define TFT_ILI9341 1
 #define TFT_ST7735 2
+#ifndef TFT_NATIVE
+#define TFT_NATIVE 0
+#endif
+#if TFT_NATIVE != 0 && TFT_NATIVE != 1
+#error "TFT_NATIVE must be 0 or 1"
+#endif
+#if TFT_NATIVE && TFT != TFT_ILI9341
+#error "Native strip sink currently supports the ILI9341 only"
+#endif
+#if TFT_NATIVE
+#define TFT_NATIVE_W 320u
+#define TFT_NATIVE_H 240u
+#define TFT_NATIVE_ROWS 8u
+// Begin one full-panel window; submit consecutive strips of 1..8 rows.
+// Each aligned uint32_t contains two RGB565 pixels (left in low 16 bits).
+// The strip is copied into existing transfer storage before returning, so the
+// caller can compose the next strip while SPI sends this one. 1 = accepted.
+// End succeeds only after all 240 rows have been submitted and flushed.
+// Do not interleave legacy tft_show() with an incomplete native frame.
+uint32_t tft_native_begin(void);
+uint32_t tft_native_strip(const uint32_t *pairs, uint32_t y, uint32_t rows);
+uint32_t tft_native_end(void);
+#endif
 #if TFT == TFT_ST7735
 #define TFT_NAME "ST7735"
 #else
