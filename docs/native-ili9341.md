@@ -14,3 +14,9 @@ At 40 MHz SPI, the wire minimum is 30.72 ms for 153600 bytes: at most 32.55 FPS 
 4. Add a native host reference and full-show emulator capture. The present bus test verifies 76800 distinct-position RGB565 pixels through the actual TFT driver's command/data path, one full-screen window, variable strip lengths, caller reuse, invalid submissions and complete-frame accounting. It does not measure native composition speed or physical panel behavior.
 
 PR is stacked on the compiled color prototype. Do not call this a native-resolution movie until the native renderer is integrated.
+
+## Scanline-first composition
+
+The atomic rendering unit is now **one native row**, not eight rows. `engine/scanline.h` provides a 640-byte RGB565 scanline, clipped spans and nearest sampled A4:index4 sprites with channel-correct opacity/light and mirroring. It accesses only aligned words, and has no frame-global mutable state. Draw back to front for each y using immutable frame commands; advance the animation clock and resolve the camera/rig transforms once before y=0. The existing strip sink accepts a single row and can batch up to eight rows if useful. At 40 MHz, one line costs 128 microseconds on the wire before overhead; 240 rows still cost 30.72 ms. The panel window stays open across line submissions.
+
+Host tests compare every pixel against a scalar reference in forward and reverse scan order, with clipped sprites, alpha and scaling, and exercise one-row composition directly through the native TFT bus. This is a foundation, not integration of the Overture's scene graph, high-resolution artwork, effects or transitions. The current movie path remains unchanged. No extra permanent frame RAM allocated by this header; the caller must provide a line (or reuse the existing render workspace).
