@@ -10,7 +10,7 @@ The beginning of a game that does not exist yet, for an **ESP8266** and a small 
 
 ![Stills from the demo](docs/stills.png)
 
-- **Real greys** on an ordinary black and white SSD1306: 8 shades, adapting to the completed-plane refresh cadence
+- **Real greys** on an ordinary black and white SSD1306: 8 shades, about 33 pictures a second with a 9.984 ms plane period
 - A small **tile engine**: the map is a text file, story and scenes are data from its own studio, and the fox finds his own way over the hills
 - **Dialogues** with faces, moving letters and speech bubbles, all in time with the orchestra
 - **No SDK, no Wi-Fi, no operating system.** Just the bare chip.
@@ -38,7 +38,7 @@ A piezo buzzer can go straight on the sound pin, a bare speaker or headphones ca
 
 **The FLASH button:** a tap changes between 4, 8 and 16 shades (more shades flicker more). Holding it for 0.6 s makes every plane 0.5 ms longer. Try that if dark bands move over the picture. The serial port (115200) says what is set.
 
-The OLED scheduler parks at 16 rows, waits one configured scan duration, transfers every artwork page (and a new scroller if needed), then releases the 64-row MUX at a completed page boundary. A complete picture owns all its planes; if the renderer misses a boundary the old picture repeats. The animation selects committed audio-clock snapshots using measured picture cadence, rather than advancing by an assumed FPS. This conservative timing intentionally lowers maximum refresh and changes the late counter to late park requests. The 100% profiling reference remains 29.952 ms for cross-panel comparisons; actual picture/plane rates are printed separately. Panel scan phase is not readable, so the configured scan duration still needs hardware tuning. Parked scroller updates can still be visible.
+The OLED scheduler releases the 64-row MUX before page 0, using the first 16 scroller rows as a head start. It streams artwork pages 0–5 in scan order, updates the scroller last on a new picture, and parks again near 45% of the plane period. Normal release-to-release timing is unchanged: 9.984 ms per plane. Only a very late park extends the period to leave a 16-row interval. A complete picture owns all its planes; if rendering misses a boundary, the whole old picture repeats. Animation uses committed audio-clock snapshots and measured presentation cadence. The 100% profiling reference is 29.952 ms; the UART reports newly flushed pictures and late releases. This is scan-racing, not a physical tear-free guarantee: the panel clock is not readable, and first-16-row artifacts are acceptable. Validate the timing on Kouzy's actual panel.
 
 ### On a colour TFT
 

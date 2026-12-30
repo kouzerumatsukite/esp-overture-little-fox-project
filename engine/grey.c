@@ -1,13 +1,13 @@
 // The grey OLED of Minespclone (MIT, Copyright (c) 2026 Kouzerumatsukite), without interrupts: the SPI transmitter makes
 // the I2C signals on two lines, and whoever draws calls grey_poll() every few microseconds.
 //
-// The panel's scan clock cannot be read. Park at 16 rows, allow the previous
-// 64-row scan to finish, then write ALL six artwork pages while parked.
-// Update the scroller once per new picture, also while parked. Release to
-// 64 rows only at a complete page transaction boundary. Never catch up by
-// changing contrast or overwriting an active picture. The measured cadence
-// includes the real transfer/service time; sound remains the master clock.
-// The guard is a tuned scan-duration assumption, not physical scan feedback.
+// The first 16 scanned rows are the scroller; their bits are shared by all
+// planes. Use those rows as a head start, rather than waiting for a complete
+// GRAM transfer. At each plane deadline release the MUX BEFORE artwork page 0,
+// then race ahead of the scan through pages 0..5. Update the scroller last
+// (minor artifacts there are acceptable). Park again near 4.5 ms, and release
+// at the next deadline. A late park may extend the period, never catch up by
+// shortening it. The panel's internal scan phase is not directly observable.
 #include "grey.h"
 #include "board.h"
 #include "oled.h"
@@ -33,7 +33,7 @@ static uint32_t units[256][2] SPARE;                    // every byte as the 56 
 static uint32_t showing, ready;                         // ready = the other set waits
 static uint32_t plane, step, left, released, fresh_top;
 static uint32_t parked, active_us, active_bits, ready_bits, have_release;
-static uint32_t frame_at, frame_marked, prepare_us, period_us;
+static uint32_t frame_at, frame_marked, period_us;
 static const uint32_t *data;
 
 // ---- One SPI transfer ------------------------------------------------------------------------
@@ -74,7 +74,7 @@ static void next_picture(void) {
   fresh_top = ready;
   if (ready) { showing ^= 1u; ready = 0; active_bits = ready_bits; }
 }
-enum { RELEASE = 8, PARK, WAIT }; // steps 0..7 are whole page transactions
+enum { PARK = 8, WAIT }; // steps 0..7 are whole page transactions
 static uint32_t next_units(uint32_t *list) {
   if (oled_kind == OLED_GPIO) {
     if (step == 8u) {
@@ -82,68 +82,66 @@ static uint32_t next_units(uint32_t *list) {
     }
     return page_units(list, step++);
   }
-  if (step == PARK) {
-    const uint32_t at = age_us(released), target = active_us * 9u / 20u;
-    if (at < target) return 0;
-    if (at > target + 200u) ++grey_late;
-    // Do not assume the park command takes effect in the middle of a scan.
-    // Wait a complete configured scan AFTER issuing it before touching GRAM.
-    parked = cycles();
-    step = WAIT;
-    if (++plane >= active_bits) plane = 0;
-    list[0] = ADDRESS; list[1] = 0x00; list[2] = 0xA8; list[3] = STOP | 0x0Fu;
-    return 4;
-  }
   if (step == WAIT) {
-    if (age_us(parked) < active_us) return 0;
-    if (have_release) ++grey_sent;
+    if (have_release) {
+      const uint32_t at = age_us(released);
+      // Normal parked interval is 55% of one plane. Only a very late
+      // park extends it: leave at least one 16-row period before release.
+      if (at < active_us || age_us(parked) < active_us / 4u) return 0;
+      if (at > active_us + 200u) ++grey_late;
+    }
     if (!plane) {
-      // Swap exactly once at the beginning of a complete bitplane sequence.
-      // If the renderer missed it, repeat the same entire picture.
       if (frame_marked) period_us = age_us(frame_at);
       frame_at = cycles(); frame_marked = 1;
       next_picture();
     }
-    step = 0;
-  }
-  if (step == 6u && !(fresh_top && plane == 0u)) step = RELEASE;
-  if (step == RELEASE) {
-    // All image pages (and any new scroller) have completed, because
-    // grey_poll calls us only once the last SPI transaction is idle.
-    // Release starts the new visible scan at a page boundary, not halfway
-    // through an update. A slow transfer extends the period, never overlaps it.
     active_us = grey_plane_us;
     released = cycles();
     have_release = 1;
-    if (!plane) {
-      prepare_us = age_us(frame_at);
-      if (fresh_top) ++grey_shown;
-    }
-    step = PARK;
+    step = 0;
+    // Release FIRST. Page 0 follows on the very next SPI transaction,
+    // while the panel is scanning the 16 scroller rows.
     list[0] = ADDRESS; list[1] = 0x00; list[2] = 0x81; list[3] = 0xFFu >> plane; list[4] = 0xA8; list[5] = STOP | 0x3Fu;
     return 6;
+  }
+  if (step == 6u && !(fresh_top && plane == 0u)) step = PARK;
+  if (step == PARK) {
+    if (age_us(released) < active_us * 9u / 20u) return 0;
+    parked = cycles();
+    step = WAIT;
+    ++grey_sent; // artwork and optional scroller transactions have completed
+    if (++plane >= active_bits) {
+      plane = 0;
+      if (fresh_top) ++grey_shown; // count newly flushed full pictures, not submissions
+    }
+    list[0] = ADDRESS; list[1] = 0x00; list[2] = 0xA8; list[3] = STOP | 0x0Fu;
+    return 4;
   }
   return page_units(list, step++);
 }
 uint32_t grey_pause(void) {
   if (oled_kind != OLED_SPI) return 10000;
   if (left) return 0;
-  uint32_t at, until;
-  if (step == PARK) { at = age_us(released); until = active_us * 9u / 20u; }
-  else if (step == WAIT) { at = age_us(parked); until = active_us; }
-  else return 0;
-  return at < until ? until - at : 0;
+  if (step == PARK) {
+    const uint32_t at = age_us(released), until = active_us * 9u / 20u;
+    return at < until ? until - at : 0;
+  }
+  if (step == WAIT && have_release) {
+    const uint32_t at = age_us(released), p = age_us(parked);
+    const uint32_t a = at < active_us ? active_us - at : 0;
+    const uint32_t b = p < active_us / 4u ? active_us / 4u - p : 0;
+    return a > b ? a : b;
+  }
+  return 0;
 }
 uint32_t grey_present_us(void) {
-  // Predict the release of the next available complete picture from the
-  // observed full-picture cadence, not a fixed +2 audio-block offset.
+  // Predict the next picture's presentation from measured complete-picture
+  // release intervals. A repeated picture still consumes an entire cycle.
   if (oled_kind != OLED_SPI) return 19968u;
-  if (!frame_marked) return active_us + 4000u;
-  const uint32_t period = period_us ? period_us :
-    active_bits * (active_us + active_us * 9u / 20u + 4000u);
-  const uint32_t target = period + (prepare_us ? prepare_us : 4000u);
+  if (!frame_marked) return 0;
+  const uint32_t period = period_us ? period_us : active_bits * active_us;
   const uint32_t age = age_us(frame_at);
-  return age < target ? target - age : 0;
+  return age < period ? period - age : 0;
 }
 void grey_poll(void) {
   static uint32_t list[8], at, count;
