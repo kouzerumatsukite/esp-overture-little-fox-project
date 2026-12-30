@@ -12,6 +12,8 @@ Run `ST_RGBA=1 TFT=st7735 ./build.sh` for `build/rgba/overture-demo-st7735.bin`.
 
 The tested RGBA bank starts at 0x50000 and uses 2,592,640 bytes. The full image uses 2,920,320 bytes. Use a dedicated 4 MiB board and back up flash before writing at offset zero. The RGBA and ILI9341 double-resolution banks together exceed 4 MiB. Keep the compact ST7735 option for smaller images.
 
+The ESP8266 maps the first MiB of flash at 0x40200000. The first 704 KiB of RGBA data (0x50000 through 0xfffff) therefore uses hardware-cached aligned loads. Each word at or above 0x100000 goes through a 512-byte software cache backed by SPIRead. The renderer checks the address per word so a single crop can span the boundary. The generator places frequently read scenery and sprites first. Changing the order requires rebuilding and flashing the matching image because the scene tables contain physical offsets.
+
 ## Output dithering
 
 Compiled color TFTs enable 4×4 ordered Bayer dithering after blending and before RGB565 transfer. The matrix stays fixed on the artwork grid, 128×48 on ST7735 and 256×96 in double mode. Scaling repeats the resulting pixels. Text and monitor output stay crisp. The PC reference capture retains direct rounding.

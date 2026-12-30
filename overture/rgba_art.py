@@ -8,6 +8,15 @@ BASE = 0x50000
 LIMIT = 0x3f8000
 
 
+# Frequent cache misses in a full Overture host replay, especially on
+# scrolling layers. Placement is a hint only, never a residency guarantee.
+MAPPED_FIRST = {
+    'ground', 'sky-night', 'wood-mid', 'trees-pink', 'near', 'woodland-stage',
+    'frame-face', 'wood-gate', 'hills-day', 'wood-trees', 'twilight-bay',
+    'mountains', 'heavens', 'hill', 'tiles', 'wood-far', 'logo', 'wood-floor',
+}
+
+
 class RgbaArt:
     def __init__(self):
         self.data = bytearray()
@@ -29,7 +38,8 @@ class RgbaArt:
     def compile(self, content, here, load, out):
         # Replace only the firmware payload, after exporting the normal movie.
         full = Path(here).parent/'studio/full'
-        for a in content['parts'] + content['arts']:
+        assets = content['parts'] + content['arts']
+        for a in sorted(assets, key=lambda item: item['name'] not in MAPPED_FIRST):
             if a.get('palette') is None:  # dialogue or shared frame data
                 continue
             name = a['name']

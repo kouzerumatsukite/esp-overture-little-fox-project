@@ -4,6 +4,10 @@
 extern uint32_t detail_phase;
 
 static inline uint32_t art_flash_word(uint32_t address) {
+#if ST_RGBA
+  // RGBA words are aligned. Check each one so crops can straddle 1 MiB.
+  if (address < FLASH_MAPPED) return *flash_window(address);
+#endif
   // Direct mapped, four 128-byte lines. SPIRead works with aligned words.
   static uint32_t cache[4][32], tags[4];
   const uint32_t line = address & ~127u, slot = (address >> 7) & 3u;

@@ -13,8 +13,32 @@ int flash_read(uint32_t from, void *to, uint32_t bytes) {
   return 0;
 }
 
+#if ST_RGBA
+static uint32_t mapped[FLASH_MAPPED / 4];
+const uint32_t *flash_window(uint32_t at) {
+  assert(!(at & 3) && at < FLASH_MAPPED);
+  return &mapped[at / 4];
+}
+static void check_boundary(void) {
+  // A crop crossing the window uses both paths. Mapped reads must neither
+  // call SPIRead nor displace the cached line at the same slot.
+  mapped[0x50000 / 4] = 0xffabcdef;
+  mapped[FLASH_MAPPED / 4 - 1] = 0x01020304;
+  assert(art_flash_word(FLASH_MAPPED - 4) == 0x01020304);
+  assert(loads == 0);
+  uint32_t first;
+  memcpy(&first, bank, sizeof first);
+  assert(art_flash_word(FLASH_MAPPED) == first && loads == 1);
+  assert(art_flash_word(0x50000) == 0xffabcdef && loads == 1);
+  assert(art_flash_word(FLASH_MAPPED) == first && loads == 1);
+}
+#endif
+
 int main(void) {
   for (unsigned i=0; i<sizeof bank; ++i) bank[i] = (uint8_t)(i*17 + (i>>8));
+#if ST_RGBA
+  check_boundary();
+#endif
   for (unsigned phase=0; phase<4; ++phase) {
     for (unsigned i=0; i<187; ++i) {
       unsigned n=phase*187+i;
