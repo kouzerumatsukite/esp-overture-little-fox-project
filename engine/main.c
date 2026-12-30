@@ -324,7 +324,7 @@ void main_loop(void) {
     int planned=strips_enabled && demo_plan(px,&s,tft_masks());
     if (planned) ++native_frames;
     else { ++compatibility_frames; demo_picture(px,&s); }
-    for (int y=0;y<STRIP_HEIGHT;y+=STRIP_ROWS) {
+    for (int y=0;y<STRIP_HEIGHT;y+=st_strip_span()) {
       if (planned) demo_strip(px,y);
 #if defined(FRAME_PROFILE) || TFT_MONITOR
       const uint32_t t=cycles(), a=pa, d=pd;

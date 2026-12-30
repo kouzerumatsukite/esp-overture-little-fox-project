@@ -29,17 +29,18 @@ static void replay(DemoPixel *px,const Sync *s,uint8_t *masks) {
     memset(px,0xa5,STRIP_WORDS*sizeof *px);
     demo_strip(px,y);
 #if ST_STRIPS
-    if (compare) {
-      DemoPixel expected[160*STRIP_ROWS];
-      memcpy(expected,px,STRIP_WIDTH*STRIP_ROWS*sizeof *px);
+    static DemoPixel expected[160*STRIP_ROWS*2];
+    int offset=y%(2*STRIP_ROWS);
+    if (compare) memcpy(expected+offset*STRIP_WIDTH,px,STRIP_WIDTH*STRIP_ROWS*sizeof *px);
+    if (compare && offset) {
       for (st_field=0;st_field<2;++st_field) {
         memset(px,0xa5,STRIP_WORDS*sizeof *px);
-        demo_strip(px,y);
-        for (int j=st_field;j<STRIP_ROWS;j+=2)
-          assert(!memcmp(px+STRIP_WIDTH*j,expected+STRIP_WIDTH*j,STRIP_WIDTH*sizeof *px));
+        demo_strip(px,y-offset);
+        for (int j=0;j<STRIP_ROWS;++j)
+          assert(!memcmp(px+STRIP_WIDTH*j,expected+STRIP_WIDTH*(2*j+st_field),STRIP_WIDTH*sizeof *px));
       }
       st_field=-1;
-      memcpy(px,expected,STRIP_WIDTH*STRIP_ROWS*sizeof *px);
+      memcpy(px,expected+offset*STRIP_WIDTH,STRIP_WIDTH*STRIP_ROWS*sizeof *px);
     }
 #endif
     for (int i=0;i<STRIP_WIDTH*STRIP_ROWS;++i){assert(!(px[i]>>24));checksum=checksum*33+px[i];}

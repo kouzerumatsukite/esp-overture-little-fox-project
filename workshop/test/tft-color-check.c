@@ -97,7 +97,7 @@ static void check_fields(unsigned full) {
     tft_st_begin(full|(pass==4?0:2),pass==3,rows);
     assert(st_field==parity);
     unsigned start=pixel_writes;
-    for (unsigned first=0;first<h;first+=STRIP_ROWS) {
+    for (unsigned first=0;first<h;first+=st_strip_span()) {
       for (unsigned i=0;i<w*STRIP_ROWS;++i) px[i]=pass==1?0xff0000:pass==2?0x00ff00:0x0000ff;
       tft_st_strip(px,rows,first,0);
     }

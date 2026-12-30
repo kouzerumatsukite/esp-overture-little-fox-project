@@ -554,11 +554,8 @@ void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int can
   const unsigned left=st_full?0:16, top_y=st_full?0:48;
   if (!first && st_field<0) window(left,top_y,width,height);
   for (unsigned j=0;j<STRIP_ROWS;++j) {
-    unsigned y=first+j;
-    if (st_field>=0) {
-      if ((int)(y&1)!=st_field) continue;
-      window(left,top_y+y,width,1);
-    }
+    unsigned y=st_strip_first(first)+(j<<(st_field>=0));
+    if (st_field>=0) window(left,top_y+y,width,1);
     const uint32_t *line=canvas ? px+W*(st_full?(6*y+3)/16:y) : px+j*width;
     for (unsigned x=0;x<width;x+=32) {
       uint32_t fifo[16];
@@ -573,7 +570,7 @@ void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int can
       go(64); demo_poll();
     }
   }
-  if (first+STRIP_ROWS==height) {
+  if (first+st_strip_span()==height) {
     idle();
     ++tft_updates;
     if (st_field!=0) ++tft_shown;

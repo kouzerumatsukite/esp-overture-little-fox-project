@@ -71,7 +71,6 @@ static int world_x(int x) { return st_full ? ST_VIEW_X+(6*x+3)/16 : x; }
 static int world_y(int y) { return st_full ? (6*y+3)/16 : y; }
 static int project_y(int y) { return st_full ? (8*y+1)/3 : y; }
 static int camera_center(void) { return st_full ? (64-ST_VIEW_X)*8/3 : 64; }
-static int skip_row(int y) { return st_field>=0 && (y&1)!=st_field; }
 #else
 static int world_x(int x) { return x/5+ILI_VIEW_X; }
 static int world_y(int y) { return y/5; }
@@ -249,7 +248,7 @@ static inline uint32_t shade(uint32_t old,uint32_t c,int light,int white,int opa
 #endif
   return rgb888_paint(old,c,light,white,opacity);
 }
-static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0, int y1) {
+static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0, int y1, int step) {
   FilterImage a = {0};
   __builtin_memcpy(&a, q->source, sizeof q->source);
 #if DOUBLE_ART
@@ -283,9 +282,9 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
   if (!filter_mode && a.art && !a.alive && !a.mirror) {
     int previous=-1;
     Row line={0};
-    for (int y=y0; y<y1; ++y, v+=q->dv, px+=STRIP_WIDTH) {
+    for (int y=y0; y<y1; y+=step, v+=step*q->dv, px+=STRIP_WIDTH) {
       int j=v>>16;
-      if (skip_row(y) || j<a.min_y || (unsigned)j>=(unsigned)a.h) continue;
+      if (j<a.min_y || (unsigned)j>=(unsigned)a.h) continue;
       if (previous!=j) { line=row_of(a.art,a.frame,j); previous=j; }
       if (!line.wide) continue;
       int u=q->u, origin=a.origin;
@@ -304,10 +303,7 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
     return;
   }
 #endif
-  for (int y=y0; y<y1; ++y, v+=q->dv, px+=STRIP_WIDTH) {
-#if ST_STRIPS
-    if (skip_row(y)) continue;
-#endif
+  for (int y=y0; y<y1; y+=step, v+=step*q->dv, px+=STRIP_WIDTH) {
     int u=q->u;
     for (int x=d->l; x<d->r; ++x, u+=q->du) {
       if (!(x&31)) demo_poll();
@@ -334,6 +330,13 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
   }
 }
 static void render_commands(DemoPixel *px,int first,int count,unsigned start,unsigned limit,int saved) {
+  // Single-row transition reads can come from either source parity.
+#if ST_STRIPS
+  const int packed=count>1 && st_field>=0;
+#else
+  const int packed=0;
+#endif
+  const int step=1+packed;
   for (unsigned at=start;at<limit;) {
     Draw d;
 #if CAMERA_STRIPS
@@ -354,7 +357,8 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #if ST_STRIPS
     d.l=most(0,d.l);d.r=least(STRIP_WIDTH,d.r);
 #endif
-    const int y0=most(first,d.t), y1=least(first+count,d.b);
+    const int top=most(first,d.t), y1=least(first+count*step,d.b);
+    const int y0=top+((top-first)&packed);
     if (d.kind==POINTS) {
       const unsigned end=at+d.v;
       for (;at<end;at+=4) {
@@ -365,16 +369,17 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #endif
         if (!(at&255)) demo_poll();
 #if CAMERA_STRIPS
-        for (int y=most(first,theatre_y(edge_y(j),scale)); y<least(y1,theatre_y(edge_y(j+1),scale)); ++y)
+        const int begin=most(first,theatre_y(edge_y(j),scale));
+        for (int y=begin+((begin-first)&packed); y<least(y1,theatre_y(edge_y(j+1),scale)); y+=step)
           for (int x=theatre_x(edge_x(i),scale);x<theatre_x(edge_x(i+1),scale);++x) {
 #else
         for (int y=most(first,edge_y(j)); y<least(y1,edge_y(j+1)); ++y)
           for (int x=edge_x(i); x<edge_x(i+1); ++x) {
 #endif
 #if ST_STRIPS
-            if (skip_row(y) || (unsigned)x>=(unsigned)STRIP_WIDTH) continue;
+            if ((unsigned)x>=(unsigned)STRIP_WIDTH) continue;
 #endif
-            DemoPixel *p=px+STRIP_WIDTH*(y-first)+x;
+            DemoPixel *p=px+STRIP_WIDTH*((y-first)>>packed)+x;
             *p=PIX_ADD(*p,light);
           }
       }
@@ -395,17 +400,14 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #else
         __builtin_memcpy(&q,commands+at,sizeof q);
 #endif
-        paint_texture(px+STRIP_WIDTH*(y0-first),&d,&q,y0,y1);
+        paint_texture(px+STRIP_WIDTH*((y0-first)>>packed),&d,&q,y0,y1,step);
       }
       at += sizeof(Texture);
       continue;
     }
-    for (int y=y0; y<y1; ++y) {
+    for (int y=y0; y<y1; y+=step) {
       demo_poll();
-#if ST_STRIPS
-      if (skip_row(y)) continue;
-#endif
-      DemoPixel *out=px+STRIP_WIDTH*(y-first);
+      DemoPixel *out=px+STRIP_WIDTH*((y-first)>>packed);
 #if CAMERA_STRIPS
 #if ST_STRIPS
       const int j=screen && st_full ? ((y-screen+1)*4+2)/5 : most(0,least(H-1,world_y(theatre_source_y(y,scale))));
@@ -481,25 +483,24 @@ static uint32_t native_mix(uint32_t a,uint32_t b,int x,int y,unsigned kind,int p
 #endif
 void demo_strip(DemoPixel *px,int first) {
 #if CAMERA_STRIPS
+#if ST_STRIPS
+  first=st_strip_first(first);
+  const int step=1+(st_field>=0);
+#else
+  const int step=1;
+#endif
   if(saved_kind){
 #if DOUBLE_ART
     transition_active=1;
 #endif
     if(saved_kind==FALL || saved_kind==RISE){
       int e=smooth(saved_progress),d=project_y(e*H>>8);
-      for(int j=0;j<STRIP_ROWS;++j){int y=first+j,src,from_old;
+      for(int j=0;j<STRIP_ROWS;++j){int y=first+j*step,src,from_old;
         if(saved_kind==FALL){from_old=y<STRIP_HEIGHT-d;src=from_old?y+d:y-STRIP_HEIGHT+d;}
         else{from_old=y>=d;src=from_old?y-d:y+STRIP_HEIGHT-d;}
         DemoPixel *o=px+STRIP_WIDTH*j;
         for(int x=0;x<STRIP_WIDTH;++x)o[x]=0;
-#if ST_STRIPS
-        if(skip_row(y)) continue;
-        int field=st_field; st_field=-1; // source and destination parity may differ
-#endif
         render_commands(o,src,1,0,from_old?saved_used:new_end,from_old);
-#if ST_STRIPS
-        st_field=field;
-#endif
         if(saved_kind==RISE){int mist=most(0,16-size_of(world_y(y)-world_y(d)))*(128-size_of(e-128))/9;for(int x=0;x<STRIP_WIDTH;++x)o[x]=PIX_MIX_GRAY(o[x],235,mist,256);}
       }
     }else{
@@ -507,7 +508,7 @@ void demo_strip(DemoPixel *px,int first) {
       for(unsigned i=0;i<STRIP_WIDTH*STRIP_ROWS;++i)px[i]=previous[i]=0;
       render_commands(previous,first,STRIP_ROWS,0,saved_used,1);
       render_commands(px,first,STRIP_ROWS,0,new_end,0);
-      for(int j=0;j<STRIP_ROWS;++j){demo_poll();for(int x=0;x<STRIP_WIDTH;++x){unsigned i=j*STRIP_WIDTH+x;px[i]=native_mix(previous[i],px[i],world_x(x),world_y(first+j),saved_kind,saved_progress);}}
+      for(int j=0;j<STRIP_ROWS;++j){demo_poll();for(int x=0;x<STRIP_WIDTH;++x){unsigned i=j*STRIP_WIDTH+x;px[i]=native_mix(previous[i],px[i],world_x(x),world_y(first+j*step),saved_kind,saved_progress);}}
     }
     render_commands(px,first,STRIP_ROWS,new_end,used,0);
 #if DOUBLE_ART

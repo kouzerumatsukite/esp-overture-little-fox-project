@@ -41,6 +41,9 @@ extern int st_field; // -1 progressive, otherwise physical row parity
 #define STRIP_WIDTH (st_full ? 160 : 128)
 #define STRIP_HEIGHT (st_full ? 128 : 48)
 #define STRIP_ROWS 8
+// A field packs eight alternating physical rows into the same scratch space.
+static inline int st_strip_span(void) { return STRIP_ROWS << (st_field>=0); }
+static inline int st_strip_first(int y) { return y+(st_field==1); }
 #define STRIP_WORDS (160*STRIP_ROWS*2)
 #define OVERLAY_CENTER (st_full ? 35 : 1)
 #else
