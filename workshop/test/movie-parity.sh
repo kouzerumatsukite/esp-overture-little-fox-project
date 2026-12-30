@@ -10,8 +10,9 @@ export PC=1 SANITIZE=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ASAN_OPT
 for movie in 0 1; do
   OUT_DIR="$tmp/$movie" MOVIE=$movie ./build.sh >"$tmp/build-$movie.log" 2>&1 || { cat "$tmp/build-$movie.log"; exit 1; }
   if [ "$movie" = 1 ]; then
-    node workshop/test/movie-bounds.mjs "$tmp/$movie/overture/host" "$tmp/$movie/overture/overture.tlfsmovie"
+    MOVIE_FIXTURE_OUT="$tmp/fixture.tlfsmovie" node workshop/test/movie-bounds.mjs "$tmp/$movie/overture/host" "$tmp/$movie/overture/overture.tlfsmovie"
     if [ "${BILINEAR:-0}" = 0 ] && [ "${AA:-0}" = 0 ]; then
+      node workshop/test/movie-check.mjs "$tmp/$movie/overture/host" "$tmp/$movie/overture/overture.tlfsmovie" "$tmp/fixture.tlfsmovie"
       gcc -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined -Iengine engine/tlfs-source.c workshop/test/tlfs-source.c -o "$tmp/tlfs-source"
       "$tmp/tlfs-source" "$tmp/$movie/overture/overture.tlfsmovie"
       gcc -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined -Iengine engine/tlfs-source.c engine/tlfs-cache.c workshop/test/tlfs-cache.c -o "$tmp/tlfs-cache"

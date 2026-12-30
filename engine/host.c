@@ -12,6 +12,30 @@
 extern const uint32_t movie_pack[], movie_pack_bytes;   // the movie inside, made by studio/export-movie.mjs --c
 #endif
 void demo_poll(void) {}
+#if MOVIE
+// host --check FILE [--fail-read N]: the checks of movie_open() on the file in memory, and the same checks through a reader of
+// 256 bytes at a time (movie_check_source(), as for a file on LittleFS), whose Nth read fails if N is given. Prints both verdicts.
+// Exit 0: both accept; 1: both refuse with the same verdict; 3: they disagree; 2: the file cannot be read.
+typedef struct { FILE *f; uint32_t calls, fail; } CheckFile;
+static int check_read(void *ctx, uint32_t at, void *to, uint32_t n) {
+  CheckFile *k = ctx;
+  if (++k->calls == k->fail) return 0;
+  return !fseek(k->f, (long)at, SEEK_SET) && fread(to, 1, n, k->f) == n;
+}
+static int check_movie(const char *name, uint32_t fail) {
+  FILE *f = fopen(name, "rb"); long n; uint32_t *w = NULL;
+  if (!f || fseek(f, 0, SEEK_END) || (n = ftell(f)) <= 0 || (unsigned long)n > UINT32_MAX || fseek(f, 0, SEEK_SET) ||
+      !(w = malloc((size_t)n)) || fread(w, 1, (size_t)n, f) != (size_t)n) { if (f) fclose(f); free(w); fprintf(stderr, "movie: cannot read %s\n", name); return 2; }
+  const uint32_t mapped = fail ? MOVIE_BAD_READ : movie_open(w, (uint32_t)n), mapped_line = fail ? 0 : movie_fail_line;
+  CheckFile k = {f, 0, fail}; TlfsSource src = {&k, check_read, (uint32_t)n}; uint8_t scratch[TLFS_READ_CHUNK]; uint32_t reads = 0;
+  const uint32_t streamed = movie_check_source(&src, scratch, &reads), streamed_line = movie_fail_line;
+  printf("mapped: %s (line %u)\nstreamed: %s (line %u), %u reads of at most %u bytes\n", movie_error(mapped), mapped_line,
+         movie_error(streamed), streamed_line, reads, TLFS_READ_CHUNK);
+  fclose(f); free(w);
+  if (fail) return streamed == MOVIE_BAD_READ ? 1 : 3;
+  return mapped != streamed || mapped_line != streamed_line ? 3 : mapped ? 1 : 0;
+}
+#endif
 int main(int c, char **a) {
   static Player p; static int32_t mix[SIDES][AUDIO_BLOCK]; static uint8_t px[W * H] __attribute__((aligned(4))); static uint32_t rows[16][4]; static Planes shown;
 #if MOVIE
@@ -19,6 +43,7 @@ int main(int c, char **a) {
   // Development only until R2 finishes validation. Keep the external package
   // alive throughout playback, exactly like the embedded movie.
   const uint32_t *pack = movie_pack; uint32_t bytes = movie_pack_bytes;
+  if (c > 2 && !strcmp(a[1], "--check")) return check_movie(a[2], c > 4 && !strcmp(a[3], "--fail-read") ? (uint32_t)strtoul(a[4], 0, 10) : 0);
   if (c > 1 && !strcmp(a[1], "--movie")) {
     if (c < 6) { fprintf(stderr, "host --movie FILE VIDEO SOUND PLANES [FROM TO]\n"); return 2; }
     FILE *f = fopen(a[2], "rb"); long n;

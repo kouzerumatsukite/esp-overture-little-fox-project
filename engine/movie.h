@@ -100,8 +100,14 @@ extern const uint32_t angle_map[];                        // tables of the firmw
 // Opens a movie that lies in memory or mapped flash (aligned to 4 bytes) and points everything above at it. 0 if it can be played,
 // otherwise one of these, and nothing has changed.
 enum { MOVIE_OK, MOVIE_BAD_SIZE, MOVIE_BAD_MAGIC, MOVIE_BAD_VERSION, MOVIE_BAD_HEADER, MOVIE_BAD_CHECKSUM, MOVIE_BAD_DIRECTORY, MOVIE_BAD_SECTION,
-  MOVIE_MISSING_SECTION, MOVIE_BAD_RECORD, MOVIE_BAD_ROLE, MOVIE_BAD_SONG, MOVIE_TOO_BIG, MOVIE_ERRORS };
+  MOVIE_MISSING_SECTION, MOVIE_BAD_RECORD, MOVIE_BAD_ROLE, MOVIE_BAD_SONG, MOVIE_TOO_BIG, MOVIE_BAD_READ, MOVIE_ERRORS };
 uint32_t movie_open(const uint32_t *words, uint32_t bytes);
+// The same checks as movie_open(), for a movie that is not in memory (a file on LittleFS): it reads through src, 256 bytes at a
+// time into scratch, binds nothing and changes nothing. reads (may be 0): how many times it called src. A failed read refuses
+// the movie (MOVIE_BAD_READ). movie_fail_line: the line of engine/movie-validate.h whose rule refused the last movie, 0 if none.
+#include "tlfs-source.h"
+uint32_t movie_check_source(const TlfsSource *src, uint8_t scratch[TLFS_READ_CHUNK], uint32_t *reads);
+extern uint32_t movie_fail_line;
 void show_forget(void);                                   // engine/show.c
 const char *movie_error(uint32_t code);
 #endif
