@@ -1,7 +1,7 @@
 name: Compiled true-color movie prototype
 on:
   pull_request:
-    paths: ['overture/color_asset.py','overture/gen.py','engine/color332.h','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
+    paths: ['workshop/test/detail-check.c','overture/double_art.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
   workflow_dispatch:
     inputs:
       full_show:
@@ -39,10 +39,14 @@ jobs:
           PYTHONPATH=overture python workshop/test/color-asset-check.py
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/color-filter
           /tmp/color-filter
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer workshop/test/detail-check.c -o /tmp/detail-check
+          /tmp/detail-check
       - name: Build and render
         run: |
           mkdir -p media
           target="${{ matrix.target }}"
+          out=build/color
+          if [ "$target" = ili9341 ]; then out=build/double; fi
           if [ "$target" = pc ]; then
             PC=1 COLOR_ART=1 ./build.sh | tee media/build.log
             build/color/overture/host color.raw audio.raw 0 20 30
@@ -62,16 +66,26 @@ jobs:
           else
             git -C espemu apply ../workshop/test/espemu-panel.patch
             make -C espemu -j2
-            COLOR_ART=1 BILINEAR=1 AA=2 TFT_FILTER=1 TFT_MONITOR=1 TFT="$target" FRAME_PROFILE=1 ./build.sh | tee media/build.log
-            python -c "from pathlib import Path; import sys; b=Path(sys.argv[1]).read_bytes(); assert len(b)<=4194304; Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))" "build/color/overture-demo-$target.bin"
+            COLOR_ART=1 TFT_MONITOR=1 TFT="$target" FRAME_PROFILE=1 ./build.sh | tee media/build.log
+            python -c "from pathlib import Path; import sys; b=Path(sys.argv[1]).read_bytes(); assert len(b)<=4194304; Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))" "$out/overture-demo-$target.bin"
             if [ "$target" = st7735 ]; then size=128x160; flip=(--tft-flip y); else size=240x320; flip=(); fi
+            cp "$out/overture-demo-$target.bin" media/
             seconds=${{ inputs.full_show && 182 || 24 }}
-            espemu/build/esp8266emu --quiet --flash flash.bin --no-stdin --speed 0 --max-seconds "$seconds" --uart-log media/uart.txt --tft-controller "$target" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out media/panel.ppm "${flip[@]}" > media/emu.log 2>&1
+            run_panel() {
+              espemu/build/esp8266emu --quiet --flash flash.bin --no-stdin --speed 0 \
+                --tft-controller "$target" --st7735-cs 15 --st7735-dc 5 \
+                --st7735-size "$size" "${flip[@]}" "$@"
+            }
+            run_panel --max-seconds "$seconds" --uart-log media/uart.txt --st7735-out media/panel.ppm > media/emu.log 2>&1
             grep -F 'TFT CPU ' media/uart.txt
             python workshop/test/panel-video.py "$target" "$seconds"
-            if grep -F 'CRASH ' media/uart.txt media/emu.log; then exit 1; fi
+            run_panel --max-seconds 12 --script workshop/test/control-input.txt --uart-log media/controls.txt > media/controls.log 2>&1
+            for state in 'AA=0 bilinear=0 pause=0' 'AA=0 bilinear=1 pause=1' 'AA=1 bilinear=1 pause=1' 'AA=0 bilinear=0 pause=1' 'pause=0 restart' 'Speaker restored'; do
+              grep -F "$state" media/controls.txt
+            done
+            if grep -F 'CRASH ' media/*.txt media/*.log; then exit 1; fi
           fi
-          cp build/color/overture/color-assets.json media/
+          cp "$out/overture/color-assets.json" media/
       - uses: actions/upload-artifact@v6
         if: always()
         with:

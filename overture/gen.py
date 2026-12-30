@@ -9,6 +9,10 @@ from pack_rows import pack_rows
 from color_asset import encode as color_encode
 COLOR=os.environ.get('COLOR_ART','0')=='1'
 color_report=[]
+double = None
+if os.environ.get('DOUBLE_ART') == '1':
+    from double_art import DoubleArt
+    double = DoubleArt()
 def texels(n,v,k):
     if COLOR: return color_encode(n,here,v,k,color_report)
     return (np.round(k*15).astype(int)<<4|np.round(v*15).astype(int)).astype(np.uint8),None,None
@@ -57,6 +61,8 @@ for n in PARTS:
         q=b[:,i*w:(i+1)*w]; ys,xs=np.where(q>15); x0,y0,x1,y1=(xs.min(),ys.min(),xs.max()+1,ys.max()+1) if len(xs) else (0,0,0,0)
         if x1==x0: frames.append(None); continue          # no sweat in this one
         frames.append({'data':as_bytes(q[y0:y1,x0:x1]),'x':int(x0),'y':int(y0),'w':int(x1-x0),'h':int(y1-y0)})
+    if double:
+        double.add(n,k,f,pal,[(q['x'],q['y'],q['w'],q['h']) if q else (0,0,0,0) for q in frames])
     content['parts'].append({'name':n,'frames':frames,**({'palette':pal,'her':her} if COLOR else {})})
 J=json.load(open(here+'/joints.json')); byte=lambda q:q&255
 for n,j in J.items():
@@ -79,6 +85,8 @@ for n in names:
         q=b[:,i*w:(i+1)*w]; ys,xs=np.where(q>0); x0,y0,x1,y1=(xs.min(),ys.min(),xs.max()+1,ys.max()+1) if len(xs) else (0,0,0,0); q=q[y0:y1,x0:x1]; key=(q.shape,q.tobytes())
         if key not in had: had[key]=at; cut.append(q.ravel()); at+=q.size
         boxes+=[had[key],int(x0)|int(x1-x0)<<16,int(y0)|int(y1-y0)<<16]
+    if double:
+        double.add(n,k,f,pal,[(x&65535,y&65535,x>>16,y>>16) for x,y in zip(boxes[1::3],boxes[2::3])])
     b=np.concatenate(cut)
     if os.environ.get('PACK_ROWS','1') != '0':
         packed,boxes=pack_rows(b.tobytes(),boxes)
@@ -153,6 +161,9 @@ def emit(text,n): global size; out.append(text); size+=n
 if COLOR:
     head[0]=head[0].replace('w, h, frames; } Art','w, h, frames; const uint32_t *palette; } Art').replace('x, y, w, h; } Part','x, y, w, h; const uint32_t *palette, *her; } Part')
     with open(out_dir+'/color-assets.json','w') as f: json.dump(color_report,f,indent=2)
+if double:
+    double.write(out_dir)
+    head[0]=head[0].replace('*palette; } Art','*palette, *detail; } Art').replace('*her; } Part','*her; uint32_t detail; } Part')
 def palette(name,p):
     if p is None: return '0'
     t,s=words(name,np.asarray(p,dtype='<u2').view(np.uint8)); emit(t,s); return name
@@ -160,8 +171,9 @@ for p in content['parts']:
     c=p['name'].replace('-','_'); table=[]
     extra=', '+palette(c+'_palette',p.get('palette'))+', '+palette(c+'_her',p.get('her')) if COLOR else ''
     for i,q in enumerate(p['frames']):
-        if q is None: table.append('{0, 0, 0, 0, 0'+(', 0, 0' if COLOR else '')+'}'); continue
-        t,s=words(f'{c}_data{i}',np.frombuffer(q['data'],np.uint8)); emit(t,s); table.append(f'{{{c}_data{i}, {q["x"]}, {q["y"]}, {q["w"]}, {q["h"]}{extra}}}')
+        detail = ', '+str(double.offsets.get((p['name'],i),0))+'u' if double else ''
+        if q is None: table.append('{0, 0, 0, 0, 0'+(', 0, 0' if COLOR else '')+detail+'}'); continue
+        t,s=words(f'{c}_data{i}',np.frombuffer(q['data'],np.uint8)); emit(t,s); table.append(f'{{{c}_data{i}, {q["x"]}, {q["y"]}, {q["w"]}, {q["h"]}{extra}{detail}}}')
     out.append(f'const Part {c}[] FLASH = {{{", ".join(table)}}};\n'); head.append(f'extern const Part {c}[];\n')
 for j in content['joints']:
     c=j['name'].replace('-','_')
@@ -169,13 +181,18 @@ for j in content['joints']:
     out.append(f'const uint32_t {c}[] FLASH = {{{", ".join("0x%xu"%v for v in j["words"])}}};\n'); head.append(f'extern const uint32_t {c}[];   // two words for each picture: tail and scarf, head and halo. Each is x, and y in half dots\n')
 for a in content['arts']:
     n=a['name']; c=n.replace('-','_')
+    if double:
+        offsets=[double.offsets.get((a.get('same',n),i),0) for i in range(a.get('frames',FRAMES.get(n,1)))]
+        text,count=words(c+'_detail',np.array(offsets,dtype='<u4').view(np.uint8))
+        emit(text,count)
+    detail=', '+c+'_detail' if double else ''
     if 'same' in a:
         w,h=art[n]; p=a['same'].replace('-','_'); f=FRAMES[a['same']]
         src=next(q for q in content['arts'] if q['name']==a['same']); extra=', '+(p+'_palette' if src.get('palette') is not None else '0') if COLOR else ''
-        out.append(f'const Art {c} FLASH = {{{p}_data, {p}_boxes, {w}, {h}, {f}{extra}}};\n'); head.append(f'extern const Art {c};\n'); continue
+        out.append(f'const Art {c} FLASH = {{{p}_data, {p}_boxes, {w}, {h}, {f}{extra}{detail}}};\n'); head.append(f'extern const Art {c};\n'); continue
     out.append(f'static const uint32_t {c}_boxes[] FLASH = {{{", ".join("0x%xu"%q for q in a["boxes"])}}};\n'); size+=len(a['boxes'])*4
     extra=', '+palette(c+'_palette',a.get('palette')) if COLOR else ''
-    t,s=words(c+'_data',np.frombuffer(a['data'],np.uint8)); emit(t,s); out.append(f'const Art {c} FLASH = {{{c}_data, {c}_boxes, {a["w"]}, {a["h"]}, {a["frames"]}{extra}}};\n'); head.append(f'extern const Art {c};\n')
+    t,s=words(c+'_data',np.frombuffer(a['data'],np.uint8)); emit(t,s); out.append(f'const Art {c} FLASH = {{{c}_data, {c}_boxes, {a["w"]}, {a["h"]}, {a["frames"]}{extra}{detail}}};\n'); head.append(f'extern const Art {c};\n')
 def table(name,b):
     t,s=words(name,np.frombuffer(b,np.uint8)); emit(t.replace('static ','',1),s); head.append(f'extern const uint32_t {name}[];\n')
 table('sine_words',T['sine_words']); head.pop()

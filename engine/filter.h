@@ -13,6 +13,9 @@
 #endif
 enum { FILTER_LINEAR = 1, FILTER_AA = 2 };
 #define FILTER_DEFAULT ((BILINEAR ? FILTER_LINEAR : 0) | (AA ? FILTER_AA : 0))
+#if SERIAL_CONTROL
+extern uint32_t filter_mode;
+#endif
 // Accumulate premultiplied light, not straight luminance: transparent texels
 // must not pull the colour towards black. Each sample contributes weight 256.
 #if COLOR_ART

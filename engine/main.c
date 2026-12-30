@@ -4,6 +4,9 @@
 #include "board.h"
 #if TFT
 #include "tft.h"
+#if DOUBLE_ART
+#include "detail.h"
+#endif
 #else
 #include "grey.h"
 #include "oled.h"
@@ -47,11 +50,49 @@ static uint32_t pa, pd;
 static uint32_t seq;
 #endif                                  // since the show began
 static void start(void) { block = 0; player_start(&player, show_song(0), AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
+#if SERIAL_CONTROL
+#include "filter.h"
+static uint32_t serial_on, pause_requested, paused, restart_requested;
+static void button(void);
+static void controls(void) {
+  // Change sampling only between pictures. Drain at most one FIFO per turn.
+  for (unsigned i = 0; serial_on && i < 128 && (REG(0x01C) & 255u); ++i) {
+    const char key = (char)REG(0x000);
+    switch (key) {
+      case 'a': filter_mode ^= FILTER_AA; break;
+      case 'b': filter_mode ^= FILTER_LINEAR; break;
+      case 'n': filter_mode = 0; break;
+      case 'p': pause_requested ^= 1; break;
+      case 'r': restart_requested = 1; pause_requested = 0; break;
+      case '?': break;
+      default: continue;
+    }
+    print("AA="); print_number(!!(filter_mode & FILTER_AA),1);
+    print(" bilinear="); print_number(filter_mode & FILTER_LINEAR,1);
+    print(" pause="); print_number(pause_requested,1);
+    if (restart_requested) print(" restart");
+    print("\r\n");
+  }
+}
+#endif
 static void sound(void) {                               // a quarter of a block at a time: sixteen voices take a while
   static uint32_t quarter;
   uint32_t *out = audio_next_buffer();
   if (!out) return;
   const uint32_t from = cycles();
+#if SERIAL_CONTROL
+  if (!quarter) {
+    if (restart_requested) {
+      restart_requested = 0;
+      silence = 0;
+      start();
+    }
+    paused = pause_requested;
+  }
+  if (paused) {
+    for (uint32_t i = 0; i < AUDIO_BLOCK / 4u; ++i) mix[0][quarter * (AUDIO_BLOCK / 4u) + i] = 0;
+  } else
+#endif
   if (silence) {
     for (uint32_t i = 0; i < AUDIO_BLOCK / 4u; ++i) mix[0][quarter * (AUDIO_BLOCK / 4u) + i] = 0;
   } else {
@@ -65,11 +106,17 @@ static void sound(void) {                               // a quarter of a block 
   }
   if (++quarter == 4u) {
     quarter = 0;
-    if (silence) { if (!--silence) start(); else now.row256 = NOTHING; }
-    else {
-      sync_note(&now, &player);
-      if (player.ended && now.ms > DEMO_MS) silence = 200;   // and again
+#if SERIAL_CONTROL
+    if (!paused) {
+#endif
+      if (silence) { if (!--silence) start(); else now.row256 = NOTHING; }
+      else {
+        sync_note(&now, &player);
+        if (player.ended && now.ms > DEMO_MS) silence = 200;
+      }
+#if SERIAL_CONTROL
     }
+#endif
     audio_encode(out, mix);
     notes[audio_written() % NOTES] = now;
     audio_commit();
@@ -91,6 +138,16 @@ void demo_poll(void) {                                  // the panel first; soun
   pd += cycles() - t;
 #endif
 #if COLOR_ART
+  // A filtered picture can outlast a complete button press.
+#if SERIAL_CONTROL
+  static uint32_t last_button;
+  const uint32_t poll_at = cycles();
+  if (poll_at - last_button >= 10000u * CPU_MHZ) {
+    last_button = poll_at;
+    button();
+    uart_pump();
+  }
+#endif
   // Only audio_next_buffer refreshes DMA progress. A filtered frame may
   // outlast the queue, so service audio even during a busy transfer.
   sound();
@@ -114,8 +171,24 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
   const uint32_t pressed = board_button(), at = cycles();
 #if TFT
   if (!pressed && down && armed && at - since > 30000u * CPU_MHZ) {
-    tft_set_look(tft_look + 1u);
-    print("  colours: "); print(tft_look_names[tft_look]); print("\r\n");
+#if SERIAL_CONTROL
+    if (at - since >= 800000u * CPU_MHZ) {
+      serial_on ^= 1;
+      if (serial_on) {
+        REG(0x814) = 1u << 7; // GPIO3 as U0RXD, pull-up
+        for (unsigned i=0; i<128 && (REG(0x01C)&255u); ++i) (void)REG(0x000);
+        print("USB 115200: a AA, b bilinear, n nearest, p pause/resume, r restart, ? status\r\n");
+      } else {
+        REG(0x814) = (REG(0x814) & ~0x130u) | 0x10u;
+        pause_requested = 0;
+        print("Speaker restored\r\n");
+      }
+    } else
+#endif
+    {
+      tft_set_look(tft_look + 1u);
+      print("  colours: "); print(tft_look_names[tft_look]); print("\r\n");
+    }
   }
 #else
   if (!pressed && down && armed && at - since > 30000u * CPU_MHZ) {
@@ -154,6 +227,9 @@ void main_loop(void) {
 #endif
 #if TFT
   print(", a demo for ESP8266 and a colour TFT (" TFT_NAME "), no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = other colours.\r\n");
+#if SERIAL_CONTROL
+  print("Hold FLASH 0.8 s and release to switch speaker / USB controls.\r\n");
+#endif
   tft_start();
   print("TFT: SCK GPIO14 (D5), MOSI GPIO13 (D7), CS GPIO15 (D8), " TFT_PINS "\r\n  colours: ");
   print(tft_look_names[tft_look]); print("\r\n");
@@ -179,13 +255,24 @@ void main_loop(void) {
     const uint32_t frame0 = cycles(), af = pa, df = pd;
 #endif
     demo_poll(); uart_pump(); button();
+#if SERIAL_CONTROL
+    controls();
+#endif
     const uint32_t from = cycles();
 #if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t a0 = pa, d0 = pd;
 #endif
     Sync s = notes[(audio_played() + 2u) % NOTES];      // it will be seen a moment from now
     board_led(DEMO_LED(s));
+#if DOUBLE_ART
+    // Freeze the audio timestamp across the 2x2 sample positions.
+    for (detail_phase=0; detail_phase<4; ++detail_phase) {
+      demo_picture(px, &s);
+      if (detail_phase<3) tft_save_phase(px,detail_phase);
+    }
+#else
     demo_picture(px, &s);
+#endif
     demo_scroller(rows, &s);
     const uint32_t took = cycles() - from;
     if (took > longest) { longest = took; slowest = s.ms / 1000u; }
@@ -193,7 +280,9 @@ void main_loop(void) {
     const uint32_t render = took - (pa - a0) - (pd - d0);
     const uint32_t send0 = cycles(), as = pa, ds = pd;
 #endif
-#if COLOR_ART
+#if DOUBLE_ART
+    tft_show_double(px, rows);
+#elif COLOR_ART
     tft_show_rgb332(px, rows);
 #else
     tft_show(px, rows);

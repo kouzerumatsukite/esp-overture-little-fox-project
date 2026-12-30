@@ -6,8 +6,17 @@
 #include "fox_scene.h"
 #include "acting.h"
 #include "filter.h"
+#ifndef DOUBLE_ART
+#define DOUBLE_ART 0
+#endif
+#if DOUBLE_ART
+#include "detail.h"
+uint32_t detail_phase;
+#endif
 
-#ifdef LIVE
+#if SERIAL_CONTROL
+uint32_t filter_mode = FILTER_DEFAULT;
+#elif defined(LIVE)
 static uint32_t filter_mode;
 void demo_set_filter(uint32_t mode) { filter_mode = mode & 3u; }
 #else
@@ -131,6 +140,11 @@ typedef struct {
 } FilterImage;
 static int32_t filter_dx, filter_dy;                    // fractional authored position (1/256 dot)
 static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
+#if DOUBLE_ART
+  const uint32_t phase = ((x & 1) ^ !!a->mirror) | ((y & 1) << 1);
+  x >>= 1;
+  y >>= 1;
+#endif
   if ((uint32_t)x >= (uint32_t)a->w || y < a->min_y || (uint32_t)y >= (uint32_t)a->h) return 0;
   if (a->mirror) x = a->w - 1 - x;
   if (a->wrap) x = (x + a->origin) % a->wrap;
@@ -141,9 +155,26 @@ static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
     if (y < 0 || x < 0) return 0;
   }
   if (a->part) {
+#if DOUBLE_ART
+    if (a->part->detail) {
+      const uint32_t texel = detail_texel(a->part->detail, a->w*a->h, y*a->w+x, phase);
+      return part_texel(a->part, texel, a->low, a->high, a->her);
+    }
+#endif
     const uint32_t c = byte_at(PART_DATA(a->part), (uint32_t)(y * a->w + x));
     return part_texel(a->part, c, a->low, a->high, a->her);
   }
+#if DOUBLE_ART
+  if (a->frame >= a->art->frames) return 0;
+  const uint32_t base = a->art->detail[a->frame];
+  if (base) {
+    const uint32_t *box = a->art->boxes + a->frame * 3;
+    const uint32_t w = box[1] >> 16, h = box[2] >> 16;
+    const uint32_t u = x - (box[1] & 65535u), v = y - (box[2] & 65535u);
+    if (u >= w || v >= h) return 0;
+    return color_texel(detail_texel(base, w*h, v*w+u, phase), a->art->palette);
+  }
+#endif
   const unsigned slot = (unsigned)y & 3u;
   if (a->tag[slot] != y) { a->tag[slot] = y; a->cache[slot] = row_of(a->art, a->frame, y); }
   return dot_of(&a->cache[slot], x);
@@ -163,7 +194,13 @@ static inline void filtered_sample(FilterImage *a, FilterSum *s, int32_t u, int3
   }
 }
 static inline int filtered_transform(int32_t dx, int32_t dy, int32_t dw, int32_t dh, int32_t w, int32_t h) {
+#if DOUBLE_ART
+  // The four output positions remain distinct even with filtering off.
+  (void)dx; (void)dy; (void)dw; (void)dh; (void)w; (void)h;
+  return 1;
+#else
   return filter_mode && ((dx & 255) || (dy & 255) || dw != w * 256 || dh != h * 256);
+#endif
 }
 static void filtered_image(uint8_t *px, FilterImage *a, int32_t dx, int32_t dy, int32_t dw, int32_t dh,
                            int32_t light, int32_t opacity, uint32_t white, int32_t clip_l, int32_t clip_r) {
@@ -178,15 +215,31 @@ static void filtered_image(uint8_t *px, FilterImage *a, int32_t dx, int32_t dy, 
   const int32_t t = most((dy - pady) >> 8, 0), b = least((dy + dh + pady + 255) >> 8, H);
   if (l >= r || t >= b) return;
   const int32_t du = (int32_t)((int64_t)a->w * 16777216 / dw), dv = (int32_t)((int64_t)a->h * 16777216 / dh);
+#if DOUBLE_ART
+  const int32_t cx = 64 + (detail_phase & 1)*128, cy = 64 + (detail_phase >> 1)*128;
+  const int32_t ox = du / 4, oy = dv / 4;
+  const int32_t u0 = (int32_t)(((int64_t)(l*256+cx-dx)*du)>>7);
+  int32_t v = (int32_t)(((int64_t)(t*256+cy-dy)*dv)>>7);
+  const int32_t step_u = du*2, step_v = dv*2;
+#else
+  const int32_t step_u = du, step_v = dv;
   const int32_t ox = du / 4, oy = dv / 4;
   const int32_t u0 = (int32_t)(((int64_t)(l * 256 + 128 - dx) * du) >> 8);
   int32_t v = (int32_t)(((int64_t)(t * 256 + 128 - dy) * dv) >> 8);
+#endif
   for (unsigned i = 0; i < 4; ++i) a->tag[i] = -1;
-  for (int32_t y = t; y < b; ++y, v += dv) {
+  for (int32_t y = t; y < b; ++y, v += step_v) {
     int32_t u = u0;
-    for (int32_t x = l; x < r; ++x, u += du) {
+    for (int32_t x = l; x < r; ++x, u += step_u) {
 #if COLOR_ART
       if (!(x & 15)) demo_poll();
+#endif
+#if DOUBLE_ART
+      if (!mode) {
+        uint32_t c = sampled_dot(a, u>>16, v>>16);
+        if (c & 240u) px[y*W+x] = rgb332_paint(px[y*W+x],c,light,white,opacity);
+        continue;
+      }
 #endif
       FilterSum sum = {0};
       if (samples == 4u) {
@@ -1262,7 +1315,7 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
   if ((q->repeats & 8u) && !sleeper) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
   const uint32_t frame = (uint32_t)f % a->frames;
   whiten = q->white; veil = 256 - (q->transparent + (q->transparent >> 7));
-  if (filter_mode) { filter_dx = q->repeats & 1u ? 0 : q->x & 255; filter_dy = q->y & 255; }
+  if (filter_mode || DOUBLE_ART) { filter_dx = q->repeats & 1u ? 0 : q->x & 255; filter_dy = q->y & 255; }
   mirror = q->mirror;
   HI(hi_fx = q->x & 255; hi_fy = q->y & 255; if (q->repeats & 1u) hi_fx = 0);
   if (q->repeats & 1u) {
@@ -1275,7 +1328,7 @@ void demo_art(uint8_t *px, const Art *a, const FoxSprite *q) {
   } else if (size == 256) place(px, a, frame, x, y, light);
   else stretch(px, a, frame, x, y, size, size, light);
   whiten = 0; veil = 256; mirror = 0;
-  if (filter_mode) filter_dx = filter_dy = 0;
+  if (filter_mode || DOUBLE_ART) filter_dx = filter_dy = 0;
   HI(hi_fx = hi_fy = 0);
   demo_poll();
 }
@@ -1305,9 +1358,19 @@ static void scene(uint8_t *px, const Sync *s, int32_t b, uint32_t which) {
 }
 // From one scene to the next. Two scenes are too much work for one picture, so every picture draws only one of them anew and takes the
 // other from memory. The more there is to see of a scene, the more often it is its turn: three times out of four, down to once.
-static uint32_t fresh[W * H / 4] SPARE, ahead;          // the new scene as it was drawn last; ahead = its number, 0 = nothing there
+#if !DOUBLE_ART
+static uint32_t fresh[W * H / 4] SPARE;
+#endif
+static uint32_t ahead;          // the new scene as it was drawn last; ahead = its number, 0 = nothing there
 static void copy(uint32_t *to, const uint32_t *from) { for (uint32_t i = 0; i < W * H / 4u; ++i) to[i] = from[i]; }
 static void change_scene(uint8_t *px, const Sync *s, int32_t b, uint32_t was_, uint32_t part, uint32_t kind, int32_t p) {
+#if DOUBLE_ART
+  // Recompute both sides for this phase, so a cut never mixes two phases.
+  scene(px, s, b, was_);
+  copy(old, (const uint32_t *)(void *)px);
+  scene(px, s, b, part);
+  change(px, kind, p, 0);
+#else
   static int32_t turn;
   uint32_t *const words = (uint32_t *)(void *)px;
 #ifdef LIVE
@@ -1335,6 +1398,7 @@ static void change_scene(uint8_t *px, const Sync *s, int32_t b, uint32_t was_, u
   } else turn -= 256;
   scene(px, s, b, part); copy(fresh, words); ahead = part + 1u; demo_poll();
   change(px, kind, p, 0);
+#endif
 }
 static int32_t off(const Sync *s) { return s->row256 >= 0xFFFFFF00u; }   // before the song, and between two times
 void demo_picture(uint8_t *px, const Sync *s) {

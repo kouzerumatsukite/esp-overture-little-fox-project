@@ -19,6 +19,10 @@
 #if TFT_MONITOR
 void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display);
 #endif
+#if DOUBLE_ART
+void tft_save_phase(const uint8_t *px, uint32_t phase);
+void tft_show_double(const uint8_t *px, uint32_t rows[16][4]);
+#endif
 #ifndef TFT_NATIVE
 #define TFT_NATIVE 0
 #endif
