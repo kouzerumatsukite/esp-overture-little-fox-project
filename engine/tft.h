@@ -20,6 +20,8 @@
 void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display);
 #endif
 #if DOUBLE_ART
+uint8_t *tft_masks(void);
+void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned y);
 void tft_save_phase(const uint32_t *px, unsigned phase);
 void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase);
 #endif

@@ -50,6 +50,7 @@ Build with `COLOR_ART=1 TFT=ili9341 ./build.sh` or substitute `st7735`. Both boo
 | `b` | Toggle coverage-weighted bilinear artwork sampling |
 | `d` | Toggle Bayer dithering independently of sampling |
 | `n` | Restore nearest sampling and leave dithering unchanged |
+| `s` | Toggle native strips on double ILI9341 (enabled at boot, nearest only) |
 | `p` | Pause or resume the audio-led timeline |
 | `r` | Restart and resume |
 | `?` | Report the current settings |
@@ -58,13 +59,21 @@ No newline is needed. Playback commands apply at audio block boundaries. The sta
 
 ## Double artwork on ILI9341
 
-The compiled color build writes a 320×240 RGB565 frame. Each frozen timestamp is rendered four times at different sample centers on the same 128×48 RGB888 canvas. For each source row parity, the first horizontal sample is packed to RGB565 and interleaved with the second at transfer. Both passes share a timestamp. During refresh, some rows can still show the previous frame. This produces a 256×96 scene, fitted to 320×120 to retain the authored 2:1 aspect ratio. Text, status and margins use the remaining rows. The converter reads the original Studio WebP files again and downsamples them directly to twice the small dimensions. It derives independent crop bounds and RGBA8888 palettes for the 2× textures. Each of the 466 cropped frame entries uses one byte per texel. The four sample positions are stored consecutively for sequential reads. Alternate character parts have their own indices and palettes. The renderer uses 2× parts directly and retains standard textures for paths that sample at the original resolution. Dialogue, procedural effects and missing-source artwork such as curtains still use legacy detail. Transitions recompute both scenes per phase. The trade-off is substantial CPU cost. Use `ILI_DOUBLE=0` for the earlier single-plane color build in build/color.
+The compiled color build writes a 320×240 RGB565 frame. The scene occupies rows 80–199, preserving the authored aspect ratio. The rest of the display holds captions, status and margins.
+
+In nearest mode the renderer freezes the timestamp, records visible draws once and samples the doubled textures directly at 320×120 panel pixel centers. It composites eight RGB888 rows at a time and applies Bayer dithering on the native grid during transfer. The existing 24 KiB canvas holds 10 KiB of pixels and up to 14 KiB of commands and extra effect maps. The old 12 KiB transfer buffer holds two byte maps for effects such as mist. Strips update top to bottom and the panel can show a partial refresh.
+
+Press `s` over serial to compare against the previous renderer. The `strips` status indicates the preference. AA, bilinear filtering, curtain resampling, scene transitions and plans that exceed the buffers automatically use the original four passes before any strip is sent. That path renders four 128×48 sample planes at a single timestamp, interleaves them and fits 256×96 to the same picture region. Sampling and dithering positions differ between paths.
+
+In an 8,890-frame host replay, 7,996 frames used strips and 894 used the fallback. In a 12-second ESP8266 emulator capture at 160 MHz, mean whole-frame time for timestamps 7.0–10.1 seconds decreased from 263 to 207 ms. These measurements cover the opening and do not predict physical panel speed.
+
+The converter reads the original Studio WebP files again and downsamples them directly to twice the small dimensions. It derives independent crop bounds and RGBA8888 palettes for the 2× textures. Each of the 466 cropped frame entries uses one byte per texel. The four sample positions are stored consecutively for sequential reads. Alternate character parts have their own indices and palettes. The renderer uses 2× parts directly and retains standard textures for paths that sample at the original resolution. Dialogue, procedural effects and missing-source artwork such as curtains still use legacy detail. Transitions recompute both scenes per phase. The trade-off is substantial CPU cost. Use `ILI_DOUBLE=0` for the earlier single-plane color build in build/color.
 
 **Flash warning.** The double image is for a dedicated 4 MiB device. Flashing at offset zero replaces any data in the image range, including overlapping filesystem or TLFS data. Back up existing flash first. This compiled build has no filesystem and cannot be combined with MOVIE=1. The build rejects images extending beyond 0x3f8000.
 
 The 2× bank starts at 0x78000. Omitting unused low-resolution copies makes room for 544 KiB of frequently sampled scenery in the first mapped MiB. The packer keeps each crop on one side of the boundary so the renderer can use aligned mapped reads for a whole crop.
 
-For external flash, the first visible draw of a crop up to 6 KiB loads all four planes into the 24 KiB transition buffer. Up to 24 crops can stay resident across draws and frames. The buffer wraps when full and invalidates overlapping crops. The stage effect and transitions discard those entries before overwriting the buffer. During transitions and for larger external crops, sampling falls back to four 128-byte read lines. The renderer polls audio between 256-byte loads.
+For external flash, the first visible draw of a crop up to 6 KiB loads all four planes into the 24 KiB transition buffer. Up to 24 crops can stay resident across draws and frames. The buffer wraps when full and invalidates overlapping crops. The stage effect and transitions discard those entries before overwriting the buffer. During transitions and for larger external crops, sampling falls back to four 128-byte read lines, one per source plane so adjacent pixels do not evict one another. The renderer polls audio between 256-byte loads.
 
 The tested Xtensa build uses 2,573,056 bytes for the bank and 3,064,576 bytes for the complete image. That leaves 1,096,960 bytes before the last 32 KiB. A separate 561,580-byte OLED artwork copy would fit by size alone. The image does not embed an OLED player or select controllers at runtime.
 

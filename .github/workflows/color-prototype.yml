@@ -1,7 +1,7 @@
 name: Compiled true-color movie prototype
 on:
   pull_request:
-    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
+    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','overture/strips.h','workshop/test/strip-check.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
   workflow_dispatch:
     inputs:
       full_show:
@@ -104,6 +104,11 @@ jobs:
             git -C espemu apply ../workshop/test/espemu-panel.patch
             make -C espemu -j2
             COLOR_ART=1 TFT_MONITOR=1 TFT="$target" FRAME_PROFILE=1 ./build.sh | tee media/build.log
+            if [ "$target" = ili9341 ]; then
+              gcc -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections -DST_PALETTE=3 -DDOUBLE_ART=1 -DCOLOR_ART=1 \
+                -Ioverture -Iengine -Iplayer -I"$out/overture" -Istudio/code workshop/test/strip-check.c -o /tmp/strip-check
+              /tmp/strip-check
+            fi
             python -c "from pathlib import Path; import sys; b=Path(sys.argv[1]).read_bytes(); assert len(b)<=4194304; Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))" "$out/overture-demo-$target.bin"
             if [ "$target" = st7735 ]; then size=128x160; flip=(--tft-flip y); else size=240x320; flip=(); fi
             cp "$out/overture-demo-$target.bin" media/
@@ -120,6 +125,10 @@ jobs:
             for state in 'AA=0 bilinear=0 pause=0' 'AA=0 bilinear=1 pause=1' 'AA=1 bilinear=1 pause=1' 'AA=0 bilinear=0 pause=1' 'pause=0 restart' 'dither=0' 'dither=1' 'Speaker restored'; do
               grep -F "$state" media/controls.txt
             done
+            if [ "$target" = ili9341 ]; then
+              grep -F 'strips=0' media/controls.txt
+              grep -F 'strips=1' media/controls.txt
+            fi
             if grep -F 'CRASH ' media/*.txt media/*.log; then exit 1; fi
           fi
           cp "$out/overture/color-assets.json" media/

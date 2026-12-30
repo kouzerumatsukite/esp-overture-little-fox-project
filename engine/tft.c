@@ -472,6 +472,51 @@ void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(p
 #endif
 
 #if DOUBLE_ART
+// The synchronous ILI path has no pending DMA or queued transfer.
+uint8_t *tft_masks(void) { return (uint8_t *)shown; }
+
+// Direct native strip transfer. The caption and monitor only need one
+// refresh per frame. Margins remain black after the initial screen clear.
+void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
+  uint32_t fifo[16];
+  if (!first) {
+    window(0,0,320,80);
+    for (unsigned y=0; y<80; ++y) for (unsigned x=0; x<320; x+=32) {
+      uint32_t pair=0;
+      for (unsigned k=0; k<32; ++k) {
+        unsigned col=x+k, c=0;
+        if (y>=40) {
+          unsigned u=col*2/5, v=(y-40)*2/5;
+          if ((rows[v][u>>5] >> (31-(u&31))) & 1) c=((words & 255)<<8)|(words>>8);
+        } else if (y>=12 && y<28 && col>=32 && col<288) {
+          if ((monitor_columns[(col-32)/2] >> ((y-12)/2)) & 1) c=65535;
+        }
+        c=((c&255)<<8)|(c>>8);
+        if (k&1) fifo[k>>1]=pair|(c<<16);
+        else pair=c;
+      }
+      idle();
+      for (int i=0; i<16; ++i) SPI_FIFO[i]=fifo[i];
+      go(64);
+      demo_poll();
+    }
+  }
+  window(0,80+first,320,STRIP_ROWS);
+  for (unsigned y=0; y<STRIP_ROWS; ++y) for (unsigned x=0; x<320; x+=32) {
+    for (unsigned k=0; k<32; k+=2) {
+      unsigned a=finish_pixel(*px++,x+k,first+y);
+      unsigned b=finish_pixel(*px++,x+k+1,first+y);
+      fifo[k>>1]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
+    }
+    idle();
+    for (int i=0; i<16; ++i) SPI_FIFO[i]=fifo[i];
+    go(64);
+    demo_poll();
+  }
+  idle();
+  if (first+STRIP_ROWS==120) ++tft_shown;
+}
+
 // Reuse transfer storage for the first phase. No pending asynchronous transfer
 // can own it here: the double renderer drains the panel before returning.
 void tft_save_phase(const uint32_t *px, unsigned phase) {

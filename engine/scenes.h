@@ -25,6 +25,15 @@ typedef struct {
   uint16_t voice_since[16];       // the same for every voice
   uint8_t voice_loud[16];
 } Sync;                             // one for every 10 ms of sound
+#if DOUBLE_ART
+#define STRIP_ROWS 8
+int demo_plan(DemoPixel *px, const Sync *s, uint8_t *scratch);
+void demo_strip(DemoPixel *px, int y);
+int demo_recording(void);
+void demo_box(int l,int t,int r,int b,uint32_t color);
+void demo_background(uint32_t color);
+void demo_fallback(void);
+#endif
 void demo_picture(DemoPixel *px, const Sync *s);        // W * H pixels (luma or RGB888)
 void demo_scroller(uint32_t rows[16][4], const Sync *s);
 void demo_poll(void);             // called every now and then while drawing; sound and display need a hand

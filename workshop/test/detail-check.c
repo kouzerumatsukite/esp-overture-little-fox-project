@@ -51,6 +51,11 @@ int main(void) {
   }
   assert(loads);
 #if DOUBLE_ART
+  // All four planes alias the same direct-mapped slot at 512-byte strides.
+  unsigned initial = loads;
+  for (unsigned x=0;x<64;++x) for (unsigned p=0;p<4;++p)
+    assert(detail_texel(0x100000,512,x,p)==bank[512*p+x]);
+  assert(loads-initial<=4);
   uint32_t pool[128];
   unsigned before = loads;
   assert(detail_acquire(0x50000, 64, 0, 0) == mapped + 0x50000/4);

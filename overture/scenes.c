@@ -241,6 +241,11 @@ static inline void filtered_sample(FilterImage *a, FilterSum *s, int32_t u, int3
     if (f) filter_add(s, sampled_dot(a, x+1, y+1), f*g, light, white);
   }
 }
+#if DOUBLE_ART
+#include "strips.h"
+#else
+#define REQUIRE_CANVAS() ((void)0)
+#endif
 static inline int filtered_transform(int32_t dx, int32_t dy, int32_t dw, int32_t dh, int32_t w, int32_t h) {
 #if DOUBLE_ART
   // The four output positions remain distinct even with filtering off.
@@ -263,6 +268,10 @@ static void filtered_image(DemoPixel *px, FilterImage *a, int32_t dx, int32_t dy
   const int32_t t = most((dy - pady) >> 8, 0), b = least((dy + dh + pady + 255) >> 8, H);
   if (l >= r || t >= b) return;
 #if DOUBLE_ART
+  if (demo_recording()) {
+    record_image(a, dx, dy, dw, dh, light, opacity, white, l, r, t, b);
+    return;
+  }
   prepare_detail(a);
 #endif
   const int32_t du = (int32_t)((int64_t)a->w * 16777216 / dw), dv = (int32_t)((int64_t)a->h * 16777216 / dh);
@@ -470,12 +479,21 @@ static void band(DemoPixel *px, const Art *a, int32_t mid, int32_t bottom, int32
   for (; x < W * 256 + wide / 2; x += wide) stretch(px, a, 0, x >> 8, bottom, size + 1, size, light);
 }
 static void lamp(DemoPixel *px, int32_t cx, int32_t cy, int32_t r, int32_t dark) {   // dark: what is left of the light outside
+#if DOUBLE_ART
+  uint8_t *map=recording ? record_map(LAMP_MAP,0) : 0;
+  if (recording && !map) return;
+#endif
   const int32_t rr = r * r, k = 65536 / rr;
   HI(hi_lamp(cx, cy, r, dark));
   for (int32_t y = 0; y < H; ++y) {
     for (int32_t x = 0; x < W; ++x) {
       const int32_t in = rr - (x - cx) * (x - cx) - (y - cy) * (y - cy) * 2, q = in > 0 ? in * k >> 8 : 0;
-      px[y * W + x] = (DemoPixel)PIX_SCALE(px[y * W + x],dark + ((256 - dark) * least(q * 2, 256) >> 8));
+      const int level=dark + ((256 - dark) * least(q * 2, 256) >> 8);
+#if DOUBLE_ART
+      if (map) map[y*W+x]=256-level;
+      else
+#endif
+      px[y * W + x] = (DemoPixel)PIX_SCALE(px[y * W + x],level);
     }
     demo_poll();
   }
@@ -491,7 +509,7 @@ static void rays(DemoPixel *px, int32_t cx, int32_t cy, uint32_t turn, uint32_t 
       if (dx < 0) a = 32768u - a;
       if (dy < 0) a = 65536u - a;
       const int32_t v = size_of((int32_t)((a * many + turn) & 65535u) - 32768) / 128;   // 0 to 256
-      px[y * W + x] = (DemoPixel)PIX_ADD(px[y * W + x],(clip((v - 100) * 4) * light >> 8));
+      add(px,x,y,(clip((v - 100) * 4) * light >> 8));
       if ((x & 31) == 31) demo_poll();
     }
   }
@@ -653,6 +671,10 @@ static void portrait(DemoPixel *px, int32_t b) {
   const int32_t in = arrive(s, b);
   const int32_t left = on_the_left(s, b);
   const int32_t w = 42, x = left ? -w - 2 + (in * (w + 4) >> 8) : W + 2 - (in * (w + 4) >> 8), y = 4;
+#if DOUBLE_ART
+  if (demo_recording()) rectangle(GRADIENT,x,y,x+w,y+39,24,63,39);
+  else
+#endif
   for (int32_t j = 0; j <= 38; ++j) for (int32_t i = most(0, -x); i < w && x + i < W; ++i) px[(y + j) * W + x + i] = (DemoPixel)PIX_GRAY(24+j);
   HI(hi_box(x, y, x + w, y + 39, 24, 62); hi_done());
   demo_poll();
@@ -664,6 +686,10 @@ static void portrait(DemoPixel *px, int32_t b) {
   else blit(px, s->who == CUTIEDOT ? ART(cutiedot_faces) : ART(friend_faces), s->face, x, y + nod, 256, x0, x1);
   ceiling = 0;
   blit(px, ART(frame_face), s->who == KOUZY ? 0u : s->who == CUTIEDOT ? 1u : 3u, x - 2, y - 2, 256, 0, W);
+#if DOUBLE_ART
+  if (demo_recording()) rectangle(SCALE,x0,45,x1,H,64,0,0);
+  else
+#endif
   for (int32_t i = x0; i < x1; ++i) for (int32_t j = 45; j < H; ++j) px[j * W + i] = (DemoPixel)PIX_SCALE(px[j * W + i],64);
 }
 
@@ -824,6 +850,10 @@ static void flute(DemoPixel *px, const Sync *s, int32_t b, int32_t x, int32_t bo
 static void close_up(DemoPixel *px, const Sync *s, int32_t b) {   // the clarinet is small, so there is a second picture of it
   const int32_t in = smooth(least((b - B(170.3)) * 2, (B(173.8) - b) * 2)), left = W + 2 - (in * 48 >> 8);
   if (in <= 0) return;
+#if DOUBLE_ART
+  if (recording) rectangle(GRADIENT,left,4,left+42,43,20,59,39);
+  else
+#endif
   for (int32_t j = 4; j < 43; ++j) for (int32_t i = left; i < least(left + 42, W); ++i) px[j * W + i] = (DemoPixel)PIX_GRAY(16+j);
   HI(hi_box(left, 4, left + 42, 43, 20, 58); hi_done());
   demo_poll();
@@ -858,6 +888,7 @@ static void petals(DemoPixel *px, const Sync *s, int32_t scroll, int32_t many) {
 // The curtain is closer than the stage, so it grows faster. open: 0 = closed, 256 = tied back.
 static void theatre(DemoPixel *px, int32_t open, int32_t near) {
   if (near >= 256) return;
+  REQUIRE_CANVAS();
   const int32_t z = 256 + near * 350 / 256, inv = 65536 / z, size_ = least(168 * z >> 8, 256), back = 65536 / size_;
   const int32_t down = 5120 * (z - 256) / z * 606 / 350;  // the row of the curtain that is at the top, * 256
   const uint32_t frame = (uint32_t)least(open * 8 >> 8, 7);
@@ -893,17 +924,24 @@ static void ring(DemoPixel *px, int32_t cx, int32_t cy, int32_t age) {   // a ca
   for (int32_t y = 0; y < H; ++y) {
     for (int32_t x = 0; x < W; ++x) {
       const int32_t d = size_of((x - cx) * (x - cx) + (y - cy) * (y - cy) - r * r) / r;
-      if (d < 4) { DemoPixel *o = &px[y * W + x]; *o = (DemoPixel)PIX_ADD(*o,v*(4-d)/4); }
+      if (d < 4) add(px,x,y,v*(4-d)/4);
     }
     demo_poll();
   }
 }
 static void mist(DemoPixel *px, const Sync *s, int32_t thick) {
+#if DOUBLE_ART
+  uint8_t *map=recording ? record_map(MIST_MAP,0) : 0;
+  if (recording && !map) return;
+#endif
   const uint32_t t = s->ms / 20u;
   for (int32_t y = 0; y < H; ++y) {
     const int32_t deep = 60 + y * 4, wave = sn(t + (uint32_t)y * 30u) >> 7;
     for (int32_t x = 0; x < W; ++x) {
       const int32_t m = most(0, deep + ((sn((uint32_t)(x * 9 + wave) + t) + sn((uint32_t)(x * 5 + y * 22) - t * 2u)) >> 9)) * thick >> 8;
+#if DOUBLE_ART
+      if (map) { map[y*W+x]=least(m,240); if (!(x&63)) demo_poll(); continue; }
+#endif
       DemoPixel *o = &px[y * W + x]; *o = (DemoPixel)(
 #if COLOR_ART
       PIX_MIX_GRAY(*o,165,least(m,240),256)
@@ -922,6 +960,10 @@ static int32_t mound(int32_t x) {                        // how high the ground 
   return ((16384 - cs((uint32_t)(k * 1024 / 88))) * 11 + 16384) >> 15;
 }
 static void night_ground(DemoPixel *px, int32_t way_, int32_t y, int32_t light) {
+#if DOUBLE_ART
+  uint8_t *map=recording ? record_map(GROUND_MAP,light) : 0;
+  if (recording && (!map || ART(ground)->palette[0])) { demo_fallback(); return; }
+#endif
   HI(hi_clip(0, -99, W, H); hi_group(light); for (int32_t i = eye.left; i < eye.right; ++i) {
     const int32_t x = way_ + i, k = (x + 88 * 4 + 8) % 88, up = x > 4 && x < 80 ? 0 : (16384 - cs((uint32_t)(k * 1024 / 88))) * 11 / 128;
     hi_image(ART(ground), 0, 0, (int32_t)((uint32_t)(x + 344 * 4 + 200) % ART(ground)->w), 0, 1, (int32_t)ART(ground)->h, EX(i), EY(y) - up * eye.size / 256, eye.size, (int32_t)ART(ground)->h * eye.size, light, 256, 0);
@@ -936,6 +978,13 @@ static void night_ground(DemoPixel *px, int32_t way_, int32_t y, int32_t light) 
       if (i == 64) demo_poll();
       if (deep < 0) continue;
       if (deep != is) { row = row_of(ART(ground), 0, deep); is = deep; }
+#if DOUBLE_ART
+      if (map) {
+        const unsigned offset=across[i]-row.from;
+        if (offset<row.wide) map[j*W+i]=byte_at(row.data,row.at+offset);
+        continue;
+      }
+#endif
       const uint32_t c = dot_of(&row, across[i]);
       if (c > 15u) dab(&px[j * W + i], c, light);
     }
@@ -996,6 +1045,10 @@ static void world_sky(DemoPixel *px, const FoxSprite *q) {
   const Row sky = row_of(ART(hills_day), 0, 0);
 #if COLOR_ART
   const DemoPixel bg=(DemoPixel)rgb888_paint(0,dot_of(&sky,0)|SAMPLE_OPAQUE,at.day*(256-dusk)>>8,0,256);
+#if DOUBLE_ART
+  if (demo_recording()) demo_background(bg);
+  else
+#endif
   for(uint32_t i=0;i<W*H;++i){px[i]=bg;if(!(i&255u))demo_poll();}
 #else
   fill(px, (uint32_t)((int32_t)(dot_of(&sky, 0) & 15u) * 17 * (at.day * (256 - dusk) >> 8) >> 8));
@@ -1418,6 +1471,7 @@ static uint32_t fresh[PICTURE_WORDS] SPARE;
 static uint32_t ahead;          // the new scene as it was drawn last; ahead = its number, 0 = nothing there
 static void copy(uint32_t *to, const uint32_t *from) { for (uint32_t i = 0; i < PICTURE_WORDS; ++i) to[i] = from[i]; }
 static void change_scene(DemoPixel *px, const Sync *s, int32_t b, uint32_t was_, uint32_t part, uint32_t kind, int32_t p) {
+  REQUIRE_CANVAS();
 #if COLOR_ART
   // Recompute both sides for this phase, so a cut never mixes two phases.
   scene(px, s, b, was_);
