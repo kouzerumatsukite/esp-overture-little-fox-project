@@ -1,0 +1,7 @@
+# Sampling performance matrix — 30 December 2026 WITA
+
+The existing **ESP8266 frame CPU profile** workflow runs 3 displays × 4 artwork modes on relevant PRs, or with the manual `compare` selection. It preserves the single-mode manual options (including TFT output filtering). All matrix jobs use the same pinned espemu and GCC 10.3 toolchain, legacy firmware and reference frame budget. The run length is derived from the actual show length plus four seconds. This is not a new renderer implementation.
+
+Artifacts: each panel/mode produces raw frame telemetry, graph, summary, UART, and final panel snapshot. `esp8266-sampling-comparison` contains comparison CSV/JSON, grouped cost graph, and per-panel time-series PNG/SVG. The plots show peak budget per second, mean render budget per second and submitted pictures per second. Per-frame CSV preserves every measured sample. Render multiplier is the ratio of mean render budget per submitted frame to nearest on that panel, not a whole-firmware speed ratio. Audio gap / late plane counts cover the complete emulator run including the tail. TFT is uncapped; the 29.952 ms reference includes display service and blocked submit, and a budget overrun is not automatically a physical skipped frame. Time reversals remain reported, with the monotone show-time envelope for comparisons. Missing runs are reported and fail aggregation rather than being silently substituted.
+
+No measured filtered result is claimed until CI finishes. This PR is independent of media capture PR #22 and loader PRs #21/#23/#24.
