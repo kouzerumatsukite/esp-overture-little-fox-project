@@ -1,0 +1,83 @@
+// Exercise actual TFT command/pixel path with asymmetric true-color content.
+// Host bus model verifies logical coordinates, not a particular glass mounting.
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
+#include "tft.h"
+#include "color332.h"
+volatile uint32_t test_registers[0x1000/4];
+uint32_t cycles(void){static uint32_t c;return c+=997u;}
+void demo_poll(void){tft_poll();}
+#if TFT == TFT_ST7735
+enum {PW=160,PH=128,S=1};
+#else
+enum {PW=320,PH=240,S=2};
+#endif
+static uint16_t screen[PH][PW];
+static uint32_t cmd,got,param[4],xs,xe,ys,ye,x,y,half,hi;
+void tft_wire(const uint8_t *b,uint32_t n,uint32_t data){
+  if(!data){cmd=b[0];got=half=0;if(cmd==0x2c){x=xs;y=ys;}return;}
+  for(uint32_t i=0;i<n;++i){
+    if(cmd==0x2a||cmd==0x2b){
+      assert(got<4);param[got++]=b[i];
+      if(got==4){uint32_t a=param[0]<<8|param[1],z=param[2]<<8|param[3];if(cmd==0x2a){xs=a;xe=z;}else{ys=a;ye=z;}}
+    }else if(cmd==0x2c){
+      if(!half){hi=b[i];half=1;continue;}
+      half=0;assert(x<PW&&y<PH);screen[y][x]=(uint16_t)(hi<<8|b[i]);
+      if(++x>xe){x=xs;if(++y>ye)y=ys;}
+    }
+  }
+}
+static uint32_t convert(uint32_t c){
+  return ((31u*(c>>5)+3u)/7u)<<11 |
+         ((63u*((c>>2)&7u)+3u)/7u)<<5 |
+         (31u*(c&3u)+1u)/3u;
+}
+#if TFT_FILTER && TFT == TFT_ILI9341
+// Reference independently evaluates the weighted RGB565 channels in floating point.
+static uint32_t mix(uint32_t a,uint32_t b,uint32_t c,uint32_t d,double fx,double fy){
+  uint32_t out=0;
+  const uint32_t shift[3]={11,5,0},mask[3]={31,63,31};
+  for(unsigned k=0;k<3;++k){
+    unsigned j=shift[k],m=mask[k];
+    double z=((a>>j&m)*(1-fx)+(b>>j&m)*fx)*(1-fy)+((c>>j&m)*(1-fx)+(d>>j&m)*fx)*fy;
+    out|=(uint32_t)(z+0.5)<<j;
+  }
+  return out;
+}
+#endif
+int main(void){
+  static uint8_t px[W*H] __attribute__((aligned(4)));
+  static uint32_t text[16][4];
+  const unsigned ox=(PW-W*S)/2,oy=(PH-64*S)/2;
+  // Exhaust all 256 encodings, including independent RGB primaries.
+  for(unsigned c=0;c<256;++c)assert(rgb332_to565(c)==convert(c));
+  assert(convert(0xe0)==0xf800&&convert(0x1c)==0x07e0&&convert(3)==0x001f);
+  for(unsigned y=0;y<H;++y)for(unsigned x=0;x<W;++x)
+    px[y*W+x]=(uint8_t)((x*13u+y*47u)^(y*3u));
+  tft_start();
+  // Switching from a luma picture in flight must not reinterpret its bytes.
+  tft_show(px,text);
+  tft_show_rgb332(px,text);
+  while(tft_busy())tft_poll();
+  assert(tft_shown==2);
+  for(unsigned y=0;y<H*S;++y)for(unsigned x=0;x<W*S;++x){
+    unsigned want;
+#if TFT_FILTER && TFT == TFT_ILI9341
+    double u=(x+0.5)/S-0.5,v=(y+0.5)/S-0.5;
+    if(u<0)u=0;
+    if(v<0)v=0;
+    if(u>W-1)u=W-1;
+    if(v>H-1)v=H-1;
+    unsigned i=(unsigned)u,j=(unsigned)v,i1=i+(i+1<W),j1=j+(j+1<H);
+    want=mix(convert(px[j*W+i]),convert(px[j*W+i1]),convert(px[j1*W+i]),convert(px[j1*W+i1]),u-i,v-j);
+#else
+    want=convert(px[(y/S)*W+x/S]);
+#endif
+    assert(screen[oy+16*S+y][ox+x]==want);
+  }
+  assert(screen[0][0]==0&&screen[oy][ox]==0);
+  tft_show(px,text);while(tft_busy())tft_poll();
+  assert(tft_shown==3&&screen[0][0]!=0);
+  printf("TFT %u, filter %u: RGB332 sink, RGB565 expansion, color interpolation and luma mode switch passed\n",TFT,TFT_FILTER);
+}

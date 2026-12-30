@@ -160,6 +160,12 @@ jobs:
             gcc -O2 -Wall -Wextra -DTFT=$n -DTFT_FILTER=$f -Iengine -Iplayer workshop/test/tft-check.c engine/tft.c -o workshop/test/out/tft-$n-$f
             workshop/test/out/tft-$n-$f workshop/test/out/tft-$n-$f.ppm
           done; done
+      - name: True-color TFT sink (both panels, nearest and bilinear)
+        run: |
+          for n in 1 2; do for f in 0 1; do
+            gcc -O2 -std=c11 -Wall -Wextra -Werror -DTFT=$n -DTFT_FILTER=$f -DTFT_COLOR=1 -Iengine -Iplayer workshop/test/tft-color-check.c engine/tft.c -o "$RUNNER_TEMP/tft-color"
+            "$RUNNER_TEMP/tft-color"
+          done; done
       - name: Artwork sampling, coverage and packed exports
         run: |
           for b in 0 1; do for a in 0 2; do

@@ -4,6 +4,12 @@
 #pragma once
 #include <stdint.h>
 #include "scenes.h"
+#ifndef TFT_COLOR
+#define TFT_COLOR 0
+#endif
+#if TFT_COLOR != 0 && TFT_COLOR != 1
+#error "TFT_COLOR must be 0 or 1"
+#endif
 
 #define TFT_ILI9341 1
 #define TFT_ST7735 2
@@ -34,6 +40,12 @@ void tft_poll(void);                                    // never waits: sends th
 uint32_t tft_busy(void);                                // 1 while a picture is on its way
 void tft_show(const uint8_t *px, uint32_t rows[16][4]); // keeps a copy and sends it. Waits, calling demo_poll(), until the last one is out
 void tft_set_look(uint32_t look);
+
+#if TFT_COLOR
+// True-color picture submission, same aligned W*H byte buffer as luma.
+// This is a display sink, not a decoder for a color movie package.
+void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]);
+#endif
 
 #ifndef __XTENSA__
 void tft_wire(const uint8_t *bytes, uint32_t count, uint32_t data);   // PC tests: what went to the panel. data = 0 for a command
