@@ -136,3 +136,19 @@ The host reference defines **TLFC v1**: 64 little-endian bytes at the fixed meta
 `MOVIE=1 CACHE_MOVIE=1 ./build.sh` builds a separate `build/tlfs-player.bin` (TFT suffix for other panels), with no embedded `movie_pack.c`. The candidate linker region ends at the firmware boundary from `tlfs-layout.h`; the final packaged firmware is also size-checked. The existing build still generates host content/tables; this is not yet a source-independent standalone build. Cold boot checks JEDEC capacity and the mapped firmware end, probes the fixed TLFC slot using aligned mapped-word reads, then calls full `movie_open()` on the TLFM before starting audio/display. A rejected cache prints a UART diagnostic and stops, with no fallback and no writes. Default legacy and embedded builds are unchanged.
 
 `workshop/test/tlfs-cache-image.c` is a host-only fixture constructor for a new erased emulator image, combining the small firmware and validated envelope at the fixed cache addresses. It refuses an existing output file; it is not a board uploader or a replacement for backing up real flash. CI builds all three cache variants and attempts OLED emulator boot with valid, erased and corrupt metadata/content. Actual results are pending CI; startup cost, JEDEC behavior on physical hardware, standalone generator removal, LittleFS mount, source semantic validation and safe writes remain open. Do not flash an experimental full image over existing data.
+
+### R5 transaction model (30 December 2026 WITA)
+
+`loader/stage-model.h` / `loader/stage-model.c` are **host-only** implementations of the above order. They require explicit caller authorization, verified physical firmware end, exact 4 MiB geometry, disjoint immutable source and an independent full semantic-validation callback. The source can be any bounded `TlfsSource`: packed file, section folder or a future shared-library resolver. The target supplies synchronous exact read, sector erase and aligned program callbacks; no real hardware callbacks or LittleFS writes are included. 512 bytes of caller-owned aligned scratch hold source and readback. Erases are verified throughout each touched sector, program chunks are at most 256 bytes and never cross a 256-byte page, and the final four-byte marker is the last mutation. A failed callback may have partially or fully completed an operation; a new cold-boot cache probe determines what is actually committed.
+
+Build/run the host harness (uses ASan/UBSan):
+
+```sh
+mkdir -p build
+gcc -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Iengine -Iloader engine/tlfs-source.c engine/tlfs-cache.c loader/stage-model.c loader/test/stage-model.c -o build/tlfs-stage-test
+build/tlfs-stage-test
+# Optional larger transfer test, after PC=1 MOVIE=1 ./build.sh:
+build/tlfs-stage-test build/overture/overture.tlfsmovie
+```
+
+The harness uses a **test double** for semantic validation (exact known-fixture recognition) and a NOR model enforcing 1→0 program, sector alignment, page boundaries and cache-only addresses. It exercises cuts before/halfway/after every simulated erase/program, all source and flash read failures along a successful small transfer, a maximum-slot transfer and oversize refusal, retry after power recovery, gate refusal, silent incomplete mutations and unchanged-cache reuse. The optional real-movie test measures byte-copy operations; it does not establish source semantic correctness. The synthetic NOR model does not enumerate every possible analog flash failure pattern or establish actual hardware timing. Do not compile this into a writing firmware until the streaming semantic validator and the real adapter/partition ownership gates are implemented.
