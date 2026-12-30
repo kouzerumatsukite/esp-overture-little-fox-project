@@ -1,4 +1,4 @@
-"""Dither ST7735 artwork to one transparent and up to 255 opaque entries."""
+"""Dither ST7735 artwork to one byte with keyed transparency or A2:index6."""
 import heapq
 from pathlib import Path
 
@@ -12,9 +12,9 @@ for _ in range(3):
     BAYER = np.block([[4*BAYER, 4*BAYER+2], [4*BAYER+3, 4*BAYER+1]])
 
 
-def centers(points, weight):
+def centers(points, weight, limit):
     """Weighted median cut on visible RGB triples, shared across frames."""
-    if len(points) <= 255:
+    if len(points) <= limit:
         return points
     boxes = []
 
@@ -25,7 +25,7 @@ def centers(points, weight):
         heapq.heappush(boxes, (-score, int(ids[0]), axis, ids))
 
     push(np.arange(len(points)))
-    while len(boxes) < 255:
+    while len(boxes) < limit:
         _, _, axis, ids = heapq.heappop(boxes)
         ids = ids[points[ids, axis].argsort(kind='stable')]
         mass = weight[ids].cumsum()
@@ -36,19 +36,26 @@ def centers(points, weight):
                     for _, _, _, b in boxes]).astype(np.int32)
 
 
-def indexed(rgb, alpha, width):
+def indexed(rgb, alpha, width, a2=False):
     y, x = np.indices(alpha.shape)
     x %= width
-    visible = alpha.astype(np.int32)*128 > (2*BAYER[y % 8, x % 8]+1)*255
+    # Dither only the remainder between neighboring levels. Exact A2
+    # levels (0, 85, 170, 255) stay uniform, even on moving silhouettes.
+    limit = 64 if a2 else 255
+    level, remainder = np.divmod(alpha.astype(np.int32)*(3 if a2 else 1), 255)
+    level += remainder*128 > (2*BAYER[y % 8, x % 8]+1)*255
+    visible = level != 0
     index = np.zeros_like(alpha, np.uint8)
     if not visible.any():
         return index, [0]
     points, inv, weight = np.unique(rgb[visible], axis=0, return_inverse=True, return_counts=True)
     inv = inv.ravel()
     points = points.astype(np.int32)
-    pal = centers(points, weight)
-    if len(points) <= 255:
-        index[visible] = inv + 1
+    if a2:
+        weight = np.bincount(inv, weights=level[visible])
+    pal = centers(points, weight, limit)
+    if len(points) <= limit:
+        index[visible] = inv
     else:
         # Project onto a nearby palette segment. Penalize distant endpoints
         # to avoid speckles. Use a separate threshold order from coverage.
@@ -68,11 +75,16 @@ def indexed(rgb, alpha, width):
             take = gain > best
             best[take], mix[take], second[take] = gain[take], t[take], candidate[take]
         rank = BAYER[(y+3*x) % 8, (x+2*y) % 8][visible]
-        index[visible] = 1 + np.where(mix[inv]*64 > rank+.5, second[inv], first[inv])
-    return index, [0] + [0xff000000|(int(r)<<16)|(int(g)<<8)|int(b) for r,g,b in pal]
+        index[visible] = np.where(mix[inv]*64 > rank+.5, second[inv], first[inv])
+    colors = [(int(r)<<16)|(int(g)<<8)|int(b) for r,g,b in pal]
+    if a2:
+        index |= level.astype(np.uint8) << 6
+        return index, colors
+    index[visible] += 1
+    return index, [0] + [0xff000000 | c for c in colors]
 
 
-def compile_palettes(content, here, load, report, packed):
+def compile_palettes(content, here, load, report, packed, a2=False):
     """Replace the compiled payload only. Dialogue retains its luma decoder."""
     full = Path(here).parent/'studio/full'
     info = {r['name']: r for r in report}
@@ -90,11 +102,14 @@ def compile_palettes(content, here, load, report, packed):
         part = 'boxes' not in a
         count = len(a['frames']) if part else a['frames']
         width = alpha.shape[1] // count
-        indices, a['palette'] = indexed(rgb, alpha, width)
-        info[name].update(palette_colors=len(a['palette'])-1, transparent_index=0)
+        indices, a['palette'] = indexed(rgb, alpha, width, a2)
+        if a2:
+            info[name].update(palette_colors=len(a['palette']), alpha_bits=2)
+        else:
+            info[name].update(palette_colors=len(a['palette'])-1, transparent_index=0)
         alt = read_rgb(full/('her-'+name+'.webp'), alpha.shape) if part else None
         if alt is not None:
-            alt, a['her'] = indexed(alt, alpha, width)
+            alt, a['her'] = indexed(alt, alpha, width, a2)
         boxes, data, offsets = [], bytearray(), {}
         for i in range(count):
             start = i * width

@@ -31,7 +31,9 @@ void demo_set_filter(uint32_t mode) { filter_mode = mode & 3u; }
 // ---- Pictures --------------------------------------------------------------------------------
 #if COLOR_ART
 static inline uint32_t color_texel(uint32_t c,const uint32_t *pal) {
-#if ST_PALETTE
+#if ST_PALETTE == 2
+  if (pal) return a2i6_texel(c,pal);
+#elif ST_PALETTE
   if (pal) return pal[c]; // index zero is transparent, all others opaque
 #endif
   if(c<16u)return c;

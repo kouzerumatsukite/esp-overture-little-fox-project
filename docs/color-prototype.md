@@ -6,6 +6,12 @@ The renderer expands palette colors to RGB888 for lighting, filtering, blending 
 
 `PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host. With PLANES=0 each frame contains 12,288 bytes of little-endian RGB565 followed by 256 bytes of scroller data. Device binaries are in build/color for ST7735 and build/double for ILI9341. The default OLED build retains its byte canvas.
 
+## ST7735 with two-bit alpha
+
+Run `ST_PALETTE=2 TFT=st7735 ./build.sh` for `build/palette-a2/overture-demo-st7735.bin`. Each texel uses the top two bits for opacity and the bottom six for one of 64 RGB888 colors per sheet. Index zero is a usable color. Alpha expands to 0, 85, 170 or 255 before blending and filtering. The converter dithers intermediate coverage between adjacent levels on an 8×8 grid anchored to the frame. Exact levels stay uniform. The artwork also uses color dithering, independent of the final RGB565 toggle on serial `d`.
+
+The tested 849,824-byte image fits in mapped flash. CI publishes this variant as `color-prototype-st7735-a2`. For the 255-color variant with binary transparency, use `ST_PALETTE=1`.
+
 ## ST7735 with one-byte palette indices
 
 Run `ST_PALETTE=1 TFT=st7735 ./build.sh` for `build/palette/overture-demo-st7735.bin`. This standalone option enables compiled color. Each sheet shares up to 255 opaque RGB888 colors across frames. Index 0 always means transparent, so black can still be opaque. CutieDot variants use separate indices and palettes. Dialogue retains its monochrome encoding.

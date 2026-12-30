@@ -30,3 +30,20 @@ assert len(pal) == 256 and i.min() >= 1
 assert np.array_equal(i[:, :160], i[:, 160:])
 assert np.ptp(i.reshape(16, 8, 40, 8), axis=(1, 3)).any()
 print("Palette colors, transparent index, coverage and stable color dithering passed")
+
+# A2:index6 keeps all 64 indices, including zero, at every nonzero level.
+rgb = np.repeat(np.arange(64, dtype=np.uint8).reshape(8, 8, 1), 3, axis=2)
+for level in range(1, 4):
+    i, pal = indexed(rgb, np.full((8, 8), 85*level, np.uint8), 8, a2=True)
+    assert len(pal) == 64 and i.nbytes == 64
+    assert np.all(i >> 6 == level)
+    assert np.array_equal(i & 63, rgb[..., 0])
+    assert pal[0] == 0 and pal[63] == 0x3f3f3f
+
+for alpha in range(256):
+    i, _ = indexed(rgb, np.full((8, 8), alpha, np.uint8), 8, a2=True)
+    levels = i >> 6
+    assert np.ptp(levels) <= 1
+    assert abs(int(levels.sum()) - alpha*64/85) <= .5
+    assert not i[levels == 0].any()
+print("A2:index6 levels, dithering and all 64 colors passed")

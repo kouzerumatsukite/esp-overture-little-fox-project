@@ -4,6 +4,16 @@
 #include "fox_art.h"
 
 int main(void) {
+#if ST_PALETTE == 2
+  uint32_t a2_colors[64];
+  for (unsigned i=0; i<64; ++i) a2_colors[i]=i*0x010101u;
+  for (unsigned c=0; c<256; ++c) {
+    unsigned alpha=(c>>6)*85, color=a2_colors[c&63];
+    uint32_t texel=a2i6_texel(c,a2_colors);
+    assert(texel==(alpha ? (alpha<<24)|color : 0));
+    assert(rgb888_paint(0,texel,256,0,256)==((c&63)*alpha/255)*0x010101u);
+  }
+#endif
 #if ST_RGBA || ST_PALETTE
   for (unsigned alpha=0; alpha<256; ++alpha) {
     uint32_t c=(alpha<<24) | 0xff0000;
