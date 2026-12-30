@@ -12,8 +12,8 @@ if [[ $ST_RGBA != 0 && ( $ST_RGBA != 1 || ${TFT:-} != st7735 || ${PC:-0} != 0 ) 
   echo "ST_RGBA=1 needs a compiled ST7735 build" >&2; exit 2
 fi
 export ST_PALETTE="${ST_PALETTE:-0}"
-if [[ $ST_PALETTE != 0 && ( ( $ST_PALETTE != 1 && $ST_PALETTE != 2 ) || $ST_RGBA != 0 || ${TFT:-} != st7735 || ${PC:-0} != 0 ) ]]; then
-  echo "ST_PALETTE=1 or 2 needs a compiled ST7735 build without ST_RGBA" >&2; exit 2
+if [[ $ST_PALETTE != 0 && ( $ST_PALETTE != [123] || $ST_RGBA != 0 || ${TFT:-} != st7735 || ${PC:-0} != 0 ) ]]; then
+  echo "ST_PALETTE=1, 2 or 3 needs a compiled ST7735 build without ST_RGBA" >&2; exit 2
 fi
 export COLOR_ART="${COLOR_ART:-$((ST_RGBA || ST_PALETTE))}"
 if [[ $ST_PALETTE != 0 && $COLOR_ART != 1 ]]; then echo "ST_PALETTE requires COLOR_ART=1" >&2; exit 2; fi
@@ -47,6 +47,7 @@ if [[ $DOUBLE_ART = 1 ]]; then top="${OUT_DIR:-$here/build}/double"; fi
 if [[ $ST_RGBA = 1 ]]; then top="${OUT_DIR:-$here/build}/rgba"; fi
 if [[ $ST_PALETTE = 1 ]]; then top="${OUT_DIR:-$here/build}/palette"; fi
 if [[ $ST_PALETTE = 2 ]]; then top="${OUT_DIR:-$here/build}/palette-a2"; fi
+if [[ $ST_PALETTE = 3 ]]; then top="${OUT_DIR:-$here/build}/palette-rgba"; fi
 out="$top/$name"; mkdir -p "$out"
 node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or the song that the project brings
 mode="${PACK_ROWS:-1}"

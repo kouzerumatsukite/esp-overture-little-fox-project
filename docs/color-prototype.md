@@ -6,6 +6,14 @@ The renderer expands palette colors to RGB888 for lighting, filtering, blending 
 
 `PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host. With PLANES=0 each frame contains 12,288 bytes of little-endian RGB565 followed by 256 bytes of scroller data. Device binaries are in build/color for ST7735 and build/double for ILI9341. The default OLED build retains its byte canvas.
 
+## ST7735 with an RGBA8888 palette
+
+Run `ST_PALETTE=3 TFT=st7735 ./build.sh` for `build/palette-rgba/overture-demo-st7735.bin`. Each texel uses one byte to select a complete color and opacity pair. Each sheet shares up to 256 aligned 0xAARRGGBB entries across its frames. A sheet with transparent holes reserves index 0 for those holes. A fully opaque sheet can use all 256 entries for colors.
+
+The converter preserves exact visible RGBA values when they fit. For larger sheets, it groups colors by their appearance on light and dark backgrounds and dithers between nearby entries. It keeps fully opaque pixels opaque. Different opacities of one color can occupy multiple slots. The firmware expands a single palette entry before lighting, filtering and blending. Serial `d` still controls only the final RGB565 dithering.
+
+The tested image uses 927,904 bytes and fits in mapped flash. CI publishes it as `color-prototype-st7735-palette-rgba`. The full four-byte-per-texel build remains available with `ST_RGBA=1`.
+
 ## ST7735 with two-bit alpha
 
 Run `ST_PALETTE=2 TFT=st7735 ./build.sh` for `build/palette-a2/overture-demo-st7735.bin`. Each texel uses the top two bits for opacity and the bottom six for one of 64 RGB888 colors per sheet. Index zero is a usable color. Alpha expands to 0, 85, 170 or 255 before blending and filtering. The converter dithers intermediate coverage between adjacent levels on an 8×8 grid anchored to the frame. Exact levels stay uniform. The artwork also uses color dithering, independent of the final RGB565 toggle on serial `d`.

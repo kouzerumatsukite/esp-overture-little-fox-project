@@ -34,7 +34,7 @@ static inline uint32_t color_texel(uint32_t c,const uint32_t *pal) {
 #if ST_PALETTE == 2
   if (pal) return a2i6_texel(c,pal);
 #elif ST_PALETTE
-  if (pal) return pal[c]; // index zero is transparent, all others opaque
+  if (pal) return pal[c]; // keyed or full RGBA8888 entry
 #endif
   if(c<16u)return c;
   const uint32_t i=c&15u, p=pal ? (pal[i>>1]>>((i&1u)*16u)&65535u) : rgb565_gray((int)i*17);

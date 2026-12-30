@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [pc, st7735, st7735-rgba, st7735-palette, st7735-a2, ili9341]
+        target: [pc, st7735, st7735-rgba, st7735-palette, st7735-a2, st7735-palette-rgba, ili9341]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -59,6 +59,11 @@ jobs:
           mkdir -p media
           target="${{ matrix.target }}"
           out=build/color
+          if [ "$target" = st7735-palette-rgba ]; then
+            export ST_PALETTE=3
+            target=st7735
+            out=build/palette-rgba
+          fi
           if [ "$target" = st7735-a2 ]; then
             export ST_PALETTE=2
             target=st7735

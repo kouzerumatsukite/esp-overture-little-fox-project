@@ -47,3 +47,31 @@ for alpha in range(256):
     assert abs(int(levels.sum()) - alpha*64/85) <= .5
     assert not i[levels == 0].any()
 print("A2:index6 levels, dithering and all 64 colors passed")
+
+from palette256 import rgba_indexed
+
+# The same color at every possible opacity fits exactly, including holes.
+levels = np.arange(256, dtype=np.uint8).reshape(16, 16)
+solid = np.full((16, 16, 3), [23, 48, 192], np.uint8)
+i, pal = rgba_indexed(solid, levels, 16)
+decoded = np.array(pal, np.uint32)[i]
+assert len(pal) == 256 and pal[0] == 0 and i.nbytes == 256
+assert np.array_equal(decoded >> 24, levels)
+assert np.all((decoded[levels > 0] & 0xffffff) == 0x1730c0)
+
+# Opaque sheets can use all 256 colors, including opaque index zero.
+gray = np.repeat(levels[..., None], 3, axis=2)
+i, pal = rgba_indexed(gray, np.full_like(levels, 255), 16)
+assert len(pal) == 256 and np.array_equal(i, levels) and pal[0] == 0xff000000
+
+# Many low-opacity colors can collapse onto identical premultiplied points.
+# Keep exact holes and opaque areas separate even under quantization.
+y, x = np.indices((32, 32))
+rgb = np.stack([x*7, y*7, (x+y)*3], axis=2).astype(np.uint8)
+for alpha in (np.ones_like(x, np.uint8), np.where(x < 2, 0, np.minimum(255, y*16))):
+    i, pal = rgba_indexed(np.tile(rgb,(1,2,1)), np.tile(alpha,(1,2)), 32)
+    assert len(pal) <= 256 and np.array_equal(i[:, :32], i[:, 32:])
+    got = np.array(pal, np.uint32)[i[:, :32]] >> 24
+    assert np.array_equal(got == 0, alpha == 0)
+    assert np.array_equal(got == 255, alpha == 255)
+print("RGBA8888 palettes preserve exact colors, alpha endpoints and frame alignment")
