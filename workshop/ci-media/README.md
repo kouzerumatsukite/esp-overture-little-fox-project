@@ -1,0 +1,9 @@
+# CI showcase media (30 December 2026 WITA)
+
+Run **TLFS showcase videos and CPU profile** from Actions, or let relevant main pushes trigger it. Each of three emulated panels has its own artifact (MP4, scene-budget PNG/SVG, full per-frame CPU CSV/graph, per-second counts, JSON, UART). The Studio job exports original full art using the actual browser film exporter and rebuilds live-data first. Each MP4 must be strictly below 10,000,000 bytes, including mono AAC; two-pass H.264, resolution/bitrate fallback, no truncation. Final size and duration checked with ffprobe. Initial output target 640×480 (panel, aspect preserved) / 640×360 (Studio), 25 fps; full artwork source is rendered at 720p, not chip grayscale.
+
+The pinned espemu recorder is a checked CI-local source patch, not a firmware change or upstream espemu release. It samples the modeled display at 25 Hz virtual time (OLED uses espemu's grayscale reconstruction); snapshots can include intermediate panel updates and are not unique rendered frames. Actual I2S output is reconstructed as approximate audio from 64-bit PDM density and aligned to the first transmitted word. Emulator film includes startup/end margin; Studio starts at the musical timeline. They are not bit-exact audio/video comparisons.
+
+The profile initially uses standard nearest-sampling legacy firmware, matching R0, not the integrated loader. 100% = 29.952 ms target frame at 33.38675 fps; stacked render/audio/display service (including display waits) is deadline pressure, not exclusive CPU utilization. Red means a submission exceeds the reference budget, not proof of a skipped physical refresh. TFT is uncapped; compare submitted pictures per second separately. UART reports OLED late planes and audio gaps separately; graph preserves timestamp reversals in source CSV. Direct frame-skip instrumentation and hardware sign-off remain open.
+
+CI verification pending. Artifacts are published per video, not an aggregate 10 MB bundle.

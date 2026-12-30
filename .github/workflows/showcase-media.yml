@@ -1,0 +1,111 @@
+name: TLFS showcase videos and CPU profile
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['workshop/ci-media/**', '.github/workflows/showcase-media.yml']
+  push:
+    branches: [main]
+    paths: ['engine/**', 'player/**', 'overture/**', 'studio/**', 'music/**', 'build.sh', 'workshop/ci-media/**', '.github/workflows/showcase-media.yml']
+permissions:
+  contents: read
+concurrency:
+  group: showcase-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  emulator:
+    name: espemu movie and CPU (${{ matrix.screen }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [ssd1306, st7735, ili9341]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: kouzerumatsukite/espemu
+          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
+          path: espemu
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 libcairo2 ffmpeg
+          python -m pip install numpy opencv-python-headless cairocffi matplotlib esptool
+      - name: Build profile firmware and recorder
+        run: |
+          python workshop/ci-media/patch-espemu.py espemu
+          make -C espemu -j2
+          screen="${{ matrix.screen }}"
+          if [ "$screen" = ssd1306 ]; then
+            FRAME_PROFILE=1 GREY_BITS=3 ./build.sh
+            binary=build/overture-demo.bin
+          else
+            FRAME_PROFILE=1 TFT="$screen" ./build.sh
+            binary="build/overture-demo-$screen.bin"
+          fi
+          python -c "import sys; from pathlib import Path; b=Path(sys.argv[1]).read_bytes(); assert len(b)<=4194304; Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))" "$binary"
+      - name: Capture actual panel and I2S; measure entire show
+        run: |
+          mkdir -p media
+          screen="${{ matrix.screen }}"
+          panel=(--ssd1306-out last.ppm --ssd1306-sda 13 --ssd1306-scl 12)
+          if [ "$screen" != ssd1306 ]; then
+            size=160x128; [ "$screen" != ili9341 ] || size=320x240
+            panel=(--tft-controller "$screen" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out last.ppm)
+          fi
+          duration=$(sed -nE 's/^#define DEMO_MS ([0-9]+)u.*/\1/p' build/overture/song.h)
+          test -n "$duration"
+          seconds=$(( (duration+999)/1000 + 4 ))
+          TLFS_CAPTURE_PPM=panel.ppm espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds "$seconds" --uart-log media/uart.txt --i2s-out pdm.raw "${panel[@]}" > /dev/null 2> media/emulator.log
+          if grep -F 'CRASH ' media/uart.txt; then exit 1; fi
+          python workshop/test/frame-profile.py media/uart.txt media "$duration" "$screen"
+          python workshop/ci-media/scene-budget.py media build/overture/movie media/uart.txt
+          python workshop/ci-media/pdm-audio.py pdm.raw media/emulator.log audio.wav "$seconds"
+          python workshop/ci-media/cap-mp4.py panel.ppm "media/espemu-$screen.mp4" --ppm --audio audio.wav --seconds "$seconds" --width 640 --height 480
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: showcase-espemu-${{ matrix.screen }}
+          path: media/
+          if-no-files-found: error
+  studio:
+    name: Studio full-art movie
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld libcairo2 ffmpeg
+          python -m pip install numpy opencv-python-headless cairocffi
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i puppeteer
+      - name: Rebuild Studio and film full art
+        run: |
+          PC=1 ./build.sh
+          bash studio/make-live.sh
+          mkdir -p media
+          python -m http.server 8765 > media/http.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          FOX_NODE="$RUNNER_TEMP/pw" node workshop/ci-media/studio-film.mjs studio-source.mp4
+          python workshop/ci-media/cap-mp4.py studio-source.mp4 media/studio-full-art.mp4 --width 640 --height 360
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: showcase-studio-full-art
+          path: media/
+          if-no-files-found: error
