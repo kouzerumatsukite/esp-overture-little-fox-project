@@ -3,6 +3,7 @@
 #include <assert.h>
 #include "scenes.c"
 
+int strip_field=-1;
 const Art ground={0};
 void demo_poll(void) {}
 static uint32_t indices[16];
@@ -43,22 +44,26 @@ int main(void) {
 #endif
     recording=0;
     assert(!rejected);
-    for (int first=0;first<STRIP_HEIGHT;first+=STRIP_ROWS) {
-      demo_strip(pixels,first);
-      for (int y=first;y<first+STRIP_ROWS;++y) for (int x=0;x<320;++x) {
-        uint32_t expected=0x123456;
+    for (strip_field=-1;strip_field<=1;++strip_field) {
+      for (int first=0;first<STRIP_HEIGHT;first+=strip_span()) {
+        demo_strip(pixels,first);
+        for (int j=0;j<strip_count(first);++j) for (int x=0;x<320;++x) {
+          int y=strip_first(first)+(j<<(strip_field>=0));
+          uint32_t expected=0x123456;
 #if ILI_FULLSCREEN
-        if (x>=10 && x<30 && y>=15 && y<35) {
-          int u=((2*x+1)-20)/5, v=((2*y+1)-30)/5;
+          if (x>=10 && x<30 && y>=15 && y<35) {
+            int u=((2*x+1)-20)/5, v=((2*y+1)-30)/5;
 #else
-        if (x>=5 && x<15 && y>=7 && y<17) {
-          int u=((2*x+1)*2-20)/5, v=((2*y+1)*2-30)/5;
+          if (x>=5 && x<15 && y>=7 && y<17) {
+            int u=((2*x+1)*2-20)/5, v=((2*y+1)*2-30)/5;
 #endif
-          expected=pal[8*v+(flip ? 7-u : u)]&0xffffff;
+            expected=pal[8*v+(flip ? 7-u : u)]&0xffffff;
+          }
+          assert(pixels[j*320+x]==expected);
         }
-        assert(pixels[(y-first)*320+x]==expected);
       }
     }
+    strip_field=-1;
   }
 #if ILI_FULLSCREEN
   // A two-color transition plus an overlay is completely native, and

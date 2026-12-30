@@ -15,9 +15,9 @@ enum {PW=320,PH=240,S=2};
 #endif
 static uint16_t screen[PH][PW];
 static uint32_t cmd,got,param[4],xs,xe,ys,ye,x,y,half,hi;
-static unsigned pixel_writes,windows;
+static unsigned pixel_writes,windows,columns;
 void tft_wire(const uint8_t *b,uint32_t n,uint32_t data){
-  if(!data){cmd=b[0];got=half=0;if(cmd==0x2c){x=xs;y=ys;++windows;}return;}
+  if(!data){cmd=b[0];if(cmd==0x2a)++columns;got=half=0;if(cmd==0x2c){x=xs;y=ys;++windows;}return;}
   for(uint32_t i=0;i<n;++i){
     if(cmd==0x2a||cmd==0x2b){
       assert(got<4);param[got++]=b[i];
@@ -95,12 +95,13 @@ static void check_fields(unsigned full) {
     unsigned before=tft_shown;
     int parity=pass==1?0:pass==2?1:-1;
     tft_st_begin(full|(pass==4?0:2),pass==3,rows);
-    assert(st_field==parity);
-    unsigned start=pixel_writes;
-    for (unsigned first=0;first<h;first+=st_strip_span()) {
+    assert(strip_field==parity);
+    unsigned start=pixel_writes,cols=columns;
+    for (unsigned first=0;first<h;first+=strip_span()) {
       for (unsigned i=0;i<w*STRIP_ROWS;++i) px[i]=pass==1?0xff0000:pass==2?0x00ff00:0x0000ff;
       tft_st_strip(px,rows,first,0);
     }
+    assert(columns-cols==1);
     assert(pixel_writes-start==w*h/(parity<0?1:2));
     assert(tft_shown==before+(parity!=0));
     for (unsigned y=0;y<h;++y) for (unsigned x=0;x<w;++x) {
@@ -108,6 +109,34 @@ static void check_fields(unsigned full) {
       if (parity>=0 && !(y&1)) expected=0xf800;
       if (parity==1 && (y&1)) expected=0x07e0;
       assert(screen[base+y][left+x]==expected);
+    }
+  }
+}
+#endif
+#if DOUBLE_ART
+static void check_ili_fields(void) {
+  static uint32_t px[320*STRIP_ROWS],rows[16][4];
+  const unsigned top=STRIP_HEIGHT==240 ? 0 : 80;
+  for (int pass=0;pass<5;++pass) {
+    int parity=pass==1?0:pass==2?1:-1;
+    tft_scan_begin(pass==4?0:2,pass==3);
+    assert(strip_field==parity);
+    unsigned cols=columns, start=pixel_writes, shown=tft_shown;
+    for (int first=0;first<STRIP_HEIGHT;first+=strip_span()) {
+      for (int j=0;j<strip_count(first);++j) {
+        unsigned y=strip_first(first)+(j<<(parity>=0));
+        for (int x=0;x<320;++x) px[j*320+x]=parity<0?0xff:(y&1)?0xff00:0xff0000;
+      }
+      tft_strip(px,rows,first);
+    }
+    assert(columns-cols==(parity<0 && top ? 2u : 1u));
+    assert(pixel_writes-start==320*(top+STRIP_HEIGHT)/(parity<0?1:2));
+    assert(tft_shown==shown+(parity!=0));
+    for (unsigned y=0;y<STRIP_HEIGHT;++y) for (unsigned x=0;x<320;++x) {
+      unsigned expected=0x001f;
+      if (parity>=0 && !(y&1)) expected=0xf800;
+      if (parity==1 && (y&1)) expected=0x07e0;
+      assert(screen[top+y][x]==expected);
     }
   }
 }
@@ -128,6 +157,7 @@ int main(void) {
   check_picture(2,1);
   tft_dither=1;
   check_picture(3,1);
+  check_ili_fields();
 #if ILI_FULLSCREEN
   // Native caption is an overlay, not a blank region or enlarged frame.
   static uint32_t px[W*H], rows[16][4];

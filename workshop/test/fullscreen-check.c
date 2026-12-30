@@ -10,39 +10,35 @@
 #include "filter.h"
 #if ST_STRIPS
 unsigned st_full;
-int st_field=-1;
 #else
 _Static_assert(ILI_FULLSCREEN && STRIP_HEIGHT==240 && STRIP_ROWS==4,"full renderer required");
 #endif
+int strip_field=-1;
 static uint32_t flash[0x400000/4];
 void demo_poll(void) {}
 const uint32_t *flash_window(uint32_t at) {assert(!(at&3)&&at<0x100000);return flash+at/4;}
 int flash_read(uint32_t from,void *to,uint32_t n) {assert(!(from&3)&&!(n&3)&&from<=sizeof flash&&n<=sizeof flash-from);memcpy(to,flash+from/4,n);return 0;}
 static uint32_t checksum;
 static void replay(DemoPixel *px,const Sync *s,uint8_t *masks) {
-#if ST_STRIPS
   static unsigned sample;
   const int compare=sample++%97==0 || filter_mode;
-#endif
   assert(demo_plan(px,s,masks));
   for (int y=0;y<STRIP_HEIGHT;y+=STRIP_ROWS) {
     memset(px,0xa5,STRIP_WORDS*sizeof *px);
     demo_strip(px,y);
-#if ST_STRIPS
-    static DemoPixel expected[160*STRIP_ROWS*2];
+    static DemoPixel expected[320*STRIP_ROWS*2];
     int offset=y%(2*STRIP_ROWS);
     if (compare) memcpy(expected+offset*STRIP_WIDTH,px,STRIP_WIDTH*STRIP_ROWS*sizeof *px);
     if (compare && offset) {
-      for (st_field=0;st_field<2;++st_field) {
+      for (strip_field=0;strip_field<2;++strip_field) {
         memset(px,0xa5,STRIP_WORDS*sizeof *px);
         demo_strip(px,y-offset);
         for (int j=0;j<STRIP_ROWS;++j)
-          assert(!memcmp(px+STRIP_WIDTH*j,expected+STRIP_WIDTH*(2*j+st_field),STRIP_WIDTH*sizeof *px));
+          assert(!memcmp(px+STRIP_WIDTH*j,expected+STRIP_WIDTH*(2*j+strip_field),STRIP_WIDTH*sizeof *px));
       }
-      st_field=-1;
+      strip_field=-1;
       memcpy(px,expected+offset*STRIP_WIDTH,STRIP_WIDTH*STRIP_ROWS*sizeof *px);
     }
-#endif
     for (int i=0;i<STRIP_WIDTH*STRIP_ROWS;++i){assert(!(px[i]>>24));checksum=checksum*33+px[i];}
   }
 }

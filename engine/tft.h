@@ -21,9 +21,10 @@ void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display);
 #endif
 #if SCENE_STRIPS
 uint8_t *tft_masks(void);
+extern unsigned tft_updates;
+void tft_scan_begin(unsigned mode,int refresh);
 #endif
 #if ST_STRIPS
-extern unsigned tft_updates;
 void tft_st_begin(unsigned mode,int refresh,uint32_t rows[16][4]);
 void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas);
 #endif

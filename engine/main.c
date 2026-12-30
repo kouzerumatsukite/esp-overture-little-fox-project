@@ -60,10 +60,15 @@ static uint32_t serial_on, pause_requested, paused, restart_requested;
 #ifndef ST_INTERLACE
 #define ST_INTERLACE 0
 #endif
-static unsigned st_requested=ST_FULLSCREEN | (ST_INTERLACE<<1), st_refresh;
+static unsigned scan_mode=ST_FULLSCREEN | (ST_INTERLACE<<1);
+#elif DOUBLE_ART
+#ifndef ILI_INTERLACE
+#define ILI_INTERLACE 0
+#endif
+static unsigned scan_mode=ILI_INTERLACE<<1;
 #endif
 #if SCENE_STRIPS
-static uint32_t strips_enabled = 1;
+static uint32_t strips_enabled = 1, scan_refresh;
 #endif
 static uint32_t requested_dither = 1;
 static uint32_t requested_filter = FILTER_DEFAULT;
@@ -74,10 +79,10 @@ static void controls(void) {
     const char key = (char)REG(0x000);
     switch (key) {
 #if ST_STRIPS
-      case 'f': st_requested ^= 1; break;
-      case 'i': st_requested ^= 2; break;
+      case 'f': scan_mode ^= 1; break;
 #endif
 #if SCENE_STRIPS
+      case 'i': scan_mode ^= 2; break;
       case 's': strips_enabled ^= 1; break;
 #endif
       case 'a': requested_filter ^= FILTER_AA; break;
@@ -89,8 +94,8 @@ static void controls(void) {
       case '?': break;
       default: continue;
     }
-#if ST_STRIPS
-    if (key=='r') st_refresh=1;
+#if SCENE_STRIPS
+    if (key=='r') scan_refresh=1;
 #endif
     print("AA="); print_number(!!(requested_filter & FILTER_AA),1);
     print(" bilinear="); print_number(requested_filter & FILTER_LINEAR,1);
@@ -98,10 +103,10 @@ static void controls(void) {
     if (restart_requested) print(" restart");
     print(" dither="); print_number(requested_dither,1);
 #if ST_STRIPS
-    print(" full="); print_number(st_requested&1,1);
-    print(" interlace="); print_number(st_requested>>1,1);
+    print(" full="); print_number(scan_mode&1,1);
 #endif
 #if SCENE_STRIPS
+    print(" interlace="); print_number(scan_mode>>1,1);
     print(" strips="); print_number(strips_enabled,1);
 #endif
     print("\r\n");
@@ -214,7 +219,7 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
 #if ST_STRIPS
         print("f fullscreen, i interlace, s native strips\r\n");
 #elif DOUBLE_ART
-        print("s toggles native strips in nearest mode\r\n");
+        print("i interlace, s native strips\r\n");
 #endif
         print("USB 115200: a AA, b bilinear, d dither, n nearest, p pause/resume, r restart, ? status\r\n");
       } else {
@@ -286,11 +291,9 @@ void main_loop(void) {
   audio_start();
 #if TFT
   uint32_t shown = 0, gaps = 0, report = cycles(), slowest = 0, longest = 0;
-#if SCENE_STRIPS && CAMERA_STRIPS
+#if SCENE_STRIPS
   uint32_t native_frames=0, compatibility_frames=0;
-#if ST_STRIPS
   unsigned updates=0;
-#endif
 #endif
 #if TFT_MONITOR
   uint32_t draw_cycles = 0, last_display = pd;
@@ -316,15 +319,15 @@ void main_loop(void) {
 #if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t init=cycles(), ia=pa, id=pd;
 #endif
-    tft_st_begin(st_requested | strips_enabled<<2 | filter_mode<<3 | tft_dither<<5,st_refresh,rows);
-    st_refresh=0;
+    tft_st_begin(scan_mode | strips_enabled<<2 | filter_mode<<3 | tft_dither<<5,scan_refresh,rows);
+    scan_refresh=0;
 #if defined(FRAME_PROFILE) || TFT_MONITOR
     pd+=(cycles()-init)-(pa-ia)-(pd-id);
 #endif
     int planned=strips_enabled && demo_plan(px,&s,tft_masks());
     if (planned) ++native_frames;
     else { ++compatibility_frames; demo_picture(px,&s); }
-    for (int y=0;y<STRIP_HEIGHT;y+=st_strip_span()) {
+    for (int y=0;y<STRIP_HEIGHT;y+=strip_span()) {
       if (planned) demo_strip(px,y);
 #if defined(FRAME_PROFILE) || TFT_MONITOR
       const uint32_t t=cycles(), a=pa, d=pd;
@@ -336,11 +339,12 @@ void main_loop(void) {
     }
 #elif DOUBLE_ART
     demo_scroller(rows, &s);
-    if (strips_enabled && demo_plan(px, &s, tft_masks())) {
-#if ILI_FULLSCREEN
+    int planned=strips_enabled && demo_plan(px,&s,tft_masks());
+    tft_scan_begin(scan_mode | planned<<2 | filter_mode<<3 | tft_dither<<5,scan_refresh || !planned);
+    scan_refresh=0;
+    if (planned) {
       ++native_frames;
-#endif
-      for (int y = 0; y < STRIP_HEIGHT; y += STRIP_ROWS) {
+      for (int y = 0; y < STRIP_HEIGHT; y += strip_span()) {
         demo_strip(px, y);
 #if defined(FRAME_PROFILE) || TFT_MONITOR
         const uint32_t t = cycles(), a = pa, d = pd;
@@ -351,9 +355,7 @@ void main_loop(void) {
 #endif
       }
     } else {
-#if ILI_FULLSCREEN
     ++compatibility_frames;
-#endif
     // Freeze the audio timestamp across the 2x2 sample positions.
     for (detail_phase=0; detail_phase<4; ++detail_phase) {
       demo_picture(px, &s);
@@ -425,11 +427,9 @@ void main_loop(void) {
       print(" us, gaps ");
 #endif
       print_number(audio_underruns - gaps, 1);
-#if SCENE_STRIPS && CAMERA_STRIPS
-#if ST_STRIPS
+#if SCENE_STRIPS
       print(", updates/s=");print_number((tft_updates-updates)*1000u/ms,1);
       updates=tft_updates;
-#endif
       print(", native=");print_number(native_frames,1);
       print(" fallback=");print_number(compatibility_frames,1);
 #endif

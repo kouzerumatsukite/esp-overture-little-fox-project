@@ -261,7 +261,7 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
   if (!filter_mode && a.indices && !a.wrap && !a.alive && !a.mirror) {
     const uint32_t *pal=a.part ? (a.her && a.part->her ? a.part->her : a.part->palette) : a.art->detail_palette;
     const unsigned area=a.width*a.height;
-    for (int y=y0; y<y1; ++y,v+=q->dv,px+=STRIP_WIDTH) {
+    for (int y=y0; y<y1; y+=step,v+=step*q->dv,px+=STRIP_WIDTH) {
       int j=v>>17;
       if (j<a.min_y || (unsigned)(j-a.top)>=a.height) continue;
       unsigned row=(j-a.top)*a.width + ((v>>16)&1)*2*area;
@@ -331,11 +331,7 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
 }
 static void render_commands(DemoPixel *px,int first,int count,unsigned start,unsigned limit,int saved) {
   // Single-row transition reads can come from either source parity.
-#if ST_STRIPS
-  const int packed=count>1 && st_field>=0;
-#else
-  const int packed=0;
-#endif
+  const int packed=count>1 && strip_field>=0;
   const int step=1+packed;
   for (unsigned at=start;at<limit;) {
     Draw d;
@@ -373,7 +369,8 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
         for (int y=begin+((begin-first)&packed); y<least(y1,theatre_y(edge_y(j+1),scale)); y+=step)
           for (int x=theatre_x(edge_x(i),scale);x<theatre_x(edge_x(i+1),scale);++x) {
 #else
-        for (int y=most(first,edge_y(j)); y<least(y1,edge_y(j+1)); ++y)
+        const int begin=most(first,edge_y(j));
+        for (int y=begin+((begin-first)&packed); y<least(y1,edge_y(j+1)); y+=step)
           for (int x=edge_x(i); x<edge_x(i+1); ++x) {
 #endif
 #if ST_STRIPS
@@ -482,13 +479,10 @@ static uint32_t native_mix(uint32_t a,uint32_t b,int x,int y,unsigned kind,int p
 }
 #endif
 void demo_strip(DemoPixel *px,int first) {
+  const int count=strip_count(first);
+  first=strip_first(first);
 #if CAMERA_STRIPS
-#if ST_STRIPS
-  first=st_strip_first(first);
-  const int step=1+(st_field>=0);
-#else
-  const int step=1;
-#endif
+  const int step=1+(strip_field>=0);
   if(saved_kind){
 #if DOUBLE_ART
     transition_active=1;
@@ -520,7 +514,7 @@ void demo_strip(DemoPixel *px,int first) {
 #if CAMERA_STRIPS
   if(theatre_end)for(unsigned i=0;i<STRIP_WIDTH*STRIP_ROWS;++i)px[i]=0;
 #endif
-  render_commands(px,first,STRIP_ROWS,0,used,0);
+  render_commands(px,first,count,0,used,0);
 }
 static void record_glow(int x,int y,int r,int power) {
   if (r<=0) return;

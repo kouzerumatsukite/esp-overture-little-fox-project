@@ -69,12 +69,35 @@ Build with `COLOR_ART=1 TFT=ili9341 ./build.sh` or substitute `st7735`. Both boo
 | `n` | Restore nearest sampling and leave dithering unchanged |
 | `s` | Toggle native strips on ST7735 and double ILI9341 |
 | `f` | Toggle ST7735 fullscreen |
-| `i` | Toggle ST7735 interlace |
+| `i` | Toggle interlace on ST7735 and double-art ILI9341 |
 | `p` | Pause or resume the audio-led timeline |
 | `r` | Restart and resume |
 | `?` | Report the current settings |
 
 No newline is needed. Playback commands apply at audio block boundaries. The status reports requested settings. Filter and dithering changes apply at the next picture, which may take several seconds at maximum quality. Hold and release FLASH again to return to the speaker and resume with the chosen filters. Reset restores the build defaults. CI exercises both real pin modes in espemu without lax UART routing.
+
+## Interlaced strip rendering
+
+Both panels default to progressive output. Set `ILI_INTERLACE=1` or
+`ST_INTERLACE=1` to request interlace at boot, or press `i` over serial.
+The first update after a mode change refreshes the whole picture. Subsequent
+fields sample alternating rows at fresh animation timestamps. A field sets
+the column range once, then sends just the page address and RAM write
+command for each subsequent row. Captions outside the ST picture have
+their own window. UART reports individual updates per second. The on-screen
+FPS counts complete pictures.
+
+| Picture | Rows stored per strip | Panel rows covered | Passes per field |
+|---|---:|---:|---:|
+| ST 128×48 | 8 | 16 | 3 |
+| ST 160×128 | 8 | 16 | 8 |
+| ILI 320×120 | 8 | 16 | 8 |
+| ILI 320×240 | 4 | 8 | 30 |
+
+The 320×120 view packs four rows in its last field strip and updates
+alternating caption and monitor rows too. The ILI four-pass compatibility
+renderer always sends a progressive picture. Interlace resumes after a
+full refresh when native strips return.
 
 ## Double artwork on ILI9341
 
@@ -106,7 +129,7 @@ The TFT monitor defaults on for compiled color. Set `TFT_MONITOR=0` to hide it o
 
 Build with `COLOR_ART=1 ILI_FULLSCREEN=1 TFT=ili9341 ./build.sh` (separate
 `build/fullscreen/` output). This renders 320×240 at the panel-pixel centers,
-with a single GRAM window and consecutive four-row RGB strips. The two 4-row
+with a single GRAM window and consecutive four-row RGB strips in progressive mode. The two 4-row
 strips reuse the former eight-row scratch region; the separate transition plan
 borrows the existing aligned-word transition arena, and the external sprite
 cache is disabled while that arena is borrowed. No full-panel framebuffer is

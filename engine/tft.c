@@ -168,6 +168,17 @@ static void window(uint32_t x, uint32_t y, uint32_t w, uint32_t h) {   // then R
   command(0x2A, cols, 4); command(0x2B, rows_, 4); command(0x2C, 0, 0);
 }
 
+#if TFT_NATIVE || SCENE_STRIPS
+// RAMWR resets the column cursor. Keep CASET for the rest of this field.
+static void field_window(unsigned x,unsigned y,unsigned width,int first) {
+  if (first) { window(x,y,width,1); return; }
+  y+=TFT_Y_OFF;
+  const uint8_t page[4]={y>>8,y,y>>8,y};
+  command(0x2B,page,4);
+  command(0x2C,0,0);
+}
+#endif
+
 #if TFT_MONITOR
 // The compiled show leaves a black border. Update it only at report time,
 // without touching the scrolling text, artwork, or picture counters.
@@ -406,15 +417,7 @@ uint32_t tft_field_row(const uint32_t *pairs,uint32_t y) {
   if (native_frame!=NATIVE_FIELD || !pairs || ((uintptr_t)pairs&3u) ||
       y!=native_y || y>=TFT_NATIVE_H) return 0;
   native_drain();
-  // No intervening window commands within a field. RAMWR restarts at
-  // the retained column origin after each single-row page selection.
-  if (y<2u) window(0,y,TFT_NATIVE_W,1);
-  else {
-    const uint32_t page=y+TFT_Y_OFF;
-    const uint8_t rows[4]={page>>8,(uint8_t)page,page>>8,(uint8_t)page};
-    command(0x2B,rows,4);
-    command(0x2C,0,0);
-  }
+  field_window(0,y,TFT_NATIVE_W,y<2u);
   native_copy(pairs,1);
   native_y+=2u;
   return 1;
@@ -477,15 +480,26 @@ void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(p
 #endif
 
 #if SCENE_STRIPS
+unsigned tft_updates;
+int strip_field=-1;
+static unsigned next_field, last_mode=~0u;
+void tft_scan_begin(unsigned mode,int refresh) {
+  strip_field=(mode&2u) && !refresh && mode==last_mode ? (int)next_field : -1;
+  last_mode=mode;
+}
+static void scan_end(void) {
+  ++tft_updates;
+  if (strip_field!=0) ++tft_shown;
+  next_field=strip_field==0;
+}
 // The synchronous strip path has no pending DMA or queued transfer.
 uint8_t *tft_masks(void) { return (uint8_t *)shown; }
 #endif
 
 #if ST_STRIPS
 _Static_assert(TFT_W==160 && TFT_H==128 && TFT_SCALE==1,"ST strip output needs a landscape 160x128 panel");
-unsigned st_full, tft_updates;
-int st_field=-1;
-static unsigned next_field, last_mode=~0u, caption_color;
+unsigned st_full;
+static unsigned caption_color;
 static int caption_valid;
 
 static unsigned caption_dot(uint32_t rows[16][4],unsigned x,unsigned y) {
@@ -527,8 +541,7 @@ void tft_st_begin(unsigned mode,int refresh,uint32_t rows[16][4]) {
     }
     caption_valid=0;
   }
-  st_field=(mode&2u) && !refresh && mode==last_mode ? (int)next_field : -1;
-  last_mode=mode;
+  tft_scan_begin(mode,refresh);
   if (!st_full) caption_update(rows);
   idle();
 }
@@ -552,10 +565,10 @@ static inline uint16_t st_pixel(uint32_t rgb,uint32_t rows[16][4],unsigned x,uns
 void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas) {
   const unsigned width=STRIP_WIDTH, height=STRIP_HEIGHT;
   const unsigned left=st_full?0:16, top_y=st_full?0:48;
-  if (!first && st_field<0) window(left,top_y,width,height);
+  if (!first && strip_field<0) window(left,top_y,width,height);
   for (unsigned j=0;j<STRIP_ROWS;++j) {
-    unsigned y=st_strip_first(first)+(j<<(st_field>=0));
-    if (st_field>=0) window(left,top_y+y,width,1);
+    unsigned y=strip_first(first)+(j<<(strip_field>=0));
+    if (strip_field>=0) field_window(left,top_y+y,width,y<2);
     const uint32_t *line=canvas ? px+W*(st_full?(6*y+3)/16:y) : px+j*width;
     for (unsigned x=0;x<width;x+=32) {
       uint32_t fifo[16];
@@ -570,11 +583,9 @@ void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int can
       go(64); demo_poll();
     }
   }
-  if (first+st_strip_span()==height) {
+  if (first+strip_span()==height) {
     idle();
-    ++tft_updates;
-    if (st_field!=0) ++tft_shown;
-    next_field=st_field==0;
+    scan_end();
   }
 }
 #endif
@@ -605,23 +616,50 @@ static uint16_t fullscreen_overlay(uint16_t c, uint32_t rows[16][4], unsigned x,
 void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
   uint32_t fifo[16];
 #if ILI_FULLSCREEN
-  if (!first) window(0,0,320,STRIP_HEIGHT);
+  const unsigned top=0;
+  if (!first && strip_field<0) window(0,0,320,STRIP_HEIGHT);
 #else
+  const unsigned top=80;
   if (!first) {
-    window(0,0,320,80);
-    for (unsigned y=0; y<80; ++y) for (unsigned x=0; x<320; x+=32) {
-      uint32_t pair=0;
-      for (unsigned k=0; k<32; ++k) {
-        unsigned col=x+k, c=0;
-        if (y>=40) {
-          unsigned u=col*2/5, v=(y-40)*2/5;
-          if ((rows[v][u>>5] >> (31-(u&31))) & 1) c=((words & 255)<<8)|(words>>8);
-        } else if (y>=12 && y<28 && col>=32 && col<288) {
-          if ((monitor_columns[(col-32)/2] >> ((y-12)/2)) & 1) c=65535;
+    if (strip_field<0) window(0,0,320,80);
+    for (unsigned y=strip_first(0); y<80; y+=1+(strip_field>=0)) {
+      if (strip_field>=0) field_window(0,y,320,y<2);
+      for (unsigned x=0; x<320; x+=32) {
+        uint32_t pair=0;
+        for (unsigned k=0; k<32; ++k) {
+          unsigned col=x+k, c=0;
+          if (y>=40) {
+            unsigned u=col*2/5, v=(y-40)*2/5;
+            if ((rows[v][u>>5] >> (31-(u&31))) & 1) c=((words & 255)<<8)|(words>>8);
+          } else if (y>=12 && y<28 && col>=32 && col<288) {
+            if ((monitor_columns[(col-32)/2] >> ((y-12)/2)) & 1) c=65535;
+          }
+          c=((c&255)<<8)|(c>>8);
+          if (k&1) fifo[k>>1]=pair|(c<<16);
+          else pair=c;
         }
-        c=((c&255)<<8)|(c>>8);
-        if (k&1) fifo[k>>1]=pair|(c<<16);
-        else pair=c;
+        idle();
+        for (int i=0; i<16; ++i) SPI_FIFO[i]=fifo[i];
+        go(64);
+        demo_poll();
+      }
+    }
+    if (strip_field<0) window(0,top,320,STRIP_HEIGHT);
+  }
+#endif
+  const unsigned count=strip_count(first);
+  for (unsigned j=0; j<count; ++j) {
+    unsigned y=strip_first(first)+(j<<(strip_field>=0));
+    if (strip_field>=0) field_window(0,top+y,320,top+y<2);
+    for (unsigned x=0; x<320; x+=32) {
+      for (unsigned k=0; k<32; k+=2) {
+        unsigned a=finish_pixel(*px++,x+k,y);
+        unsigned b=finish_pixel(*px++,x+k+1,y);
+#if ILI_FULLSCREEN
+        a=fullscreen_overlay(a,rows,x+k,y);
+        b=fullscreen_overlay(b,rows,x+k+1,y);
+#endif
+        fifo[k>>1]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
       }
       idle();
       for (int i=0; i<16; ++i) SPI_FIFO[i]=fifo[i];
@@ -629,25 +667,8 @@ void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
       demo_poll();
     }
   }
-  window(0,80+first,320,STRIP_ROWS);
-#endif
-  for (unsigned y=0; y<STRIP_ROWS; ++y) for (unsigned x=0; x<320; x+=32) {
-    for (unsigned k=0; k<32; k+=2) {
-      unsigned a=finish_pixel(*px++,x+k,first+y);
-      unsigned b=finish_pixel(*px++,x+k+1,first+y);
-#if ILI_FULLSCREEN
-      a=fullscreen_overlay(a,rows,x+k,first+y);
-      b=fullscreen_overlay(b,rows,x+k+1,first+y);
-#endif
-      fifo[k>>1]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
-    }
-    idle();
-    for (int i=0; i<16; ++i) SPI_FIFO[i]=fifo[i];
-    go(64);
-    demo_poll();
-  }
   idle();
-  if (first+STRIP_ROWS==STRIP_HEIGHT) ++tft_shown;
+  if (first+strip_span()>=STRIP_HEIGHT) scan_end();
 }
 
 // Reuse transfer storage for the first phase. No pending asynchronous transfer
@@ -697,7 +718,7 @@ void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase) {
     }
   }
   idle();
-  if (phase) ++tft_shown;
+  if (phase) { ++tft_shown; ++tft_updates; }
 }
 #endif
 
