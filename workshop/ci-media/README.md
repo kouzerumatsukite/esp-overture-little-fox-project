@@ -7,3 +7,6 @@ The pinned espemu recorder is a checked CI-local source patch, not a firmware ch
 The profile initially uses standard nearest-sampling legacy firmware, matching R0, not the integrated loader. 100% = 29.952 ms target frame at 33.38675 fps; stacked render/audio/display service (including display waits) is deadline pressure, not exclusive CPU utilization. Red means a submission exceeds the reference budget, not proof of a skipped physical refresh. TFT is uncapped; compare submitted pictures per second separately. UART reports OLED late planes and audio gaps separately; graph preserves timestamp reversals in source CSV. Direct frame-skip instrumentation and hardware sign-off remain open.
 
 CI verification pending. Artifacts are published per video, not an aggregate 10 MB bundle.
+
+## Capture correction
+The first OLED MP4 had audio but black video: the emulator always enabled a virtual TFT, and the recorder selected that unused display first. Select the CLI-requested panel explicitly. For TFT, configure portrait glass dimensions and allow the firmware's MADCTL.MV startup change into a fixed landscape capture. Final video validation samples decoded luminance and motion; reject static/blank recordings and remove them before artifact upload. Longer Studio protocol timeout and progress polling address its separate timeout. CI verification pending.

@@ -41,6 +41,7 @@ jobs:
           python -m pip install numpy opencv-python-headless cairocffi matplotlib esptool
       - name: Build profile firmware and recorder
         run: |
+          python workshop/ci-media/test-video-content.py
           python workshop/ci-media/patch-espemu.py espemu
           make -C espemu -j2
           screen="${{ matrix.screen }}"
@@ -58,13 +59,14 @@ jobs:
           screen="${{ matrix.screen }}"
           panel=(--ssd1306-out last.ppm --ssd1306-sda 13 --ssd1306-scl 12)
           if [ "$screen" != ssd1306 ]; then
-            size=160x128; [ "$screen" != ili9341 ] || size=320x240
+            size=128x160; [ "$screen" != ili9341 ] || size=240x320
             panel=(--tft-controller "$screen" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out last.ppm)
           fi
           duration=$(sed -nE 's/^#define DEMO_MS ([0-9]+)u.*/\1/p' build/overture/song.h)
           test -n "$duration"
           seconds=$(( (duration+999)/1000 + 4 ))
           TLFS_CAPTURE_PPM=panel.ppm espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds "$seconds" --uart-log media/uart.txt --i2s-out pdm.raw "${panel[@]}" > /dev/null 2> media/emulator.log
+          cp last.ppm media/last-panel.ppm
           if grep -F 'CRASH ' media/uart.txt; then exit 1; fi
           python workshop/test/frame-profile.py media/uart.txt media "$duration" "$screen"
           python workshop/ci-media/scene-budget.py media build/overture/movie media/uart.txt

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Full-length H.264/AAC with a strict decimal 10 MB limit per MP4."""
 import argparse, json, pathlib, subprocess, tempfile
+from video_content import check_content
 p=argparse.ArgumentParser()
 p.add_argument("source"); p.add_argument("output")
 p.add_argument("--ppm", action="store_true")
@@ -37,6 +38,11 @@ for attempt,(scale,fps) in enumerate([(1,25),(.75,25),(.5,20),(.5,15)]):
     if abs(actual-duration)>0.20: raise SystemExit(f"duration mismatch {actual} vs {duration}")
     if abs(float(streams["video"]["duration"])-duration)>0.20: raise SystemExit("video duration mismatch")
     if size<limit:
+        try:
+            check_content(out)
+        except Exception:
+            out.unlink(missing_ok=True)
+            raise
         print(f"{out}: {size:,} bytes, {actual:.3f}s, {w}x{h} @ {fps} fps")
         out.with_suffix(".json").write_text(json.dumps({"bytes":size,"duration":actual,"width":w,"height":h,"fps":fps,"limit":limit},indent=2)+"\n")
         break
