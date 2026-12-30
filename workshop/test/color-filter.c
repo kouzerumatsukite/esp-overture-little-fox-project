@@ -4,7 +4,7 @@
 #include "fox_art.h"
 
 int main(void) {
-#if ST_RGBA
+#if ST_RGBA || ST_PALETTE
   for (unsigned alpha=0; alpha<256; ++alpha) {
     uint32_t c=(alpha<<24) | 0xff0000;
     assert(rgb888_paint(0xff,c,256,0,256)==((alpha<<16)|(255-alpha)));

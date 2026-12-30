@@ -57,7 +57,7 @@ static inline uint32_t rgb888_avg4(uint32_t a,uint32_t b,uint32_t c,uint32_t d){
 static inline int rgb888_lit(int v,int light,int white){
   return rgb888_clamp(rgb888_lerp(v,255,white,255)*light/256);
 }
-#if ST_RGBA
+#if ST_RGBA || ST_PALETTE
 #define SAMPLE_OPAQUE 0xff000000u
 static inline uint32_t rgb888_paint(uint32_t old,uint32_t sample,int light,int white,int opacity){
   const int a=(int)(sample>>24)*opacity;

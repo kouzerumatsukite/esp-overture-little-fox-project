@@ -6,6 +6,14 @@ The renderer expands palette colors to RGB888 for lighting, filtering, blending 
 
 `PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host. With PLANES=0 each frame contains 12,288 bytes of little-endian RGB565 followed by 256 bytes of scroller data. Device binaries are in build/color for ST7735 and build/double for ILI9341. The default OLED build retains its byte canvas.
 
+## ST7735 with one-byte palette indices
+
+Run `ST_PALETTE=1 TFT=st7735 ./build.sh` for `build/palette/overture-demo-st7735.bin`. This standalone option enables compiled color. Each sheet shares up to 255 opaque RGB888 colors across frames. Index 0 always means transparent, so black can still be opaque. CutieDot variants use separate indices and palettes. Dialogue retains its monochrome encoding.
+
+The converter uses an 8×8 ordered pattern to turn partial coverage into opaque pixels and holes. At half coverage, 32 of 64 pixels show the artwork. For sheets with more than 255 visible colors, it also dithers between nearby palette colors. Both patterns start at each frame's origin before cropping. This keeps identical frames stable. Soft edges can look stippled, especially at low resolution. The firmware still blends layers in RGB888 and converts the result to RGB565.
+
+The artwork dithering is baked in. Serial `d` controls only the final RGB565 dithering. The tested 908,632-byte image fits in mapped flash with no external art bank. CI publishes this variant as `color-prototype-st7735-palette`.
+
 ## ST7735 with eight bits per channel
 
 Run `ST_RGBA=1 TFT=st7735 ./build.sh` for `build/rgba/overture-demo-st7735.bin`. This option enables compiled color automatically. Each cropped sprite and background texel occupies one aligned 0xAARRGGBB word. The converter keeps the original small PNG alpha at eight bits and samples RGB from the Studio source with the usual fallback. Identical crops share storage. Dialogue keeps its original monochrome encoding. Both nearest and filtered sampling blend into the opaque RGB888 canvas.

@@ -25,12 +25,15 @@ void demo_set_filter(uint32_t mode) { filter_mode = mode & 3u; }
 #define filter_mode ((uint32_t)FILTER_DEFAULT)
 #endif
 
-#if !ST_RGBA
+#if !ST_RGBA && !ST_PALETTE
 #define SAMPLE_OPAQUE 0xf0u
 #endif
 // ---- Pictures --------------------------------------------------------------------------------
 #if COLOR_ART
 static inline uint32_t color_texel(uint32_t c,const uint32_t *pal) {
+#if ST_PALETTE
+  if (pal) return pal[c]; // index zero is transparent, all others opaque
+#endif
   if(c<16u)return c;
   const uint32_t i=c&15u, p=pal ? (pal[i>>1]>>((i&1u)*16u)&65535u) : rgb565_gray((int)i*17);
   return c|(p<<16);
@@ -147,6 +150,9 @@ static inline uint32_t part_pixel(const Part *p, uint32_t at, uint32_t low, uint
   (void)low; (void)high;
   return art_flash_word(PART_DATA(p)[!!her] + 4*at);
 #else
+#if ST_PALETTE
+  if (her && p->her) at += p->w * p->h;
+#endif
   return part_texel(p, byte_at(PART_DATA(p), at), low, high, her);
 #endif
 }

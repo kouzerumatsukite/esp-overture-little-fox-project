@@ -1,0 +1,32 @@
+"""Tests for ST7735 baked palette and binary coverage."""
+import numpy as np
+from palette256 import indexed
+
+# Each of 255 unique colors is exact, including opaque black.
+ramp = np.arange(255, dtype=np.uint8)
+rgb = np.stack((ramp, ramp, ramp), axis=1)[None]
+i, pal = indexed(rgb, np.full((1, 255), 255, np.uint8), 255)
+assert i.dtype == np.uint8 and i.nbytes == 255
+assert len(pal) == 256 and pal[0] == 0
+assert set(i.ravel()) == set(range(1, 256))
+assert pal[i[0, 0]] == 0xff000000 and pal[i[0, -1]] == 0xfffefefe
+
+# A whole Bayer cell approximates alpha to within half a coverage step.
+# Reset the pattern on every frame even for non-multiple-of-eight widths.
+rgb = np.full((8, 18, 3), 128, np.uint8)
+for alpha in range(256):
+    i, pal = indexed(rgb, np.full((8, 18), alpha, np.uint8), 9)
+    assert np.array_equal(i[:, :9], i[:, 9:])
+    assert abs(np.count_nonzero(i[:, :8]) - alpha*64/255) <= .5
+    assert pal[0] == 0 and all(c >> 24 == 255 for c in pal[1:])
+
+# More source colors than slots. Flat patches can use two neighboring
+# entries, and repeated frames get exactly the same dither pattern.
+y, x = np.indices((128, 160))
+rgb = np.stack((x//8*12, y//8*16, (x//8+y//8)*6), axis=2).astype(np.uint8)
+rgb = np.tile(rgb, (1, 2, 1))
+i, pal = indexed(rgb, np.full(rgb.shape[:2], 255, np.uint8), 160)
+assert len(pal) == 256 and i.min() >= 1
+assert np.array_equal(i[:, :160], i[:, 160:])
+assert np.ptp(i.reshape(16, 8, 40, 8), axis=(1, 3)).any()
+print("Palette colors, transparent index, coverage and stable color dithering passed")

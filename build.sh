@@ -11,7 +11,12 @@ export ST_RGBA="${ST_RGBA:-0}"
 if [[ $ST_RGBA != 0 && ( $ST_RGBA != 1 || ${TFT:-} != st7735 || ${PC:-0} != 0 ) ]]; then
   echo "ST_RGBA=1 needs a compiled ST7735 build" >&2; exit 2
 fi
-export COLOR_ART="${COLOR_ART:-$ST_RGBA}"
+export ST_PALETTE="${ST_PALETTE:-0}"
+if [[ $ST_PALETTE != 0 && ( $ST_PALETTE != 1 || $ST_RGBA != 0 || ${TFT:-} != st7735 || ${PC:-0} != 0 ) ]]; then
+  echo "ST_PALETTE=1 needs a compiled ST7735 build without ST_RGBA" >&2; exit 2
+fi
+export COLOR_ART="${COLOR_ART:-$((ST_RGBA || ST_PALETTE))}"
+if [[ $ST_PALETTE = 1 && $COLOR_ART != 1 ]]; then echo "ST_PALETTE requires COLOR_ART=1" >&2; exit 2; fi
 if [[ $ST_RGBA = 1 && $COLOR_ART != 1 ]]; then echo "ST_RGBA requires COLOR_ART=1" >&2; exit 2; fi
 [[ "$COLOR_ART" = 0 || "$COLOR_ART" = 1 ]] || { echo "COLOR_ART must be 0 or 1" >&2; exit 2; }
 if [ "$COLOR_ART" = 1 ]; then
@@ -40,6 +45,7 @@ fi
 top="${OUT_DIR:-$here/build}"; if [ "$COLOR_ART" = 1 ]; then top="$top/color"; fi
 if [[ $DOUBLE_ART = 1 ]]; then top="${OUT_DIR:-$here/build}/double"; fi
 if [[ $ST_RGBA = 1 ]]; then top="${OUT_DIR:-$here/build}/rgba"; fi
+if [[ $ST_PALETTE = 1 ]]; then top="${OUT_DIR:-$here/build}/palette"; fi
 out="$top/$name"; mkdir -p "$out"
 node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or the song that the project brings
 mode="${PACK_ROWS:-1}"
@@ -71,7 +77,7 @@ bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
 [[ "$bilinear" = 0 || "$bilinear" = 1 ]] && [[ "$aa" = 0 || "$aa" = 2 ]] && [[ "$tft_filter" = 0 || "$tft_filter" = 1 ]] || {
   echo "BILINEAR=0|1 AA=0|2 TFT_FILTER=0|1" >&2; exit 2;
 }
-filters=(-DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
+filters=(-DST_PALETTE="$ST_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
 if [ "${PC:-0}" = 1 ]; then
   gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
   exit

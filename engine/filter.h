@@ -22,7 +22,7 @@ extern uint32_t filter_mode;
 #include "color888.h"
 typedef struct { uint32_t coverage, r, g, b; } FilterSum;
 static inline void filter_add(FilterSum *s, uint32_t c, uint32_t weight, int32_t light, uint32_t white) {
-#if ST_RGBA
+#if ST_RGBA || ST_PALETTE
   const uint32_t a = (c >> 24) * weight;
   if (!a) return;
   s->coverage += a;
