@@ -115,9 +115,9 @@ static uint32_t shown[W * H / 4u] SPARE;
 static uint32_t top[64] SPARE;  // the picture on its way: the shades, four in a word, and the 16 rows of words
 #if DOUBLE_ART
 _Static_assert(TFT_W==320 && TFT_H==240 && TFT_SCALE==2, "double artwork requires 320x240");
-#if !ILI_FULLSCREEN || TFT_MONITOR
-static uint8_t monitor_columns[128];
 #endif
+#if (DOUBLE_ART && !ILI_FULLSCREEN) || (SCENE_STRIPS && TFT_MONITOR)
+static uint8_t monitor_columns[128];
 #elif !COLOR_ART
 static uint32_t lut[4][128] SPARE;
 #endif                      // shade -> RGB565 with its bytes swapped, two in a word, for every place of the 2 x 2 pattern
@@ -189,7 +189,10 @@ void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display) {
     for (unsigned k = 0; k < (glyph[1] >> 24) && n < sizeof columns; ++k)
       columns[n++] = glyph[k >> 2] >> (8 * (k & 3));
   }
-#if DOUBLE_ART
+#if ST_STRIPS
+  for (unsigned i=0; i<128; ++i) monitor_columns[i]=columns[i];
+  if (st_full) return;
+#elif DOUBLE_ART
   for (unsigned i=0; i<128; ++i) monitor_columns[i] = columns[i];
   return;
 #endif
@@ -473,9 +476,113 @@ void tft_show_rgb888(const uint32_t *px, uint32_t rows[16][4]) {
 void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(px,rows,1); }
 #endif
 
-#if DOUBLE_ART
-// The synchronous ILI path has no pending DMA or queued transfer.
+#if SCENE_STRIPS
+// The synchronous strip path has no pending DMA or queued transfer.
 uint8_t *tft_masks(void) { return (uint8_t *)shown; }
+#endif
+
+#if ST_STRIPS
+_Static_assert(TFT_W==160 && TFT_H==128 && TFT_SCALE==1,"ST strip output needs a landscape 160x128 panel");
+unsigned st_full, tft_updates;
+int st_field=-1;
+static unsigned next_field, last_mode=~0u, caption_color;
+static int caption_valid;
+
+static unsigned caption_dot(uint32_t rows[16][4],unsigned x,unsigned y) {
+  return x<128 && y<16 && ((rows[y][x>>5]>>(31-(x&31)))&1u);
+}
+
+// Compact mode updates the separate caption only when its pixels change.
+static void caption_update(uint32_t rows[16][4]) {
+  int changed=!caption_valid || caption_color!=words;
+  for (unsigned i=0;i<64;++i) {
+    unsigned v=rows[i/4][i%4];
+    changed |= top[i]!=v;
+    top[i]=v;
+  }
+  if (!changed) return;
+  caption_valid=1;
+  caption_color=words;
+  window(16,32,128,16);
+  for (unsigned y=0;y<16;++y) for (unsigned x=0;x<128;x+=32) {
+    uint8_t b[64];
+    for (unsigned k=0;k<32;++k) {
+      unsigned c=caption_dot(rows,x+k,y)?words:0;
+      b[2*k]=c; b[2*k+1]=c>>8;
+    }
+    send(b,64); demo_poll();
+  }
+}
+
+// Latch before planning. A mode change or restart replaces both fields.
+void tft_st_begin(unsigned mode,int refresh,uint32_t rows[16][4]) {
+  while (sending) demo_poll();
+  st_full=mode&1u;
+  if (!st_full && (last_mode&1u)) {
+    window(0,0,160,128);
+    for (int i=0;i<160*128/32;++i) {
+      idle();
+      for (int k=0;k<16;++k) SPI_FIFO[k]=0;
+      go(64); demo_poll();
+    }
+    caption_valid=0;
+  }
+  st_field=(mode&2u) && !refresh && mode==last_mode ? (int)next_field : -1;
+  last_mode=mode;
+  if (!st_full) caption_update(rows);
+  idle();
+}
+
+static inline uint16_t st_pixel(uint32_t rgb,uint32_t rows[16][4],unsigned x,unsigned y) {
+  if (st_full) {
+#if TFT_MONITOR
+    if (y>=2 && y<10 && x>=16 && x<144 && ((monitor_columns[x-16]>>(y-2))&1)) return 65535;
+#endif
+    if (y>=109 && y<=126) {
+      unsigned u=x-16,v=y-110;
+      if (caption_dot(rows,u,v)) return (words>>8)|((words&255)<<8);
+      if (caption_dot(rows,u-1,v)||caption_dot(rows,u+1,v)||
+          caption_dot(rows,u,v-1)||caption_dot(rows,u,v+1)) return 0;
+    }
+  }
+  return finish_pixel(rgb,x,y);
+}
+
+// A canvas fallback still uses the selected camera and field parity.
+void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas) {
+  const unsigned width=STRIP_WIDTH, height=STRIP_HEIGHT;
+  const unsigned left=st_full?0:16, top_y=st_full?0:48;
+  if (!first && st_field<0) window(left,top_y,width,height);
+  for (unsigned j=0;j<STRIP_ROWS;++j) {
+    unsigned y=first+j;
+    if (st_field>=0) {
+      if ((int)(y&1)!=st_field) continue;
+      window(left,top_y+y,width,1);
+    }
+    const uint32_t *line=canvas ? px+W*(st_full?(6*y+3)/16:y) : px+j*width;
+    for (unsigned x=0;x<width;x+=32) {
+      uint32_t fifo[16];
+      for (unsigned k=0;k<32;k+=2) {
+        unsigned u=x+k;
+        unsigned a=st_pixel(line[canvas && st_full ? ST_VIEW_X+(6*u+3)/16 : u],rows,u,y);
+        unsigned b=st_pixel(line[canvas && st_full ? ST_VIEW_X+(6*u+9)/16 : u+1],rows,u+1,y);
+        fifo[k/2]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
+      }
+      idle();
+      for (int k=0;k<16;++k) SPI_FIFO[k]=fifo[k];
+      go(64); demo_poll();
+    }
+  }
+  if (first+STRIP_ROWS==height) {
+    idle();
+    ++tft_updates;
+    if (st_field!=0) ++tft_shown;
+    next_field=st_field==0;
+  }
+}
+#endif
+
+#if DOUBLE_ART
 
 #if ILI_FULLSCREEN
 // Draw the caption as a transparent panel-pixel overlay, not a letterbox.

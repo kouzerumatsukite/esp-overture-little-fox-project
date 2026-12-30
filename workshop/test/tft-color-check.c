@@ -87,12 +87,43 @@ static void check_picture(unsigned before, int native) {
     assert(screen[y][x]==((r<<11)|(g<<5)|b));
   }
 }
+#if ST_STRIPS
+static void check_fields(unsigned full) {
+  static uint32_t px[160*STRIP_ROWS],rows[16][4];
+  const unsigned w=full?160:128,h=full?128:48,left=full?0:16,base=full?0:48;
+  for (int pass=0;pass<5;++pass) {
+    unsigned before=tft_shown;
+    int parity=pass==1?0:pass==2?1:-1;
+    tft_st_begin(full|(pass==4?0:2),pass==3,rows);
+    assert(st_field==parity);
+    unsigned start=pixel_writes;
+    for (unsigned first=0;first<h;first+=STRIP_ROWS) {
+      for (unsigned i=0;i<w*STRIP_ROWS;++i) px[i]=pass==1?0xff0000:pass==2?0x00ff00:0x0000ff;
+      tft_st_strip(px,rows,first,0);
+    }
+    assert(pixel_writes-start==w*h/(parity<0?1:2));
+    assert(tft_shown==before+(parity!=0));
+    for (unsigned y=0;y<h;++y) for (unsigned x=0;x<w;++x) {
+      uint16_t expected=0x001f;
+      if (parity>=0 && !(y&1)) expected=0xf800;
+      if (parity==1 && (y&1)) expected=0x07e0;
+      assert(screen[base+y][left+x]==expected);
+    }
+  }
+}
+#endif
 int main(void) {
   tft_start();
   assert(tft_dither==1);
   check_picture(0,0);
   tft_dither=0;
   check_picture(1,0);
+#if ST_STRIPS
+  check_fields(0);
+  check_fields(1);
+  check_fields(0);
+  assert(!screen[0][0] && !screen[127][159]);
+#endif
 #if DOUBLE_ART
   check_picture(2,1);
   tft_dither=1;

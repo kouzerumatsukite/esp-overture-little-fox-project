@@ -53,7 +53,16 @@ static void start(void) { block = 0; player_start(&player, show_song(0), AUDIO_R
 #if SERIAL_CONTROL
 #include "filter.h"
 static uint32_t serial_on, pause_requested, paused, restart_requested;
-#if DOUBLE_ART
+#if ST_STRIPS
+#ifndef ST_FULLSCREEN
+#define ST_FULLSCREEN 0
+#endif
+#ifndef ST_INTERLACE
+#define ST_INTERLACE 0
+#endif
+static unsigned st_requested=ST_FULLSCREEN | (ST_INTERLACE<<1), st_refresh;
+#endif
+#if SCENE_STRIPS
 static uint32_t strips_enabled = 1;
 #endif
 static uint32_t requested_dither = 1;
@@ -64,7 +73,11 @@ static void controls(void) {
   for (unsigned i = 0; serial_on && i < 128 && (REG(0x01C) & 255u); ++i) {
     const char key = (char)REG(0x000);
     switch (key) {
-#if DOUBLE_ART
+#if ST_STRIPS
+      case 'f': st_requested ^= 1; break;
+      case 'i': st_requested ^= 2; break;
+#endif
+#if SCENE_STRIPS
       case 's': strips_enabled ^= 1; break;
 #endif
       case 'a': requested_filter ^= FILTER_AA; break;
@@ -76,12 +89,19 @@ static void controls(void) {
       case '?': break;
       default: continue;
     }
+#if ST_STRIPS
+    if (key=='r') st_refresh=1;
+#endif
     print("AA="); print_number(!!(requested_filter & FILTER_AA),1);
     print(" bilinear="); print_number(requested_filter & FILTER_LINEAR,1);
     print(" pause="); print_number(pause_requested,1);
     if (restart_requested) print(" restart");
     print(" dither="); print_number(requested_dither,1);
-#if DOUBLE_ART
+#if ST_STRIPS
+    print(" full="); print_number(st_requested&1,1);
+    print(" interlace="); print_number(st_requested>>1,1);
+#endif
+#if SCENE_STRIPS
     print(" strips="); print_number(strips_enabled,1);
 #endif
     print("\r\n");
@@ -191,7 +211,9 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
       if (serial_on) {
         REG(0x814) = 1u << 7; // GPIO3 as U0RXD, pull-up
         for (unsigned i=0; i<128 && (REG(0x01C)&255u); ++i) (void)REG(0x000);
-#if DOUBLE_ART
+#if ST_STRIPS
+        print("f fullscreen, i interlace, s native strips\r\n");
+#elif DOUBLE_ART
         print("s toggles native strips in nearest mode\r\n");
 #endif
         print("USB 115200: a AA, b bilinear, d dither, n nearest, p pause/resume, r restart, ? status\r\n");
@@ -264,8 +286,11 @@ void main_loop(void) {
   audio_start();
 #if TFT
   uint32_t shown = 0, gaps = 0, report = cycles(), slowest = 0, longest = 0;
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
   uint32_t native_frames=0, compatibility_frames=0;
+#if ST_STRIPS
+  unsigned updates=0;
+#endif
 #endif
 #if TFT_MONITOR
   uint32_t draw_cycles = 0, last_display = pd;
@@ -286,7 +311,30 @@ void main_loop(void) {
 #endif
     Sync s = notes[(audio_played() + 2u) % NOTES];      // it will be seen a moment from now
     board_led(DEMO_LED(s));
-#if DOUBLE_ART
+#if ST_STRIPS
+    demo_scroller(rows,&s);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+    const uint32_t init=cycles(), ia=pa, id=pd;
+#endif
+    tft_st_begin(st_requested | strips_enabled<<2 | filter_mode<<3 | tft_dither<<5,st_refresh,rows);
+    st_refresh=0;
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+    pd+=(cycles()-init)-(pa-ia)-(pd-id);
+#endif
+    int planned=strips_enabled && demo_plan(px,&s,tft_masks());
+    if (planned) ++native_frames;
+    else { ++compatibility_frames; demo_picture(px,&s); }
+    for (int y=0;y<STRIP_HEIGHT;y+=STRIP_ROWS) {
+      if (planned) demo_strip(px,y);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+      const uint32_t t=cycles(), a=pa, d=pd;
+#endif
+      tft_st_strip(px,rows,y,!planned);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+      pd+=(cycles()-t)-(pa-a)-(pd-d);
+#endif
+    }
+#elif DOUBLE_ART
     demo_scroller(rows, &s);
     if (strips_enabled && demo_plan(px, &s, tft_masks())) {
 #if ILI_FULLSCREEN
@@ -330,7 +378,7 @@ void main_loop(void) {
 #if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t render = took - (pa - a0) - (pd - d0);
 #endif
-#if !DOUBLE_ART
+#if !SCENE_STRIPS
 #if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t send0 = cycles(), as = pa, ds = pd;
 #endif
@@ -377,7 +425,11 @@ void main_loop(void) {
       print(" us, gaps ");
 #endif
       print_number(audio_underruns - gaps, 1);
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
+#if ST_STRIPS
+      print(", updates/s=");print_number((tft_updates-updates)*1000u/ms,1);
+      updates=tft_updates;
+#endif
       print(", native=");print_number(native_frames,1);
       print(" fallback=");print_number(compatibility_frames,1);
 #endif

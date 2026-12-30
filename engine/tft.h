@@ -19,8 +19,15 @@
 #if TFT_MONITOR
 void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display);
 #endif
-#if DOUBLE_ART
+#if SCENE_STRIPS
 uint8_t *tft_masks(void);
+#endif
+#if ST_STRIPS
+extern unsigned tft_updates;
+void tft_st_begin(unsigned mode,int refresh,uint32_t rows[16][4]);
+void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas);
+#endif
+#if DOUBLE_ART
 void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned y);
 void tft_save_phase(const uint32_t *px, unsigned phase);
 void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase);

@@ -111,6 +111,15 @@ jobs:
             git -C espemu apply ../workshop/test/espemu-panel.patch
             make -C espemu -j2
             COLOR_ART=1 TFT_MONITOR=1 TFT="$target" FRAME_PROFILE=1 ./build.sh | tee media/build.log
+            if [ "$out" = build/palette-rgba ]; then
+              art="$out/overture"
+              gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DSERIAL_CONTROL=1 -DTFT=2 -DCOLOR_ART=1 -DST_PALETTE=3 \
+                -Ioverture -Iengine -Iplayer -I"$art" -Istudio/code workshop/test/fullscreen-check.c engine/{sync,sounds,show}.c \
+                overture/scenes.c "$art"/{art,songs,story,studio,cues}.c player/{player,font}.c -o /tmp/st-check
+              for full in 0 1; do
+                ASAN_OPTIONS=detect_leaks=0 /tmp/st-check "$full" | tee "media/st-replay-$full.txt"
+              done
+            fi
             if [ "$target" = ili9341 ]; then
               gcc -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections -DST_PALETTE=3 -DDOUBLE_ART=1 -DCOLOR_ART=1 \
                 -DILI_FULLSCREEN="${ILI_FULLSCREEN:-0}" -Ioverture -Iengine -Iplayer -I"$out/overture" -Istudio/code workshop/test/strip-check.c "$out/overture/tables.c" -o /tmp/strip-check
@@ -141,7 +150,11 @@ jobs:
             for state in 'AA=0 bilinear=0 pause=0' 'AA=0 bilinear=1 pause=1' 'AA=1 bilinear=1 pause=1' 'AA=0 bilinear=0 pause=1' 'pause=0 restart' 'dither=0' 'dither=1' 'Speaker restored'; do
               grep -F "$state" media/controls.txt
             done
-            if [ "$target" = ili9341 ]; then
+            if [ "$target" = st7735 ]; then
+              grep -F 'full=1 interlace=1' media/controls.txt
+              grep -F 'full=0 interlace=1' media/controls.txt
+            fi
+            if [ "$target" = ili9341 ] || [ "$target" = st7735 ]; then
               grep -F 'strips=0' media/controls.txt
               grep -F 'strips=1' media/controls.txt
             fi

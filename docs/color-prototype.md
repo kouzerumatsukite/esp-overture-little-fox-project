@@ -6,19 +6,36 @@ The renderer expands palette colors to RGB888 for lighting, filtering, blending 
 
 `PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host. With PLANES=0 each frame contains 12,288 bytes of little-endian RGB565 followed by 256 bytes of scroller data. Default color binaries are in build/palette-rgba for ST7735 and build/double for ILI9341. The default OLED build retains its byte canvas.
 
+## ST7735 display modes
+
+Build with `COLOR_ART=1 TFT=st7735 ./build.sh`. The same firmware supports all four combinations of picture size and scan mode. After boot, hold FLASH for 0.8 seconds and release to enter USB control at 115200 8N1. Send single lowercase keys, then hold FLASH again to return to speaker playback.
+
+| Control | Boot setting | Effect |
+|---|---|---|
+| `f` | `ST_FULLSCREEN=0` | Switch between the complete 128×48 scene and a 160×128 crop |
+| `i` | `ST_INTERLACE=0` | Switch between progressive and alternating odd/even rows |
+| `s` | Strips on | Compare direct eight-row rendering with the 128×48 canvas |
+| `?` | | Report requested settings |
+
+The small picture starts at (16,48). It updates 6,144 RGB565 pixels per progressive picture. Captions above it transfer only when changed, and the CPU monitor has its own window. Fullscreen draws 20,480 pixels per picture, with outlined captions at the bottom and the monitor at the top. Its camera shows 60×48 authored dots, so subjects near the edges can leave the frame. `ST_VIEW_X=0..68` sets the left edge at build time, centered at 34 by default. Titles and portraits use the full screen width. Both modes use the ST7735 artwork bank and palettes.
+
+Interlace takes a fresh animation timestamp for each field. After an initial progressive refresh the strip path skips the opposite rows during sampling and transfer. That sends 3,072 or 10,240 picture pixels per update. A size, filter, scan or rendering change, or a restart, triggers another progressive refresh. Fast motion can show alternating row edges. The monitor counts complete pictures (two fields) and UART `updates/s` counts individual updates. A higher field rate can coincide with a lower complete-picture rate.
+
+The planner borrows the existing canvas, transfer and transition buffers. The original canvas path handles disabled strips, unsupported draws and oversized plans. It also handles direct RGBA scenes with unindexed night ground. Both transfer modes remain available in that path, which scales the finished canvas for fullscreen. The default palette host replay covered all 8,890 frames at each size without fallback, including native transitions and sampled AA and bilinear checks.
+
 ## ST7735 with an RGBA8888 palette
 
 Run `ST_PALETTE=3 TFT=st7735 ./build.sh` for `build/palette-rgba/overture-demo-st7735.bin`. Each texel uses one byte to select a complete color and opacity pair. Each sheet shares up to 256 aligned 0xAARRGGBB entries across its frames. A sheet with transparent holes reserves index 0 for those holes. A fully opaque sheet can use all 256 entries for colors.
 
 The converter preserves exact visible RGBA values when they fit. For larger sheets, it groups colors by their appearance on light and dark backgrounds and dithers between nearby entries. It keeps fully opaque pixels opaque. Different opacities of one color can occupy multiple slots. The firmware expands a single palette entry before lighting, filtering and blending. Serial `d` still controls only the final RGB565 dithering.
 
-The tested image uses 927,904 bytes and fits in mapped flash. CI publishes it as `color-prototype-st7735`. The full four-byte-per-texel build remains available with `ST_RGBA=1`.
+The tested image uses 945,092 bytes and fits in mapped flash. CI publishes it as `color-prototype-st7735`. The full four-byte-per-texel build remains available with `ST_RGBA=1`.
 
 ## ST7735 with two-bit alpha
 
 Run `ST_PALETTE=2 TFT=st7735 ./build.sh` for `build/palette-a2/overture-demo-st7735.bin`. Each texel uses the top two bits for opacity and the bottom six for one of 64 RGB888 colors per sheet. Index zero is a usable color. Alpha expands to 0, 85, 170 or 255 before blending and filtering. The converter dithers intermediate coverage between adjacent levels on an 8×8 grid anchored to the frame. Exact levels stay uniform. The artwork also uses color dithering, independent of the final RGB565 toggle on serial `d`.
 
-The tested 849,824-byte image fits in mapped flash. CI publishes this variant as `color-prototype-st7735-a2`. For the 255-color variant with binary transparency, use `ST_PALETTE=1`.
+The tested 865,916-byte image fits in mapped flash. CI publishes this variant as `color-prototype-st7735-a2`. For the 255-color variant with binary transparency, use `ST_PALETTE=1`.
 
 ## ST7735 with one-byte palette indices
 
@@ -26,7 +43,7 @@ Run `ST_PALETTE=1 TFT=st7735 ./build.sh` for `build/palette/overture-demo-st7735
 
 The converter uses an 8×8 ordered pattern to turn partial coverage into opaque pixels and holes. At half coverage, 32 of 64 pixels show the artwork. For sheets with more than 255 visible colors, it also dithers between nearby palette colors. Both patterns start at each frame's origin before cropping. This keeps identical frames stable. Soft edges can look stippled, especially at low resolution. The firmware still blends layers in RGB888 and converts the result to RGB565.
 
-The artwork dithering is baked in. Serial `d` controls only the final RGB565 dithering. The tested 908,632-byte image fits in mapped flash with no external art bank. CI publishes this variant as `color-prototype-st7735-palette`.
+The artwork dithering is baked in. Serial `d` controls only the final RGB565 dithering. The tested 924,556-byte image fits in mapped flash with no external art bank. CI publishes this variant as `color-prototype-st7735-palette`.
 
 ## ST7735 with eight bits per channel
 
@@ -38,7 +55,7 @@ The ESP8266 maps the first MiB of flash at 0x40200000. The first 704 KiB of RGBA
 
 ## Output dithering
 
-Compiled color TFTs enable 4×4 ordered Bayer dithering after blending and before RGB565 transfer. The matrix stays fixed on the artwork grid, 128×48 on ST7735 and 256×96 in double mode. Scaling repeats the resulting pixels. Text and monitor output stay crisp. The PC reference capture retains direct rounding.
+Compiled color TFTs enable 4×4 ordered Bayer dithering after blending and before RGB565 transfer. The matrix stays fixed on the output grid in native strip modes and on the 256×96 artwork grid in four-pass ILI9341 mode. Text and monitor output stay crisp. The PC reference capture retains direct rounding.
 
 ## Runtime controls
 
@@ -50,7 +67,9 @@ Build with `COLOR_ART=1 TFT=ili9341 ./build.sh` or substitute `st7735`. Both boo
 | `b` | Toggle coverage-weighted bilinear artwork sampling |
 | `d` | Toggle Bayer dithering independently of sampling |
 | `n` | Restore nearest sampling and leave dithering unchanged |
-| `s` | Toggle native strips on double ILI9341 (enabled at boot, nearest only) |
+| `s` | Toggle native strips on ST7735 and double ILI9341 |
+| `f` | Toggle ST7735 fullscreen |
+| `i` | Toggle ST7735 interlace |
 | `p` | Pause or resume the audio-led timeline |
 | `r` | Restart and resume |
 | `?` | Report the current settings |

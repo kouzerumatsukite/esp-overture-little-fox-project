@@ -25,8 +25,29 @@ typedef struct {
   uint16_t voice_since[16];       // the same for every voice
   uint8_t voice_loud[16];
 } Sync;                             // one for every 10 ms of sound
-#if DOUBLE_ART
+#define ST_STRIPS (COLOR_ART && TFT == 2 && !MOVIE)
+#define SCENE_STRIPS (DOUBLE_ART || ST_STRIPS)
+#define CAMERA_STRIPS (ILI_FULLSCREEN || ST_STRIPS)
+#if SCENE_STRIPS
+#if ST_STRIPS
+extern unsigned st_full;
+extern int st_field; // -1 progressive, otherwise physical row parity
+#ifndef ST_VIEW_X
+#define ST_VIEW_X 34
+#endif
+#if ST_VIEW_X < 0 || ST_VIEW_X > 68
+#error "ST_VIEW_X must be 0..68"
+#endif
+#define STRIP_WIDTH (st_full ? 160 : 128)
+#define STRIP_HEIGHT (st_full ? 128 : 48)
+#define STRIP_ROWS 8
+#define STRIP_WORDS (160*STRIP_ROWS*2)
+#define OVERLAY_CENTER (st_full ? 35 : 1)
+#else
+#define STRIP_WIDTH 320
 #define STRIP_STORAGE_ROWS 8
+#define STRIP_WORDS (STRIP_WIDTH*STRIP_STORAGE_ROWS)
+#define OVERLAY_CENTER 61
 #ifndef ILI_FULLSCREEN
 #define ILI_FULLSCREEN 0
 #endif
@@ -44,6 +65,7 @@ typedef struct {
 #else
 #define STRIP_HEIGHT 120
 #define STRIP_ROWS 8
+#endif
 #endif
 int demo_plan(DemoPixel *px, const Sync *s, uint8_t *scratch);
 void demo_strip(DemoPixel *px, int y);
