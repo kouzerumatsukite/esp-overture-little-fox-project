@@ -1,0 +1,41 @@
+// Full-show host replay of the compiled ILI9341 320x240 path. No captured audio.
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include "story.h"
+#include "sync.h"
+#include "sounds.h"
+#include "filter.h"
+_Static_assert(ILI_FULLSCREEN && STRIP_HEIGHT==240 && STRIP_ROWS==4,"full renderer required");
+static uint32_t flash[0x400000/4];
+void demo_poll(void) {}
+const uint32_t *flash_window(uint32_t at) {assert(!(at&3)&&at<0x100000);return flash+at/4;}
+int flash_read(uint32_t from,void *to,uint32_t n) {assert(!(from&3)&&!(n&3)&&from<=sizeof flash&&n<=sizeof flash-from);memcpy(to,flash+from/4,n);return 0;}
+static uint32_t checksum;
+static void replay(DemoPixel *px,const Sync *s,uint8_t *masks) {
+  assert(demo_plan(px,s,masks));
+  for (int y=0;y<STRIP_HEIGHT;y+=STRIP_ROWS) {
+    memset(px,0xa5,320*STRIP_STORAGE_ROWS*sizeof *px);
+    demo_strip(px,y);
+    for (int i=0;i<320*STRIP_ROWS;++i){assert(!(px[i]>>24));checksum=checksum*33+px[i];}
+  }
+}
+int main(int argc,char **argv) {
+  assert(argc==2);FILE *f=fopen(argv[1],"rb");assert(f);assert(fread(flash+0x80000/4,1,sizeof flash-0x80000,f)>0);fclose(f);
+  static Player p; static int32_t mix[SIDES][AUDIO_BLOCK];
+  static DemoPixel px[W*H]; static uint32_t masks[2*W*H/4];
+  Sync s; player_start(&p,show_song(0),625000,13,100); cues_start(625000,13,100); sync_start(&s);
+  unsigned frames=0,filtered=0;
+  for (int block=0;block<DEMO_MS/1000.*100.16;++block) {
+    int32_t song=cues_block(block);if(song>=0){player_start(&p,show_song(song),625000,13,100); sync_song();}
+    player_render(&p,mix,AUDIO_BLOCK); sounds_add(mix,AUDIO_BLOCK);sync_note(&s,&p);
+    if (block&1) continue;
+    filter_mode=0;replay(px,&s,(uint8_t*)masks);++frames;
+    // Across the complete timeline, sample all four filtering combinations.
+    if(block%1000==0)for(unsigned mode=1;mode<4;++mode){filter_mode=mode;replay(px,&s,(uint8_t*)masks);++filtered;}
+  }
+  assert(frames==8890);
+  printf("%u native frames, %u native filtered checks; zero fallback; checksum %08x\n",frames,filtered,checksum);
+}

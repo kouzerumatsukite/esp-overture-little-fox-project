@@ -15,15 +15,16 @@ enum {PW=320,PH=240,S=2};
 #endif
 static uint16_t screen[PH][PW];
 static uint32_t cmd,got,param[4],xs,xe,ys,ye,x,y,half,hi;
+static unsigned pixel_writes,windows;
 void tft_wire(const uint8_t *b,uint32_t n,uint32_t data){
-  if(!data){cmd=b[0];got=half=0;if(cmd==0x2c){x=xs;y=ys;}return;}
+  if(!data){cmd=b[0];got=half=0;if(cmd==0x2c){x=xs;y=ys;++windows;}return;}
   for(uint32_t i=0;i<n;++i){
     if(cmd==0x2a||cmd==0x2b){
       assert(got<4);param[got++]=b[i];
       if(got==4){uint32_t a=param[0]<<8|param[1],z=param[2]<<8|param[3];if(cmd==0x2a){xs=a;xe=z;}else{ys=a;ye=z;}}
     }else if(cmd==0x2c){
       if(!half){hi=b[i];half=1;continue;}
-      half=0;assert(x<PW&&y<PH);screen[y][x]=(uint16_t)(hi<<8|b[i]);
+      half=0;assert(x<PW&&y<PH);++pixel_writes;screen[y][x]=(uint16_t)(hi<<8|b[i]);
       if(++x>xe){x=xs;if(++y>ye)y=ys;}
     }
   }
@@ -37,12 +38,18 @@ static void check_picture(unsigned before, int native) {
   static uint32_t px[W*H], rows[16][4];
 #if DOUBLE_ART
   if (native) {
-    for (unsigned first=0; first<120; first+=STRIP_ROWS) {
+#if ILI_FULLSCREEN
+    unsigned before_pixels=pixel_writes,before_windows=windows;
+#endif
+    for (unsigned first=0; first<STRIP_HEIGHT; first+=STRIP_ROWS) {
       for (unsigned y=0; y<STRIP_ROWS; ++y) for (unsigned x=0; x<320; ++x)
         px[y*320+x]=pattern(x,first+y);
       tft_strip(px,rows,first);
-      assert(tft_shown==before+(first+STRIP_ROWS==120));
+      assert(tft_shown==before+(first+STRIP_ROWS==STRIP_HEIGHT));
     }
+#if ILI_FULLSCREEN
+    assert(pixel_writes-before_pixels==320u*240u && windows-before_windows==1);
+#endif
   } else for (unsigned v=0; v<2; ++v) {
     for (unsigned u=0; u<2; ++u) {
       for (unsigned y=0; y<H; ++y) for (unsigned x=0; x<W; ++x)
@@ -62,7 +69,13 @@ static void check_picture(unsigned before, int native) {
   for (unsigned y=0; y<PH; ++y) for (unsigned x=0; x<PW; ++x) {
     unsigned c=0,u=0,v=0;
 #if DOUBLE_ART
+#if ILI_FULLSCREEN
+    u=native ? x : 2*ILI_VIEW_X+(2*x+1)/5;
+    v=native ? y : (2*y+1)/5;
+    c=pattern(u,v);
+#else
     if (y>=80 && y<200) { u=native ? x : (2*x+1)*256/640; v=native ? y-80 : (2*(y-80)+1)*96/240; c=pattern(u,v); }
+#endif
 #else
     if (x>=16 && x<144 && y>=48 && y<96) { u=x-16; v=y-48; c=pattern(u,v); }
 #endif
@@ -84,6 +97,17 @@ int main(void) {
   check_picture(2,1);
   tft_dither=1;
   check_picture(3,1);
+#if ILI_FULLSCREEN
+  // Native caption is an overlay, not a blank region or enlarged frame.
+  static uint32_t px[W*H], rows[16][4];
+  rows[0][0]=1u<<31;
+  for(unsigned y=0;y<STRIP_HEIGHT;y+=STRIP_ROWS){
+    for(unsigned i=0;i<320*STRIP_ROWS;++i)px[i]=0x123456;
+    tft_strip(px,rows,y);
+  }
+  assert(screen[204][32] && screen[204][32]==screen[205][33]);
+  assert(screen[203][32]==0 && screen[204][31]==0 && screen[0][0]!=0);
+#endif
 #endif
 }
 #else

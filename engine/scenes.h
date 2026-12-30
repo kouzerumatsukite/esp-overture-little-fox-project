@@ -26,7 +26,25 @@ typedef struct {
   uint8_t voice_loud[16];
 } Sync;                             // one for every 10 ms of sound
 #if DOUBLE_ART
+#define STRIP_STORAGE_ROWS 8
+#ifndef ILI_FULLSCREEN
+#define ILI_FULLSCREEN 0
+#endif
+#if ILI_FULLSCREEN
+// Uniform 5:1 camera projection: the 4:3 viewport sees 64x48 authored dots.
+// Leave source texture sampling in the native compositor, not the panel sink.
+#ifndef ILI_VIEW_X
+#define ILI_VIEW_X 32
+#endif
+#if ILI_VIEW_X < 0 || ILI_VIEW_X > 64
+#error "ILI_VIEW_X must be 0..64"
+#endif
+#define STRIP_HEIGHT 240
+#define STRIP_ROWS 4
+#else
+#define STRIP_HEIGHT 120
 #define STRIP_ROWS 8
+#endif
 int demo_plan(DemoPixel *px, const Sync *s, uint8_t *scratch);
 void demo_strip(DemoPixel *px, int y);
 int demo_recording(void);

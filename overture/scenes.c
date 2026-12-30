@@ -850,6 +850,10 @@ static void flute(DemoPixel *px, const Sync *s, int32_t b, int32_t x, int32_t bo
 static void close_up(DemoPixel *px, const Sync *s, int32_t b) {   // the clarinet is small, so there is a second picture of it
   const int32_t in = smooth(least((b - B(170.3)) * 2, (B(173.8) - b) * 2)), left = W + 2 - (in * 48 >> 8);
   if (in <= 0) return;
+#if DOUBLE_ART && ILI_FULLSCREEN
+  const int view_before=screen_overlay;
+  if(recording)screen_overlay=61;
+#endif
 #if DOUBLE_ART
   if (recording) rectangle(GRADIENT,left,4,left+42,43,20,59,39);
   else
@@ -859,6 +863,9 @@ static void close_up(DemoPixel *px, const Sync *s, int32_t b) {   // the clarine
   demo_poll();
   blit(px, ART(kouzy_solo), breath(b), left, 4 + (s->voice_since[1] < 130), 256, 0, W);
   blit(px, ART(frame_face), 0, left - 2, 2, 256, 0, W);
+#if DOUBLE_ART && ILI_FULLSCREEN
+  screen_overlay=view_before;
+#endif
   fly_notes(px, s, 1, left - 4, 24, -4);
 }
 // "Is somebody following me?" Three times he looks the wrong way while somebody looks out on the other side. The fourth time he does not.
@@ -888,10 +895,23 @@ static void petals(DemoPixel *px, const Sync *s, int32_t scroll, int32_t many) {
 // The curtain is closer than the stage, so it grows faster. open: 0 = closed, 256 = tied back.
 static void theatre(DemoPixel *px, int32_t open, int32_t near) {
   if (near >= 256) return;
-  REQUIRE_CANVAS();
   const int32_t z = 256 + near * 350 / 256, inv = 65536 / z, size_ = least(168 * z >> 8, 256), back = 65536 / size_;
   const int32_t down = 5120 * (z - 256) / z * 606 / 350;  // the row of the curtain that is at the top, * 256
   const uint32_t frame = (uint32_t)least(open * 8 >> 8, 7);
+#if DOUBLE_ART && ILI_FULLSCREEN
+  if(recording){
+    // Reproject the already planned stage layers, then draw both curtain
+    // sheets at their actual native output coordinates (as Studio does).
+    record_theatre(size_);
+    rectangle(SOLID,0,0,W,((6*256-down)*z>>16)+1,0,0,0);
+    FilterImage a={.art=ART(stage),.frame=frame,.w=56,.h=48};
+    filtered_image(px,&a,64*256-56*z+z/3,-(down*z>>8),56*z,48*z,256,256,0,0,W);
+    a.mirror=1;
+    filtered_image(px,&a,64*256-z/3,-(down*z>>8),56*z,48*z,256,256,0,0,W);
+    return;
+  }
+#endif
+  REQUIRE_CANVAS();
   HI(hi_zoom(size_); hi_box(0, 0, W, ((6 * 256 - down) * z >> 16) + 1, 0, 0); hi_clip(0, -99, W, H); hi_image(ART(stage), 0, frame, 0, 0, 56, 48, 64 * 256 - 56 * z + z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 0); hi_image(ART(stage), 0, frame, 0, 0, 56, 48, 64 * 256 - z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 1));
   const uint32_t *from = (const uint32_t *)(const void *)px;
 #if DOUBLE_ART
@@ -1414,6 +1434,11 @@ void demo_layer(DemoPixel *px, const FoxSprite *q) {
 }
 // A picture of art/: its middle and its foot, or again and again to both sides. Its light is how visible it is.
 void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q) {
+#if DOUBLE_ART && ILI_FULLSCREEN
+  const int view_before=screen_overlay;
+  // The logo was laid out for the whole wide source picture, not the 4:3 crop.
+  if(recording && a==ART(logo))screen_overlay=61;
+#endif
   int32_t x = whole_(q->x), y = whole_(q->y), f = q->frame; const int32_t light = q->visible + (q->visible >> 7), size = q->size;
   if (q->repeats & 2u) f += (beat * q->letters / 100) >> 8;   // so many pictures a beat, on the beat
   if (q->repeats & 4u) x += aside(beat);                // makes room for a portrait
@@ -1437,6 +1462,9 @@ void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q) {
   whiten = 0; veil = 256; mirror = 0;
   if (filter_mode || DOUBLE_ART) filter_dx = filter_dy = 0;
   HI(hi_fx = hi_fy = 0);
+#if DOUBLE_ART && ILI_FULLSCREEN
+  screen_overlay=view_before;
+#endif
   demo_poll();
 }
 
@@ -1471,6 +1499,16 @@ static uint32_t fresh[PICTURE_WORDS] SPARE;
 static uint32_t ahead;          // the new scene as it was drawn last; ahead = its number, 0 = nothing there
 static void copy(uint32_t *to, const uint32_t *from) { for (uint32_t i = 0; i < PICTURE_WORDS; ++i) to[i] = from[i]; }
 static void change_scene(DemoPixel *px, const Sync *s, int32_t b, uint32_t was_, uint32_t part, uint32_t kind, int32_t p) {
+#if DOUBLE_ART && ILI_FULLSCREEN
+  if (recording) {
+    scene(px,s,b,was_);
+    if (!save_transition_plan(kind,p)) { demo_fallback(); return; }
+    scene(px,s,b,part);
+    new_end=used;
+    lights=0; batch=0;
+    return;
+  }
+#endif
   REQUIRE_CANVAS();
 #if COLOR_ART
   // Recompute both sides for this phase, so a cut never mixes two phases.
@@ -1528,8 +1566,17 @@ void demo_picture(DemoPixel *px, const Sync *s) {
   if (kind != NONE && in < long_) change_scene(px, s, b, before, now, kind, in * 256 / long_);
   else { ahead = 0; scene(px, s, b, now); }
   script(px, b);
+#if DOUBLE_ART && ILI_FULLSCREEN
+  if(recording)screen_overlay=1; // title at the top, at its designed width
+#endif
   shout(px, s, b);
+#if DOUBLE_ART && ILI_FULLSCREEN
+  if(recording)screen_overlay=61; // portrait centered vertically, never cropped
+#endif
   portrait(px, b);
+#if DOUBLE_ART && ILI_FULLSCREEN
+  screen_overlay=0;
+#endif
   if (b < B(2)) dim(px, b / 2);
 }
 // The yellow rows: what they say, letter by letter, and every letter in the mood of whoever says it. They are the same in all

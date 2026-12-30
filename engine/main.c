@@ -264,6 +264,9 @@ void main_loop(void) {
   audio_start();
 #if TFT
   uint32_t shown = 0, gaps = 0, report = cycles(), slowest = 0, longest = 0;
+#if DOUBLE_ART && ILI_FULLSCREEN
+  uint32_t native_frames=0, compatibility_frames=0;
+#endif
 #if TFT_MONITOR
   uint32_t draw_cycles = 0, last_display = pd;
 #endif
@@ -286,7 +289,10 @@ void main_loop(void) {
 #if DOUBLE_ART
     demo_scroller(rows, &s);
     if (strips_enabled && demo_plan(px, &s, tft_masks())) {
-      for (int y = 0; y < 120; y += STRIP_ROWS) {
+#if ILI_FULLSCREEN
+      ++native_frames;
+#endif
+      for (int y = 0; y < STRIP_HEIGHT; y += STRIP_ROWS) {
         demo_strip(px, y);
 #if defined(FRAME_PROFILE) || TFT_MONITOR
         const uint32_t t = cycles(), a = pa, d = pd;
@@ -296,7 +302,10 @@ void main_loop(void) {
         pd += (cycles()-t) - (pa-a) - (pd-d);
 #endif
       }
-    } else
+    } else {
+#if ILI_FULLSCREEN
+    ++compatibility_frames;
+#endif
     // Freeze the audio timestamp across the 2x2 sample positions.
     for (detail_phase=0; detail_phase<4; ++detail_phase) {
       demo_picture(px, &s);
@@ -310,6 +319,7 @@ void main_loop(void) {
         pd += (cycles()-t) - (pa-a) - (pd-d);
 #endif
       }
+    }
     }
 #else
     demo_picture(px, &s);
@@ -366,7 +376,12 @@ void main_loop(void) {
 #else
       print(" us, gaps ");
 #endif
-      print_number(audio_underruns - gaps, 1); print("\r\n");
+      print_number(audio_underruns - gaps, 1);
+#if DOUBLE_ART && ILI_FULLSCREEN
+      print(", native=");print_number(native_frames,1);
+      print(" fallback=");print_number(compatibility_frames,1);
+#endif
+      print("\r\n");
       shown = tft_shown; gaps = audio_underruns; longest = busy_sound = worst_sound = 0; report = cycles();
 #if TFT_MONITOR
       // Account for the HUD and any pending transfer in the next interval.

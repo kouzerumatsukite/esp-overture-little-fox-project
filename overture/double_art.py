@@ -1,12 +1,13 @@
 """Build independent RGBA8888 palettes and phase-major ILI9341 textures."""
 from pathlib import Path
+import os
 
 import cv2
 import numpy as np
 
 from palette256 import rgba_indexed
 
-BASE = 0x78000
+BASE = 0x80000 if os.environ.get("ILI_FULLSCREEN") == "1" else 0x78000
 MAPPED_END = 0x100000
 # First in the mapped window by observed flash fills across a host replay.
 HOT = ('heavens', 'sky-night', 'wood-gate', 'wood-mid', 'ground', 'trees-pink',
