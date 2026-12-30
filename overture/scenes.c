@@ -14,6 +14,7 @@
 #endif
 #if DOUBLE_ART
 uint32_t detail_phase;
+static int transition_active;
 #endif
 
 #if SERIAL_CONTROL
@@ -166,7 +167,33 @@ typedef struct {
   uint32_t frame, low, high, her; int32_t w, h, min_y, mirror, wrap, origin;
   int32_t alive, chest, head, halo, swing;
   int32_t tag[4]; Row cache[4];
+#if DOUBLE_ART
+  const uint32_t *indices;
+  uint32_t base, left, top, width, height;
+#endif
 } FilterImage;
+#if DOUBLE_ART
+static void prepare_detail(FilterImage *a) {
+  if (a->part && a->part->detail) {
+    a->base = a->part->detail;
+    a->width = a->w;
+    a->height = a->h;
+    if (a->her && a->part->her) a->base += 4u*a->w*a->h;
+  } else if (a->art && a->art->detail && a->frame < a->art->frames) {
+    const uint32_t *box = a->art->detail + a->frame * 3;
+    a->base = box[0];
+    a->left = box[1] & 65535u;
+    a->top = box[2] & 65535u;
+    a->width = box[1] >> 16;
+    a->height = box[2] >> 16;
+  } else return;
+  // Keep room for at least four crops. Larger frames evict the active
+  // sprites between passes and cost more to preload than to stream.
+  const unsigned words = a->width*a->height;
+  uint32_t *pool = transition_active || words > PICTURE_WORDS/4 ? 0 : old;
+  a->indices = detail_acquire(a->base, words, pool, PICTURE_WORDS);
+}
+#endif
 static int32_t filter_dx, filter_dy;                    // fractional authored position (1/256 dot)
 static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
 #if DOUBLE_ART
@@ -183,26 +210,19 @@ static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
     if (j > 24 && x < 14) x -= a->swing * (a->h - 1 - j) / ((a->h - 1 - 24) * 12000);
     if (y < 0 || x < 0) return 0;
   }
-  if (a->part) {
 #if DOUBLE_ART
-    if (a->part->detail) {
-      const uint32_t texel = detail_texel(a->part->detail, a->w*a->h, y*a->w+x, phase + (a->her && a->part->her ? 4u : 0u));
-      return part_texel(a->part, texel, a->low, a->high, a->her);
-    }
-#endif
-    return part_pixel(a->part, (uint32_t)(y * a->w + x), a->low, a->high, a->her);
+  if (a->base) {
+    const uint32_t u = x-a->left, v = y-a->top;
+    if (u >= a->width || v >= a->height) return 0;
+    const uint32_t area = a->width*a->height, offset = v*a->width+u;
+    const uint32_t texel = a->indices ? byte_at(a->indices, phase*area+offset)
+                                      : detail_texel(a->base, area, offset, phase);
+    return a->part ? part_texel(a->part, texel, a->low, a->high, a->her)
+                   : color_texel(texel, a->art->detail_palette);
   }
-#if DOUBLE_ART
-  if (a->frame >= a->art->frames) return 0;
-  if (a->art->detail) {
-    const uint32_t *box = a->art->detail + a->frame * 3;
-    const uint32_t base = box[0];
-    const uint32_t w = box[1] >> 16, h = box[2] >> 16;
-    const uint32_t u = x - (box[1] & 65535u), v = y - (box[2] & 65535u);
-    if (u >= w || v >= h) return 0;
-    return color_texel(detail_texel(base, w*h, v*w+u, phase), a->art->detail_palette);
-  }
+  if (a->art && (a->art->detail || a->frame >= a->art->frames)) return 0;
 #endif
+  if (a->part) return part_pixel(a->part, (uint32_t)(y*a->w+x), a->low, a->high, a->her);
   const unsigned slot = (unsigned)y & 3u;
   if (a->tag[slot] != y) { a->tag[slot] = y; a->cache[slot] = row_of(a->art, a->frame, y); }
   return dot_of(&a->cache[slot], x);
@@ -242,6 +262,9 @@ static void filtered_image(DemoPixel *px, FilterImage *a, int32_t dx, int32_t dy
   const int32_t r = least(least((dx + dw + padx + 255) >> 8, W), clip_r);
   const int32_t t = most((dy - pady) >> 8, 0), b = least((dy + dh + pady + 255) >> 8, H);
   if (l >= r || t >= b) return;
+#if DOUBLE_ART
+  prepare_detail(a);
+#endif
   const int32_t du = (int32_t)((int64_t)a->w * 16777216 / dw), dv = (int32_t)((int64_t)a->h * 16777216 / dh);
 #if DOUBLE_ART
   const int32_t cx = 64 + (detail_phase & 1)*128, cy = 64 + (detail_phase >> 1)*128;
@@ -840,6 +863,9 @@ static void theatre(DemoPixel *px, int32_t open, int32_t near) {
   const uint32_t frame = (uint32_t)least(open * 8 >> 8, 7);
   HI(hi_zoom(size_); hi_box(0, 0, W, ((6 * 256 - down) * z >> 16) + 1, 0, 0); hi_clip(0, -99, W, H); hi_image(ART(stage), 0, frame, 0, 0, 56, 48, 64 * 256 - 56 * z + z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 0); hi_image(ART(stage), 0, frame, 0, 0, 56, 48, 64 * 256 - z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 1));
   const uint32_t *from = (const uint32_t *)(const void *)px;
+#if DOUBLE_ART
+  detail_clear();
+#endif
   for (uint32_t i = 0; i < PICTURE_WORDS; ++i) old[i] = from[i];
   for (int32_t y = 0; y < H; ++y) {
     const int32_t v = most(H - ((H - y) * back >> 8), 0), v1 = least(v + 1, H - 1), r = (down + y * inv) >> 8;
@@ -1395,9 +1421,16 @@ static void change_scene(DemoPixel *px, const Sync *s, int32_t b, uint32_t was_,
 #if COLOR_ART
   // Recompute both sides for this phase, so a cut never mixes two phases.
   scene(px, s, b, was_);
+#if DOUBLE_ART
+  detail_clear();
+  transition_active = 1;
+#endif
   copy(old, (const uint32_t *)(void *)px);
   scene(px, s, b, part);
   change(px, kind, p, 0);
+#if DOUBLE_ART
+  transition_active = 0;
+#endif
 #else
   static int32_t turn;
   uint32_t *const words = (uint32_t *)(void *)px;

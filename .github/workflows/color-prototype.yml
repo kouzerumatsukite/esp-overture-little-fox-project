@@ -57,6 +57,8 @@ jobs:
           /tmp/detail-check
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DST_RGBA=1 workshop/test/detail-check.c -o /tmp/mapped-check
           /tmp/mapped-check
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DDOUBLE_ART=1 workshop/test/detail-check.c -o /tmp/resident-check
+          /tmp/resident-check
       - name: Build and render
         run: |
           mkdir -p media

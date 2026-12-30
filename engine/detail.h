@@ -4,9 +4,9 @@
 extern uint32_t detail_phase;
 
 static inline uint32_t art_flash_word(uint32_t address) {
-#if ST_RGBA
-  // RGBA words are aligned. Check each one so crops can straddle 1 MiB.
-  if (address < FLASH_MAPPED) return *flash_window(address);
+#if ST_RGBA || DOUBLE_ART
+  // Indexed texels can start at any byte within a mapped word.
+  if (address < FLASH_MAPPED) return *flash_window(address & ~3u);
 #endif
   // Direct mapped, four 128-byte lines. SPIRead works with aligned words.
   static uint32_t cache[4][32], tags[4];
@@ -27,3 +27,47 @@ static inline uint32_t detail_texel(uint32_t base, uint32_t area, uint32_t offse
   const uint32_t byte = (art_flash_word(address) >> (8 * (address & 3))) & 255;
   return packed ? 240u | ((byte >> (4 * (i & 1))) & 15) : byte;
 }
+
+#if DOUBLE_ART
+// Borrow the transition buffer between scene changes. Each crop contains
+// four planes of one-byte indices, so its area is also its size in words.
+static struct { uint32_t base, start, words; } resident[24];
+static unsigned residents, next_word;
+static inline void detail_clear(void) { residents = next_word = 0; }
+
+static inline const uint32_t *detail_acquire(uint32_t base, unsigned words,
+                                      uint32_t *storage, unsigned capacity) {
+  if (!base || !words || (base >> 31)) return 0;
+  if (base < FLASH_MAPPED)
+    return words <= (FLASH_MAPPED-base)/4 ? flash_window(base) : 0;
+  if (!storage || words > capacity) return 0;
+  for (unsigned i = 0; i < residents; ++i)
+    if (resident[i].base == base && resident[i].words == words)
+      return storage + resident[i].start;
+
+  if (next_word + words > capacity) next_word = 0;
+  // Invalidate overlaps before writing, even if a later SPI read fails.
+  for (unsigned i = 0; i < residents;) {
+    if (resident[i].start < next_word + words &&
+        resident[i].start + resident[i].words > next_word)
+      resident[i] = resident[--residents];
+    else ++i;
+  }
+  // SPIRead needs DRAM. The borrowed IRAM only permits aligned word stores.
+  volatile uint32_t *dst = storage + next_word;
+  for (unsigned i = 0; i < words;) {
+    uint32_t block[64];
+    unsigned n = words-i < 64 ? words-i : 64;
+    if (flash_read(base + 4*i, block, 4*n)) return 0;
+    for (unsigned j = 0; j < n; ++j) dst[i++] = block[j];
+    demo_poll();
+  }
+  if (residents == sizeof resident / sizeof *resident)
+    resident[0] = resident[--residents];
+  resident[residents].base = base;
+  resident[residents].start = next_word;
+  resident[residents++].words = words;
+  next_word += words;
+  return storage + next_word - words;
+}
+#endif

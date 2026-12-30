@@ -148,8 +148,9 @@ if [[ $DOUBLE_ART = 1 || $ST_RGBA = 1 ]]; then
 import sys
 from pathlib import Path
 image, bank = map(Path,sys.argv[1:])
-base = 0x100000
-if bank.name == 'rgba.bin':
+if bank.name == 'double.bin':
+    from double_art import BASE as base
+elif bank.name == 'rgba.bin':
     from rgba_art import BASE
     base = BASE
 if image.stat().st_size > base or base + bank.stat().st_size > 0x3f8000:

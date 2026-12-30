@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import cv2
 import numpy as np
 
-from double_art import BASE, DoubleArt
+from double_art import BASE, MAPPED_END, DoubleArt
 
 with TemporaryDirectory() as tmp:
     here = Path(tmp)/'overture'
@@ -20,13 +20,17 @@ with TemporaryDirectory() as tmp:
 
     original = [0xff000000, 0xff112233, 0x3800ff00, 0x80fe0001]
     alternate = [0xff996655, 0x0400aabb, 0x77000000, 0]
+    source('stage', original)
     source('sky', original)
     source('head', original)
     source('her-head', alternate)
-    art = dict(name='sky', frames=1, boxes=[0, 0, 0], palette=[0xffabcdef])
+    art = dict(name='stage', frames=1, boxes=[0, 0, 0], palette=[0xffabcdef])
+    sky = dict(art, name="sky")
     part = dict(name='head', frames=[None])
     bank = DoubleArt()
-    bank.compile(dict(arts=[art], parts=[part]), here, lambda _: (np.zeros((1, 1)),), [])
+    bank.compile(dict(arts=[art, sky], parts=[part]), here, lambda _: (np.zeros((1, 1)),), [])
+    assert sky['palette'] is None and len(sky['data']) == 4
+    assert sky['detail_boxes'] == art['detail_boxes']
     assert art['palette'] == [0xffabcdef]
     addr, across, down = art['detail_boxes']
     assert across == down == 1 << 16
@@ -40,3 +44,8 @@ with TemporaryDirectory() as tmp:
     assert decode(start+4, part['her']) == alternate
     bank.write(tmp)
     assert len(bank.data) % 128 == 0
+
+bank = DoubleArt()
+bank.data.extend(bytes(MAPPED_END - BASE - 4))
+assert bank.store(bytes(8)) == MAPPED_END
+assert bank.store(bytes(8)) == MAPPED_END

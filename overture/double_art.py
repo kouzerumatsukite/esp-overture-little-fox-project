@@ -6,7 +6,14 @@ import numpy as np
 
 from palette256 import rgba_indexed
 
-BASE = 0x100000
+BASE = 0x78000
+MAPPED_END = 0x100000
+# First in the mapped window by observed flash fills across a host replay.
+HOT = ('heavens', 'sky-night', 'wood-gate', 'wood-mid', 'ground', 'trees-pink',
+       'gate', 'kouzy-back', 'wood-trees', 'together', 'hills-day', 'mountains',
+       'frame-face', 'woodland-stage', 'tiles', 'near')
+# Direct, single-resolution sampling outside filtered_image in scenes.c.
+ROW_SHEETS = {'stage', 'ground', 'hills-day'}
 LIMIT = 0x3f8000
 
 
@@ -38,6 +45,10 @@ class DoubleArt:
 
     def store(self, raw):
         if raw not in self.seen:
+            # Never split a crop across the hardware window boundary.
+            pos = BASE + len(self.data)
+            if pos < MAPPED_END < pos + len(raw):
+                self.data.extend(bytes(MAPPED_END-pos))
             self.seen[raw] = BASE + len(self.data)
             self.data.extend(raw)
             self.data.extend(bytes(-len(raw) % 4))
@@ -47,7 +58,9 @@ class DoubleArt:
     def compile(self, content, here, load, report):
         full = Path(here).parent/'studio/full'
         info = {r['name']: r for r in report}
-        for a in content['parts'] + content['arts']:
+        priority = {name: i for i, name in enumerate(HOT)}
+        assets = content['parts'] + content['arts']
+        for a in sorted(assets, key=lambda a: priority.get(a['name'], len(HOT))):
             name = a['name']
             path = full/(name+'.webp')
             if name in ('letters', 'frame-text') or not path.exists():
@@ -71,6 +84,10 @@ class DoubleArt:
                     coverage = np.maximum(coverage, other_alpha)
             else:
                 a['detail_palette'], a['detail_boxes'] = palette, []
+                # Other sheets have a dedicated 2x path for every draw. Keep
+                # authored dimensions, but omit unreachable low-res payloads.
+                if name not in ROW_SHEETS and 'boxes' in a:
+                    a['data'], a['boxes'], a['palette'] = bytes(4), [0]*len(a['boxes']), None
             if name in info:
                 info[name].update(detail_source=path.name, detail_colors=len(palette),
                                   detail_alpha_levels=len({c >> 24 for c in palette}))
