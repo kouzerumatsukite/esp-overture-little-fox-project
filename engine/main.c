@@ -14,7 +14,11 @@
 #if MOVIE
 #include "movie.h"
 #if CACHE_MOVIE
+#if FS_MOVIE
+int tlfs_boot_movie(uint32_t *work, uint32_t bytes);
+#else
 int tlfs_boot_movie(void); // read-only preprovisioned cache
+#endif
 #else
 extern const uint32_t movie_pack[], movie_pack_bytes;   // the movie inside, made by studio/export-movie.mjs --c
 #endif
@@ -24,7 +28,14 @@ extern const uint32_t movie_pack[], movie_pack_bytes;   // the movie inside, mad
 static Player player;
 static int32_t mix[SIDES][AUDIO_BLOCK];
 static Sync notes[NOTES], now;                          // now = the block rendered last
+#if FS_MOVIE
+// LittleFS only borrows this storage before audio/display start. Clear it
+// after unmounting; the renderer then owns exactly the original pixel buffer.
+static union { uint32_t work[(W * H)/4u]; uint8_t pixels[W * H]; } boot_picture;
+#define px boot_picture.pixels
+#else
 static uint8_t px[W * H] __attribute__((aligned(4)));
+#endif
 static uint32_t rows[16][4], silence = 100, worst_sound, busy_sound;
 
 #define NOTHING 0xFFFFFF00u                             // a row after every song: a dark picture
@@ -112,7 +123,12 @@ void main_loop(void) {
   board_start();
 #if MOVIE
 #if CACHE_MOVIE
+#if FS_MOVIE
+  if (!tlfs_boot_movie(boot_picture.work, sizeof boot_picture.work)) { for (;;) uart_pump(); }
+  for (uint32_t i=0; i<sizeof boot_picture.work/sizeof boot_picture.work[0]; ++i) boot_picture.work[i]=0;
+#else
   if (!tlfs_boot_movie()) { for (;;) uart_pump(); }
+#endif
 #else
   const uint32_t bad = movie_open(movie_pack, movie_pack_bytes);
   if (bad) { print("The movie cannot be played: "); print(movie_error(bad)); print("\r\n"); for (;;) uart_pump(); }

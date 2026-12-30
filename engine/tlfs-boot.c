@@ -1,8 +1,24 @@
-// Experimental cold boot from a preprovisioned TLFC cache, not a filesystem loader.
+// Experimental cold boot from a preprovisioned TLFC cache; optionally compare a read-only LittleFS source.
 // No flash writes, no DMA or display activity before validation.
 #include "board.h"
 #include "movie.h"
 #include "tlfs-cache.h"
+#if FS_MOVIE
+#include "tlfs-device.h"
+int tlfs_boot_movie(uint32_t *work,uint32_t bytes) {
+  TlfsDeviceView view;
+  tlfs_device_boot(0,work,bytes,&view);
+  if (!view.words || !view.bytes) {
+    print("TLFS cache rejected: no bound movie\r\n"); return 0;
+  }
+  // An envelope-valid cache is not sufficient: validate every nested record
+  // in place before any DMA, display initialization or playback state is used.
+  uint32_t bad=movie_open(view.words,view.bytes);
+  if (bad) { print("TLFS movie rejected: "); print(movie_error(bad)); print("\r\n"); return 0; }
+  print("TLFS cache accepted: "); print_number(view.bytes,1); print(" bytes\r\n");
+  return 1;
+}
+#else
 
 static int mapped_read(void *ctx,uint32_t at,void *dst,uint32_t n) {
   (void)ctx;
@@ -40,3 +56,5 @@ int tlfs_boot_movie(void) {
   print("TLFS cache accepted: "); print_number(info.bytes,1); print(" bytes\r\n");
   return 1;
 }
+
+#endif

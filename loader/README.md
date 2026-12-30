@@ -2,7 +2,7 @@
 
 [Roadmap](../ROADMAP.md) · [loader design](../docs/content-loader.md) · [TLFS format](../docs/espmovie-format.md)
 
-**Read only, separate from the demo, not tried on a real board.** Nothing here is linked into `./build.sh` or the ready-to-flash demo. It adds the chip side that R4 still lacked on top of the host pieces already on main (`engine/tlfs-layout.h`, `engine/tlfs-source.c`, `engine/tlfs-cache.c` and the TLFC cache header): a read-only LittleFS mount, the boot-time look, a small probe firmware that runs it, a PC tool that makes pre-provisioned flash images, and tests. It never erases, programs or formats flash, never searches for a partition, and leaves nothing mounted.
+**Read only, opt-in, not tried on a real board.** The loader is not linked into the default ready-to-flash demo; the experimental integrated player explicitly enables it with `FS_MOVIE=1`. It adds the chip side that R4 still lacked on top of the host pieces already on main (`engine/tlfs-layout.h`, `engine/tlfs-source.c`, `engine/tlfs-cache.c` and the TLFC cache header): a read-only LittleFS mount, the boot-time look, a small probe firmware that runs it, a PC tool that makes pre-provisioned flash images, and tests. It never erases, programs or formats flash, never searches for a partition, and leaves nothing mounted.
 
 ## What `tlfs_device_boot()` does
 
@@ -12,7 +12,7 @@
 4. Preflights `/movies/overture.tlfsmovie` (or `-DTLFS_DEVICE_PATH=...`) with `tlfs_source_probe()` and compares it with the cached movie byte for byte with `tlfs_source_equal()`.
 5. Binds the cached movie at its mapped address (0x40241000) and reports one of: exact copy, cache kept because the file is gone, cache kept because the file was refused, cache kept while a different valid file waits (copying it in is R5), or nothing bound.
 
-Before anything plays, `movie_open()` must still accept the bound movie: that is R6, together with the standalone player.
+Before anything plays, `movie_open()` must still accept the bound movie. The integrated player below implements this gate; standalone build independence and full parity remain R6 work.
 
 ## Packed or as a folder
 
@@ -58,3 +58,7 @@ The loader's state is under 2 KiB, borrowed from the caller only while it looks 
 - The LittleFS part of `tlfs-device.c` is adapted from the tracker's `esp8266/src/files.c` at that commit (MIT): the bounded read-only mount with 64-byte caches and the partition-bounded block reader. Changed: one explicit partition and exact block geometry instead of fixed candidates and superblock-reported sizes, one selected file instead of a song search, no scratch copy, and the TLFS checks in place of the ESPTB ones.
 - The partition place and block size follow Minespclone's [no-SDK FS adapter](https://github.com/kouzerumatsukite/Minespclone/blob/7264fb488ef5002a429f6754a594415af1a46e71/platforms/nosdk8266/shim/FS.h) (MIT). No code was copied from it: `player/boot.c` already has the IRAM read routine and the JEDEC check, and its erase, program and format-on-mount paths are left out on purpose.
 - `player/boot.c` changed in one place: `flash_jedec_id()` is now `noinline`. It turns the flash cache off, and GCC had folded it into `flash_capacity()`, which runs from flash, so it crashed the first time anything asked for the chip's size (seen in espemu). No earlier build called it.
+
+### Integrated read-only playback experiment (29 December 2026 WITA)
+
+With the optional integrated loader, `MOVIE=1 CACHE_MOVIE=1 FS_MOVIE=1 ./build.sh` produces `tlfs-fs-player[screen suffix].bin`. The preflight reader mounts the selected packed file or binary-section folder, compares with the committed cache and unmounts; the player validates the mapped cache with full `movie_open()` before starting audio/display. A changed source waits; a valid old cache may play if the source is absent or invalid. No valid cache means UART recovery only. The loader borrows the existing 6,144-byte logical pixel buffer before playback and clears it afterwards, avoiding a new permanent bulk allocation. LittleFS is built read-only/no malloc, with size optimization. Candidate firmware image/linker bounds remain unchanged. CI adds all three panels and OLED packed/folder/changed/missing/no-cache boots, tests unchanged flash and audio gaps. PR #19 original CI passed the read-only boot cases on all three display targets (run 52549265470). After PR #17 merged, both sets of CI jobs are retained; the integrated tests now require positive picture throughput and add an envelope-valid but semantically invalid cache rejection. Updated CI pending. Physical hardware, long-run parity, measured memory/boot cost, full streaming semantic validation and R5 writes are still open.
