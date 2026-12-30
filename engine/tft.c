@@ -320,10 +320,27 @@ static void begin(uint32_t picture) {
   else { window(X0, Y0, 128u * TFT_SCALE, 64u * TFT_SCALE); row = 0; }
   then = picture; sending = 1;
 }
+#if SCENE_STRIPS
+// The producer packs one row while demo_poll feeds the other to HSPI.
+// IRAM is word-only. Each row is a whole number of 64-byte FIFO loads.
+_Static_assert(PANEL_W%32==0,"scanline must fit whole FIFO bursts");
+static uint32_t lines[2][PANEL_W/2] SPARE;
+static unsigned writing, line_words;
+static const uint32_t *line_read;
+#endif
 HOT void tft_poll(void) {                               // 32 dots of the panel: 16 words
   static uint32_t across;
   if (!sending || (SPI_CMD & SPI_BUSY)) return;
   volatile uint32_t *fifo = SPI_FIFO;
+#if SCENE_STRIPS
+  if (line_words) {
+    for (unsigned i=0;i<16;++i) fifo[i]=line_read[i];
+    line_read+=16;
+    go(64);
+    if (!(line_words-=16)) sending=0;
+    return;
+  }
+#endif
 #if TFT_NATIVE
   if (native_words) {
     // 320 pixels is divisible by the 32-pixel FIFO payload; even a
@@ -487,12 +504,24 @@ void tft_scan_begin(unsigned mode,int refresh) {
   strip_field=(mode&2u) && !refresh && mode==last_mode ? (int)next_field : -1;
   last_mode=mode;
 }
+static void queue_line(unsigned left,unsigned top,unsigned y,unsigned width,int first) {
+  // Finish feeding the previous row before changing the address or reusing
+  // its storage. The final burst already belongs to the hardware FIFO.
+  while (sending) demo_poll();
+  if (strip_field>=0) field_window(left,top+y,width,first);
+  line_read=lines[writing];
+  writing^=1;
+  line_words=width/2;
+  sending=1;
+  tft_poll();
+}
 static void scan_end(void) {
+  while (sending || (SPI_CMD & SPI_BUSY)) demo_poll();
   ++tft_updates;
   if (strip_field!=0) ++tft_shown;
   next_field=strip_field==0;
 }
-// The synchronous strip path has no pending DMA or queued transfer.
+// The line buffers are independent of the effect maps in shown[].
 uint8_t *tft_masks(void) { return (uint8_t *)shown; }
 #endif
 
@@ -568,25 +597,20 @@ void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int can
   if (!first && strip_field<0) window(left,top_y,width,height);
   for (unsigned j=0;j<STRIP_ROWS;++j) {
     unsigned y=strip_first(first)+(j<<(strip_field>=0));
-    if (strip_field>=0) field_window(left,top_y+y,width,y<2);
+    uint32_t *out=lines[writing];
     const uint32_t *line=canvas ? px+W*(st_full?(6*y+3)/16:y) : px+j*width;
     for (unsigned x=0;x<width;x+=32) {
-      uint32_t fifo[16];
       for (unsigned k=0;k<32;k+=2) {
         unsigned u=x+k;
         unsigned a=st_pixel(line[canvas && st_full ? ST_VIEW_X+(6*u+3)/16 : u],rows,u,y);
         unsigned b=st_pixel(line[canvas && st_full ? ST_VIEW_X+(6*u+9)/16 : u+1],rows,u+1,y);
-        fifo[k/2]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
+        *out++=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
       }
-      idle();
-      for (int k=0;k<16;++k) SPI_FIFO[k]=fifo[k];
-      go(64); demo_poll();
+      demo_poll();
     }
+    queue_line(left,top_y,y,width,y<2);
   }
-  if (first+strip_span()==height) {
-    idle();
-    scan_end();
-  }
+  if (first+strip_span()==height) scan_end();
 }
 #endif
 
@@ -614,11 +638,11 @@ static uint16_t fullscreen_overlay(uint16_t c, uint32_t rows[16][4], unsigned x,
 // Direct native strip transfer. The caption and monitor only need one
 // refresh per frame. Margins remain black after the initial screen clear.
 void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
-  uint32_t fifo[16];
 #if ILI_FULLSCREEN
   const unsigned top=0;
   if (!first && strip_field<0) window(0,0,320,STRIP_HEIGHT);
 #else
+  uint32_t fifo[16];
   const unsigned top=80;
   if (!first) {
     if (strip_field<0) window(0,0,320,80);
@@ -650,7 +674,7 @@ void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
   const unsigned count=strip_count(first);
   for (unsigned j=0; j<count; ++j) {
     unsigned y=strip_first(first)+(j<<(strip_field>=0));
-    if (strip_field>=0) field_window(0,top+y,320,top+y<2);
+    uint32_t *out=lines[writing];
     for (unsigned x=0; x<320; x+=32) {
       for (unsigned k=0; k<32; k+=2) {
         unsigned a=finish_pixel(*px++,x+k,y);
@@ -659,15 +683,12 @@ void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
         a=fullscreen_overlay(a,rows,x+k,y);
         b=fullscreen_overlay(b,rows,x+k+1,y);
 #endif
-        fifo[k>>1]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
+        *out++=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
       }
-      idle();
-      for (int i=0; i<16; ++i) SPI_FIFO[i]=fifo[i];
-      go(64);
       demo_poll();
     }
+    queue_line(0,top,y,320,top+y<2);
   }
-  idle();
   if (first+strip_span()>=STRIP_HEIGHT) scan_end();
 }
 

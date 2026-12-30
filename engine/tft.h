@@ -20,6 +20,8 @@
 void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display);
 #endif
 #if SCENE_STRIPS
+// Submit strips in order. The caller can reuse its pixels immediately.
+// Poll while composing the next strip. The final strip drains the bus.
 uint8_t *tft_masks(void);
 extern unsigned tft_updates;
 void tft_scan_begin(unsigned mode,int refresh);

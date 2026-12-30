@@ -76,6 +76,20 @@ Build with `COLOR_ART=1 TFT=ili9341 ./build.sh` or substitute `st7735`. Both boo
 
 No newline is needed. Playback commands apply at audio block boundaries. The status reports requested settings. Filter and dithering changes apply at the next picture, which may take several seconds at maximum quality. Hold and release FLASH again to return to the speaker and resume with the chosen filters. Reset restores the build defaults. CI exercises both real pin modes in espemu without lax UART routing.
 
+## Pipelined scanline transfer
+
+The native ST7735 and ILI9341 strip paths use two RGB565 line buffers in
+spare instruction RAM. Together they take 640 bytes on ST7735 or 1,280 bytes
+on ILI9341. All reads and writes use aligned 32-bit pixel pairs. The RGB888
+strip, scene plan and effect maps keep their existing storage.
+
+While the CPU converts the next row, `demo_poll()` feeds the previous one
+to HSPI in 64-byte bursts. The last row of a strip can continue sending as
+the next strip is drawn. This is cooperative polling. A producer that catches
+up with the transfer keeps polling audio and SPI until the FIFO has accepted
+the previous row. A field or picture completes only after the final burst
+leaves the FIFO. No DMA channel or full-frame transfer buffer is required.
+
 ## Interlaced strip rendering
 
 Both panels default to progressive output. Set `ILI_INTERLACE=1` or
