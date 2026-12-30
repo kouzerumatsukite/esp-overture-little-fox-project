@@ -10,3 +10,6 @@ CI verification pending. Artifacts are published per video, not an aggregate 10 
 
 ## Capture correction
 The first OLED MP4 had audio but black video: the emulator always enabled a virtual TFT, and the recorder selected that unused display first. Select the CLI-requested panel explicitly. For TFT, configure portrait glass dimensions and allow the firmware's MADCTL.MV startup change into a fixed landscape capture. Final video validation samples decoded luminance and motion; reject static/blank recordings and remove them before artifact upload. Longer Studio protocol timeout and progress polling address its separate timeout. CI verification pending.
+
+### ST7735 capture orientation (30 December 2026 WITA)
+The firmware sends MADCTL=0xA8 for ST7735 and 0x28 for ILI9341. In the pinned espemu follow-window view, the additional MY bit reverses logical landscape Y. Set `--tft-flip y` for ST7735 showcase capture only. This applies the same viewer correction to the MP4 and final panel snapshot; it does not change the physical firmware or assert that a real ST7735 needs the same correction. Check asymmetric content (scroller above artwork) on the resulting clip.
