@@ -20,26 +20,69 @@ export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
     if (!Number.isInteger(n) || n < (allowZero ? 0 : 1) || n > LIMITS.ms) fail(`${where}: duration must be ${allowZero ? 0 : 1}–${LIMITS.ms} ms`);
   };
   const count = (n, lo, hi, where) => { if (n < lo || n > hi) fail(`${where}: ${n} records, expected ${lo}–${hi}`); };
-  const text = (words, where) => {
-    for (let i = 0; i <= LIMITS.textBytes && i < words.length * 4; i++)
-      if (((words[i >>> 2] >>> ((i & 3) * 8)) & 255) === 0) return;
+  const range = (v, lo, hi, where) => {
+    if (!Number.isInteger(v) || v < lo || v > hi) fail(`${where}: expected integer ${lo}–${hi}`);
+  };
+  const signed = (v, lo, hi, where) => {
+    range(v, -0x80000000, 0xffffffff, where);
+    range(v | 0, lo, hi, where);
+  };
+  const text = (words, where, lo, hi) => {
+    for (let i = 0; i <= LIMITS.textBytes && i < words.length * 4; i++) {
+      const c = (words[i >>> 2] >>> ((i & 3) * 8)) & 255;
+      if (!c) return;
+      if (c < lo || c > hi) fail(`${where}: byte ${i + 1} (${c}) is outside the supported text range ${lo}–${hi}`);
+    }
     fail(`${where}: text must end within ${LIMITS.textBytes} bytes (plus NUL)`);
+  };
+  const ordered = (rows, where, strict) => {
+    for (let i = 1; i < rows.length; i++)
+      if (strict ? rows[i][0] <= rows[i-1][0] : rows[i][0] < rows[i-1][0])
+        fail(`${where} record ${i + 1}: time is out of order`);
+  };
+  const keys = (rows, where) => {
+    ordered(rows, where + ' key', false);
+    for (const [i,k] of rows.entries()) {
+      const w = `${where} key ${i + 1}`;
+      range(k[0], 0, LIMITS.ms, w + ' time');
+      signed(k[1], -1048576, 1048576, w + ' x');
+      signed(k[2], -1048576, 1048576, w + ' y');
+      range(k[3], 1, 4096, w + ' scale');
+      range(k[7], 0, 5, w + ' easing');
+      range(k[8], 0, 5, w + ' rotation easing');
+    }
   };
   duration(music.ms, 'movie');
   count(songs.length, 1, LIMITS.songs - (show.sounds.room ? 1 : 0), 'songs (SFX bank occupies one song slot)');
   if (show.sounds.room && !bank) fail('SFX bank is missing');
   count(show.story.walk.length, 1, 0xffffffff, 'story walk');
-  show.story.says.forEach((q,i) => text(q[7], `dialogue record ${i + 1}`));
-  show.story.shouts.forEach((q,i) => text(q[6], `shout record ${i + 1}`));
+  const glyphs = hex(art.letter_widths).length;
+  show.story.says.forEach((q,i) => text(q[7], `dialogue record ${i + 1}`, q[5] & 256 ? 1 : 32, q[5] & 256 ? glyphs : 126));
+  show.story.shouts.forEach((q,i) => text(q[6], `shout record ${i + 1}`, 1, glyphs));
+  ordered(show.story.walk, 'story walk', true);
+  const beat = art.beats;
+  count(beat.ms.length, beat.count + 1, 0xffffffff, 'beat times');
+  for (let i = 0; i <= beat.count; i++) {
+    range(beat.ms[i], 0, 65535, `beat ${i} time`);
+    if (i && beat.ms[i] <= beat.ms[i-1]) fail(`beat ${i}: time is not increasing`);
+  }
   for (const [si,s] of show.scenes.entries()) {
     const name = `scene ${si + 1} "${s.name ?? ''}"`;
     duration(s.ms, name);
     count(s.cam.length, 1, LIMITS.cameraKeys, name + ' camera keys');
     count(s.cues.length, 0, LIMITS.keys, name + ' trigger cues');
-    s.items.forEach((i,ii) => count(i.key.length, 1, LIMITS.keys, `${name}, item ${ii + 1} "${i.name ?? ''}" keys`));
+    range(s.zoom, 1, 4096, name + ' zoom');
+    keys(s.cam, name + ' camera');
+    s.items.forEach((i,ii) => {
+      const where = `${name}, item ${ii + 1} "${i.name ?? ''}"`;
+      count(i.key.length, 1, LIMITS.keys, where + ' keys');
+      range(i.kind, 0, 5, where + ' kind');
+      keys(i.key, where);
+    });
   }
   show.played.forEach((p,i) => {
     duration(p.ms, `play record ${i + 1}`, true);
+    range(p.scene, 0, show.scenes.length - 1, `play record ${i + 1} scene`);
     count(p.fires.length, 0, LIMITS.keys, `play record ${i + 1} fires`);
   });
   // ---- Pictures: one record each, in the order of their names; the same bytes are kept once ----
@@ -93,7 +136,19 @@ export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
   // ---- Music: every song as an ESPTB container, then the bank of sounds ----
   const all = [...songs.map(songWords), ...(show.sounds.room ? [bankWords(bank)] : [])];
   for (const w of all) S.SONG.record([S.SONG.put(w), w.length]);
-  for (const c of show.sounds.cues) S.CUES.record(c);
+  const bankMacros = show.sounds.room ? all.at(-1)[23] & 65535 : 0;
+  ordered(show.sounds.cues, 'sound cue', false);
+  for (const [i,c] of show.sounds.cues.entries()) {
+    const where = `sound cue ${i + 1}`, id = c[1] & 65535, flags = c[1] >>> 16;
+    range(flags, 0, 2, where + ' flags');
+    if (flags === 1) range(id, 0, songs.length - 1, where + ' song');
+    else {
+      range(id, 0, bankMacros - 1, where + ' bank macro');
+      if (flags === 2) range(c[2] & 255, 0, bankMacros - 1, where + ' alternate bank macro');
+      range(c[2] >>> 8 & 255, 0, 15, where + ' volume');
+    }
+    S.CUES.record(c);
+  }
   if (show.sounds.room > LIMITS.sfx) fail(`${show.sounds.room} sounds at once, the player has room for ${LIMITS.sfx}`);
   const title = [...new TextEncoder().encode(music.title)]; if (title.length > 80 || title.some(b => b < 32 || b > 126)) fail('the title must be at most 80 letters of ASCII');
   S.META.record([S.META.put(bytesToWords([...title, 0])), title.length, music.ms, show.sounds.room, show.sounds.room ? songs.length : NONE, S.META.put(art.macro_kinds), art.macro_kinds.length]);
