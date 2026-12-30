@@ -1,7 +1,7 @@
 name: Compiled true-color movie prototype
 on:
   pull_request:
-    paths: ['workshop/test/detail-check.c','overture/double_art.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
+    paths: ['workshop/test/detail-check.c','overture/double_art.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
   workflow_dispatch:
     inputs:
       full_show:
@@ -39,6 +39,10 @@ jobs:
           PYTHONPATH=overture python workshop/test/color-asset-check.py
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/color-filter
           /tmp/color-filter
+          for panel in 1 2; do
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=$panel -DDOUBLE_ART=$((2-panel)) -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 workshop/test/tft-color-check.c engine/tft.c -o /tmp/color-panel
+            /tmp/color-panel
+          done
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer workshop/test/detail-check.c -o /tmp/detail-check
           /tmp/detail-check
       - name: Build and render
@@ -53,11 +57,10 @@ jobs:
             python - <<'PY'
           import numpy as np
           from pathlib import Path
-          raw=np.fromfile('color.raw',np.uint8).reshape(-1,6400)
+          raw=np.fromfile('color.raw','<u2').reshape(-1,6272)
           assert len(raw)>0
-          # Exclude pure neutral shades: RGB332 cannot represent every neutral
-          # exactly, so test for a substantial channel difference.
-          p=raw[:,:6144]; r=(p>>5)*255./7; g=((p>>2)&7)*255./7; b=(p&3)*85.
+          p=raw[:,:6144]; r=(p>>11)*255./31; g=((p>>5)&63)*255./63; b=(p&31)*255./31
+          assert any(np.unique(frame).size > 256 for frame in p)
           assert ((np.maximum(np.maximum(r,g),b)-np.minimum(np.minimum(r,g),b))>90).mean()>.01
           for n,i in enumerate([0,len(p)//2,len(p)-1]):
               c=np.stack([r[i],g[i],b[i]],axis=1).astype(np.uint8).tobytes()

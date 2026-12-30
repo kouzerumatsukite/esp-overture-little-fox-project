@@ -19,23 +19,23 @@ extern uint32_t filter_mode;
 // Accumulate premultiplied light, not straight luminance: transparent texels
 // must not pull the colour towards black. Each sample contributes weight 256.
 #if COLOR_ART
-#include "color332.h"
+#include "color888.h"
 typedef struct { uint32_t coverage, r, g, b; } FilterSum;
 static inline void filter_add(FilterSum *s, uint32_t c, uint32_t weight, int32_t light, uint32_t white) {
   const uint32_t a = ((c >> 4) & 15u) * weight, p = c >> 16;
   if (!a) return;
   s->coverage += a;
-  s->r += a * rgb332_lit((p >> 11) * 255u / 31u, light, white);
-  s->g += a * rgb332_lit(((p >> 5) & 63u) * 255u / 63u, light, white);
-  s->b += a * rgb332_lit((p & 31u) * 255u / 31u, light, white);
+  s->r += a * rgb888_lit((p >> 11) * 255u / 31u, light, white);
+  s->g += a * rgb888_lit(((p >> 5) & 63u) * 255u / 63u, light, white);
+  s->b += a * rgb888_lit((p & 31u) * 255u / 31u, light, white);
 }
 static inline int filter_channel(int old, int sum, int coverage, int opacity, int samples) {
   return old + (sum - coverage * old) * opacity / (15 * 256 * 256 * samples);
 }
-static inline uint8_t filter_finish(FilterSum s, uint8_t old, uint32_t opacity, uint32_t samples) {
-  return rgb332_pack(filter_channel(rgb332_r(old), s.r, s.coverage, opacity, samples),
-                     filter_channel(rgb332_g(old), s.g, s.coverage, opacity, samples),
-                     filter_channel(rgb332_b(old), s.b, s.coverage, opacity, samples));
+static inline uint32_t filter_finish(FilterSum s, uint32_t old, uint32_t opacity, uint32_t samples) {
+  return rgb888_pack(filter_channel(rgb888_r(old), s.r, s.coverage, opacity, samples),
+                     filter_channel(rgb888_g(old), s.g, s.coverage, opacity, samples),
+                     filter_channel(rgb888_b(old), s.b, s.coverage, opacity, samples));
 }
 #else
 typedef struct { uint32_t coverage, light; } FilterSum;

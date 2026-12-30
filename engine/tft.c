@@ -15,6 +15,9 @@
 #include "board.h"
 #if TFT_COLOR
 #include "color332.h"
+#if COLOR_ART
+#include "color888.h"
+#endif
 #endif
 
 #if TFT == TFT_ST7735
@@ -104,16 +107,20 @@ uint32_t tft_shown, tft_look = TFT_LOOK;
 const char *const tft_look_names[TFT_LOOKS] = {"warm light", "yellow and blue, like the OLED", "white"};
 // dark, light, words: 0xRRGGBB. The warm one is the light of the studio's full art
 static const uint32_t looks[TFT_LOOKS][3] FLASH = {{0x0A0314u, 0xFFF0DAu, 0xFFD65Cu}, {0x000000u, 0x85D9FFu, 0xFFD640u}, {0x000000u, 0xFFFFFFu, 0xFFFFFFu}};
-static uint32_t shown[W * H / 4u] SPARE, top[64] SPARE;  // the picture on its way: the shades, four in a word, and the 16 rows of words
+#if COLOR_ART
+static uint32_t shown[W * H / 2u]; // two finished RGB565 pixels per word
+#else
+static uint32_t shown[W * H / 4u] SPARE;
+#endif
+static uint32_t top[64] SPARE;  // the picture on its way: the shades, four in a word, and the 16 rows of words
 #if DOUBLE_ART
 _Static_assert(TFT_W==320 && TFT_H==240 && TFT_SCALE==2, "double artwork requires 320x240");
-static uint32_t extra[2][W*H/4] SPARE;
 static uint8_t monitor_columns[128];
-#else
+#elif !COLOR_ART
 static uint32_t lut[4][128] SPARE;
 #endif                      // shade -> RGB565 with its bytes swapped, two in a word, for every place of the 2 x 2 pattern
 #if TFT_COLOR
-static uint32_t full_color; // the same 6144-byte transfer buffer holds RGB332 or luma
+static uint32_t full_color; // 0 luma, 1 RGB332, 2 RGB565
 #endif
 static uint32_t dark, words, sending, row, dc;          // row: of the panel, from the top of the demo
 static uint32_t clear, left, then;                     // the whole panel goes dark first: after other colours. left: bytes of that, then: a picture follows
@@ -214,7 +221,7 @@ static uint32_t colour(uint32_t from, uint32_t to, uint32_t v, uint32_t eighths)
 void tft_set_look(uint32_t look) {
   tft_look = look % TFT_LOOKS;
   const uint32_t from = looks[tft_look][0], to = looks[tft_look][1];
-#if !DOUBLE_ART
+#if !COLOR_ART
   static const uint32_t rank[4] = {1u, 5u, 7u, 3u};    // eighths for x even/odd, y even, then y odd: the 2 x 2 Bayer pattern
   for (uint32_t t = 0; t < 4u; ++t) for (uint32_t v = 0; v < 256u; v += 2u)
     lut[t][v >> 1] = colour(from, to, v, rank[t]) | colour(from, to, v + 1u, rank[t]) << 16;
@@ -268,6 +275,13 @@ static inline uint32_t dot(uint32_t across, uint32_t row_, uint32_t t) {
 #if TFT_COLOR
   if (full_color) {
     if(y<16u) return top[y*4u+(x>>5)]>>(31u-(x&31u))&1u ? words : 0;
+#if COLOR_ART
+    if (full_color == 2) {
+      const unsigned i = (y-16)*W+x;
+      const uint32_t c = (shown[i>>1] >> (16*(i&1))) & 65535u;
+      return ((c&255u)<<8) | (c>>8);
+    }
+#endif
     const uint32_t p=color_dot(across,row_-16u*TFT_SCALE);
     return (p>>8 | (p&255u)<<8)&65535u;
   }
@@ -278,9 +292,9 @@ static inline uint32_t dot(uint32_t across, uint32_t row_, uint32_t t) {
 #else
   const uint32_t v = shade_at(x,y-16u);
 #endif
-#if DOUBLE_ART
-  (void)t; (void)v;
-  return dark;
+#if COLOR_ART
+  static const uint32_t rank[4] = {1,5,7,3};
+  return colour(looks[tft_look][0],looks[tft_look][1],v,rank[t]);
 #else
   return lut[t][v >> 1] >> ((v & 1u) * 16u) & 0xFFFFu;
 #endif
@@ -410,6 +424,12 @@ uint32_t tft_field_end(void) {
   return 1;
 }
 #endif
+#if COLOR_ART
+static void pack_picture(const uint32_t *src) {
+  for (unsigned i=0; i<W*H/2; ++i)
+    shown[i] = rgb888_to565(src[2*i]) | ((uint32_t)rgb888_to565(src[2*i+1]) << 16);
+}
+#endif
 static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t color) {
   while (sending) demo_poll();
 #if TFT_NATIVE
@@ -424,42 +444,46 @@ static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t col
   (void)color;
 #endif
   const uint32_t *from = (const uint32_t *)(const void *)px;   // px is aligned to 4
-  for (uint32_t i = 0; i < W * H / 4u; ++i) shown[i] = from[i];
+#if COLOR_ART
+  if (color == 2) pack_picture(from);
+  else
+#endif
+  for (unsigned i=0; i<W*H/4; ++i) shown[i]=from[i];
   for (uint32_t i = 0; i < 64u; ++i) top[i] = rows[i >> 2][i & 3u];
   begin(1);
 }
 void tft_show(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(px,rows,0); }
 #if TFT_COLOR
+#if COLOR_ART
+void tft_show_rgb888(const uint32_t *px, uint32_t rows[16][4]) {
+  submit_picture((const uint8_t *)(const void *)px, rows, 2);
+}
+#endif
 void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(px,rows,1); }
 #endif
 
 #if DOUBLE_ART
 // Reuse transfer storage for the first phase. No pending asynchronous transfer
 // can own it here: the double renderer drains the panel before returning.
-void tft_save_phase(const uint8_t *px, uint32_t phase) {
-  uint32_t *dest = phase ? extra[phase-1] : shown;
-  const uint32_t *src = (const uint32_t *)(const void *)px;
-  for (unsigned i=0; i<W*H/4; ++i) dest[i] = src[i];
+void tft_save_phase(const uint32_t *px) {
+  pack_picture(px);
 }
 
-static inline uint32_t detail_pixel(const uint32_t *const planes[], unsigned x, unsigned y) {
-  unsigned index = (y>>1)*W + (x>>1);
-  return (planes[(x&1) | ((y&1)<<1)][index>>2] >> (8*(index&3))) & 255;
-}
-
-void tft_show_double(const uint8_t *px, uint32_t rows[16][4]) {
-  const uint32_t *planes[] = {shown, extra[0], extra[1], (const uint32_t *)(const void *)px};
-  // Fit the 2:1 authored picture to the panel width. Preserve the 16-row
-  // scroller above it and keep status text outside the picture.
-  window(0,0,320,240);
+// Two horizontal phases fit at once. Select the destination rows belonging
+// to this source parity after fitting the 256x96 artwork to 320x120.
+// The second pass completes the same frozen picture.
+void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase) {
   for (unsigned y=0; y<240; ++y) {
+    unsigned v = y>=80 && y<200 ? ((y-80)*4+2)/5 : y;
+    if ((v & 1) != phase) continue;
+    window(0,y,320,1);
     for (unsigned x=0; x<320; x+=32) {
       uint8_t bytes[64];
       for (unsigned k=0; k<32; ++k) {
         unsigned col=x+k, c=0;
         if (y>=80 && y<200) {
-          unsigned u=(col*4+2)/5, v=((y-80)*4+2)/5;
-          c=rgb332_to565(detail_pixel(planes,u,v));
+          const unsigned u=(col*4+2)/5, i=(v>>1)*W+(u>>1);
+          c=(u&1) ? rgb888_to565(px[i]) : (shown[i>>1] >> (16*(i&1))) & 65535u;
         } else if (y>=40 && y<80) {
           unsigned u=col*2/5, v=(y-40)*2/5;
           if ((rows[v][u>>5] >> (31-(u&31))) & 1) c=((words & 255)<<8)|(words>>8);
@@ -474,7 +498,7 @@ void tft_show_double(const uint8_t *px, uint32_t rows[16][4]) {
     }
   }
   idle();
-  ++tft_shown;
+  if (phase) ++tft_shown;
 }
 #endif
 

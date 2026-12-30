@@ -14,7 +14,7 @@
 #define FOX_ART_H
 #include "fox_scene.h"
 #if COLOR_ART
-#include "color332.h"
+#include "color888.h"
 #endif
 #ifndef FOX_FLASH
 #if defined(ESP8266) && defined(ARDUINO)
@@ -78,10 +78,10 @@ static inline void fox_tap_(const FoxPen_ *pen, const FoxPic *p, const FoxCut_ *
   s->a += w;
   if (a->halves) c = (c-1u)*18u + ((c-1u)>>2);
 #if COLOR_ART
-  const uint32_t col = a->palette ? (uint32_t)a->palette[c] : rgb565_gray(c);
-  s->r += rgb332_lit((col>>11)*255u/31u,256,white)*w;
-  s->g += rgb332_lit(((col>>5)&63u)*255u/63u,256,white)*w;
-  s->b += rgb332_lit((col&31u)*255u/31u,256,white)*w;
+  const uint32_t col = a->palette ? rgb565_to888(a->palette[c]) : rgb888_gray(c);
+  s->r += rgb888_lit(rgb888_r(col),256,white)*w;
+  s->g += rgb888_lit(rgb888_g(col),256,white)*w;
+  s->b += rgb888_lit(rgb888_b(col),256,white)*w;
 #else
   if (!a->palette) { c += ((255u-c)*white+127u)/255u; s->r += c*w; }
   else {
@@ -144,8 +144,13 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
 #if !BILINEAR && !AA && !SERIAL_CONTROL
     if (!dv && (uint32_t)v >= h) continue;
 #endif
+#if COLOR_ART
+    uint32_t *rgb = (uint32_t *)g->to + at;
+    for (; n; n--, u += du, v += dv, rgb++) {
+#else
     uint8_t *o8 = (uint8_t *)g->to + at; uint16_t *o16 = (uint16_t *)g->to + at;
     for (; n; n--, u += du, v += dv, o8++, o16++) {
+#endif
 #if BILINEAR || AA || SERIAL_CONTROL
       // Keep exact, aligned texels sharp, even when AA and bilinear are on.
       if ((FOX_LINEAR || FOX_AA) && ((du != 65536 && du != -65536) || dv || eu || (ev != 65536 && ev != -65536) || ((u & 65535) != 32768) || ((v & 65535) != 32768))) {
@@ -164,10 +169,10 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
         if (sum.a) {
           const uint32_t a=alpha>=255u?256u:alpha;
 #if COLOR_ART
-          const uint32_t old=*o8;
-          *o8=(uint8_t)rgb332_pack(fox_mix_channel_(rgb332_r(old),sum.r,sum.a,a),
-                                   fox_mix_channel_(rgb332_g(old),sum.g,sum.a,a),
-                                   fox_mix_channel_(rgb332_b(old),sum.b,sum.a,a));
+          const uint32_t old=*rgb;
+          *rgb=rgb888_pack(fox_mix_channel_(rgb888_r(old),sum.r,sum.a,a),
+                                   fox_mix_channel_(rgb888_g(old),sum.g,sum.a,a),
+                                   fox_mix_channel_(rgb888_b(old),sum.b,sum.a,a));
 #else
           if (!pal) *o8=(uint8_t)fox_mix_channel_(*o8,sum.r,sum.a,a);
           else { const uint32_t old=*o16; *o16=(uint16_t)(fox_mix_channel_(old>>11,sum.r,sum.a,a)<<11 | fox_mix_channel_((old>>5)&63u,sum.g,sum.a,a)<<5 | fox_mix_channel_(old&31u,sum.b,sum.a,a)); }
@@ -184,12 +189,14 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
       if (cut) { const int32_t row = ((v >> 8) - cut->top) / cut->high; if (row > cut->row || (row == cut->row && (u >> 16) >= cut->stop)) continue; }
       if (!pal && white) c += ((255u - c) * white + 127u) / 255u;
       const uint32_t color = pal ? (uint32_t)pal[c] : 0;
+#if !COLOR_ART
       uint32_t lit = color;
       if (pal && white) { const uint32_t r = color >> 11, g = (color >> 5) & 63u, b = color & 31u; lit = (r + ((31u-r)*white+127u)/255u) << 11 | (g + ((63u-g)*white+127u)/255u) << 5 | (b + ((31u-b)*white+127u)/255u); }
+#endif
 #if COLOR_ART
-      (void)o16;
-      const uint32_t col=pal?lit:rgb565_gray((int)c);
-      *o8=(uint8_t)rgb332_paint(*o8,(col<<16)|0xF0u,256,0,alpha>=255?256:(int)alpha);
+      const uint32_t col=pal?rgb565_to888(color):rgb888_gray(c);
+      const uint32_t source=pal && white ? rgb888_toward_gray(col,255,white,255) : col;
+      *rgb=alpha>=255 ? source : rgb888_mix(*rgb,source,(int)alpha,256);
 #else
       if (!pal) *o8 = (uint8_t)(alpha >= 255 ? (int32_t)c : *o8 + ((((int32_t)c - *o8) * (int32_t)alpha) >> 8));
       else if (alpha >= 255) *o16 = (uint16_t)lit;
@@ -206,7 +213,7 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
   const int64_t c = (int64_t)fox_sin_(s->turn + 1440) * s->size / 256, n = (int64_t)fox_sin_(s->turn) * s->size / 256;         // 1/32768 pixel for a dot
   e[0] = s->mirror ? -c : c; e[1] = s->mirror ? -n : n; e[2] = -n; e[3] = c; e[4] = (int64_t)s->x * 256; e[5] = (int64_t)s->y * 256;
 #ifdef FOX_DEMO
-  if (s->kind >= FOX_ART) { FOX_DEMO((uint8_t *)g->to, s); return; }   // the demo draws these itself
+  if (s->kind >= FOX_ART) { FOX_DEMO(g->to, s); return; }   // the demo draws these itself
 #endif
   if (s->kind == FOX_RIG) {
     const uint32_t f = (uint32_t)a->rig_from[s->what] + (uint32_t)s->frame;
@@ -262,8 +269,8 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
 static inline void fox_paint(const FoxPlayer *p, const FoxArt *a, uint32_t now, void *to, int16_t top, int16_t rows) {
   const FoxPen_ g = {a, to, (int32_t)p->scene->w, top, rows}; const uint32_t n = (uint32_t)p->scene->w * (uint32_t)rows;
 #if COLOR_ART
-  const uint8_t bg=(uint8_t)(a->palette?rgb332_paint(0,((uint32_t)a->palette[0]<<16)|0xF0u,256,0,256):rgb332_gray(a->back));
-  for(uint32_t i=0;i<n;++i){((uint8_t *)to)[i]=bg;if(!(i&255u))FOX_POLL();}
+  const uint32_t bg=a->palette ? rgb565_to888(a->palette[0]) : rgb888_gray(a->back);
+  for(uint32_t i=0;i<n;++i){((uint32_t *)to)[i]=bg;if(!(i&255u))FOX_POLL();}
 #else
   if (a->palette) for (uint32_t i = 0; i < n; i++) { ((uint16_t *)to)[i] = (uint16_t)a->palette[0]; if (!(i & 255u)) FOX_POLL(); }
   else if (!((uintptr_t)to & 3u) && !(n & 3u)) for (uint32_t i = 0; i < n / 4u; i++) { ((uint32_t *)to)[i] = (uint32_t)a->back * 0x01010101u; if (!(i & 255u)) FOX_POLL(); }   // four dots at once

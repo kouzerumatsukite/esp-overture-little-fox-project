@@ -90,13 +90,21 @@ void audio_encode(uint32_t *out, int32_t mix[SIDES][AUDIO_BLOCK]) {   // left go
 static const uint32_t words_in_flash[] FLASH = {
 #include "pdm_words.h"
 };
-static uint32_t words[PDM_S0 * PDM_S1 * ACROSS];       // flash is too slow to jump around in
+#if COLOR_ART
+// Reserve DRAM for the RGB888 canvas and the packed TFT transfer buffer.
+// The same PDM entries remain accessible as aligned mapped words.
+#define words words_in_flash
+#else
+static uint32_t words[PDM_S0 * PDM_S1 * ACROSS];
+#endif
 
 void audio_encode_start(void) {
 #if QUAD
   audio_encode_pause(QUAD_DIV);
 #endif
+#if !COLOR_ART
   for (uint32_t i = 0; i < sizeof words / 4u; ++i) words[i] = words_in_flash[i];
+#endif
 }
 
 #define ONE_WORD { \

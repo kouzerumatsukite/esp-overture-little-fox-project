@@ -37,7 +37,7 @@ static Sync notes[NOTES], now;                          // now = the block rende
 static union { uint32_t work[(W * H)/4u]; uint8_t pixels[W * H]; } boot_picture;
 #define px boot_picture.pixels
 #else
-static uint8_t px[W * H] __attribute__((aligned(4)));
+static DemoPixel px[W * H] __attribute__((aligned(4)));
 #endif
 static uint32_t rows[16][4], silence = 100, worst_sound, busy_sound;
 
@@ -53,22 +53,23 @@ static void start(void) { block = 0; player_start(&player, show_song(0), AUDIO_R
 #if SERIAL_CONTROL
 #include "filter.h"
 static uint32_t serial_on, pause_requested, paused, restart_requested;
+static uint32_t requested_filter = FILTER_DEFAULT;
 static void button(void);
 static void controls(void) {
-  // Change sampling only between pictures. Drain at most one FIFO per turn.
+  // Queue sampling changes until the next picture. Drain at most one FIFO per turn.
   for (unsigned i = 0; serial_on && i < 128 && (REG(0x01C) & 255u); ++i) {
     const char key = (char)REG(0x000);
     switch (key) {
-      case 'a': filter_mode ^= FILTER_AA; break;
-      case 'b': filter_mode ^= FILTER_LINEAR; break;
-      case 'n': filter_mode = 0; break;
+      case 'a': requested_filter ^= FILTER_AA; break;
+      case 'b': requested_filter ^= FILTER_LINEAR; break;
+      case 'n': requested_filter = 0; break;
       case 'p': pause_requested ^= 1; break;
       case 'r': restart_requested = 1; pause_requested = 0; break;
       case '?': break;
       default: continue;
     }
-    print("AA="); print_number(!!(filter_mode & FILTER_AA),1);
-    print(" bilinear="); print_number(filter_mode & FILTER_LINEAR,1);
+    print("AA="); print_number(!!(requested_filter & FILTER_AA),1);
+    print(" bilinear="); print_number(requested_filter & FILTER_LINEAR,1);
     print(" pause="); print_number(pause_requested,1);
     if (restart_requested) print(" restart");
     print("\r\n");
@@ -145,6 +146,7 @@ void demo_poll(void) {                                  // the panel first; soun
   if (poll_at - last_button >= 10000u * CPU_MHZ) {
     last_button = poll_at;
     button();
+    controls();
     uart_pump();
   }
 #endif
@@ -257,6 +259,7 @@ void main_loop(void) {
     demo_poll(); uart_pump(); button();
 #if SERIAL_CONTROL
     controls();
+    filter_mode = requested_filter;
 #endif
     const uint32_t from = cycles();
 #if defined(FRAME_PROFILE) || TFT_MONITOR
@@ -265,25 +268,36 @@ void main_loop(void) {
     Sync s = notes[(audio_played() + 2u) % NOTES];      // it will be seen a moment from now
     board_led(DEMO_LED(s));
 #if DOUBLE_ART
+    demo_scroller(rows, &s);
     // Freeze the audio timestamp across the 2x2 sample positions.
     for (detail_phase=0; detail_phase<4; ++detail_phase) {
       demo_picture(px, &s);
-      if (detail_phase<3) tft_save_phase(px,detail_phase);
+      if (!(detail_phase & 1)) tft_save_phase(px);
+      else {
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        const uint32_t t = cycles(), a = pa, d = pd;
+#endif
+        tft_show_double(px, rows, detail_phase >> 1);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        pd += (cycles()-t) - (pa-a) - (pd-d);
+#endif
+      }
     }
 #else
     demo_picture(px, &s);
-#endif
     demo_scroller(rows, &s);
+#endif
     const uint32_t took = cycles() - from;
     if (took > longest) { longest = took; slowest = s.ms / 1000u; }
 #if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t render = took - (pa - a0) - (pd - d0);
+#endif
+#if !DOUBLE_ART
+#if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t send0 = cycles(), as = pa, ds = pd;
 #endif
-#if DOUBLE_ART
-    tft_show_double(px, rows);
-#elif COLOR_ART
-    tft_show_rgb332(px, rows);
+#if COLOR_ART
+    tft_show_rgb888(px, rows);
 #else
     tft_show(px, rows);
 #endif
@@ -291,6 +305,7 @@ void main_loop(void) {
     // tft_show waits for the preceding transfer, polling it and feeding sound.
     // Count the remaining blocked/copy/submit time as display, without double-counting.
     pd += (cycles() - send0) - (pa - as) - (pd - ds);
+#endif
 #endif
 #if TFT_MONITOR
     draw_cycles += render;

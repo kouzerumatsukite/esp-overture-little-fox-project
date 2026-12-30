@@ -28,6 +28,42 @@ void tft_wire(const uint8_t *b,uint32_t n,uint32_t data){
     }
   }
 }
+#if COLOR_ART
+static unsigned pattern(unsigned x, unsigned y) {
+  return ((x*137+y*239)*9871u)&0xffffff;
+}
+int main(void) {
+  static uint32_t px[W*H], rows[16][4];
+  tft_start();
+#if DOUBLE_ART
+  for (unsigned v=0; v<2; ++v) {
+    for (unsigned u=0; u<2; ++u) {
+      for (unsigned y=0; y<H; ++y) for (unsigned x=0; x<W; ++x)
+        px[y*W+x]=pattern(2*x+u,2*y+v);
+      if (!u) tft_save_phase(px);
+      else tft_show_double(px,rows,v);
+    }
+    assert(tft_shown==v);
+  }
+#else
+  for (unsigned y=0; y<H; ++y) for (unsigned x=0; x<W; ++x)
+    px[y*W+x]=pattern(x,y);
+  tft_show_rgb888(px,rows);
+  while (tft_busy()) tft_poll();
+#endif
+  assert(tft_shown==1);
+  for (unsigned y=0; y<PH; ++y) for (unsigned x=0; x<PW; ++x) {
+    unsigned c=0;
+#if DOUBLE_ART
+    if (y>=80 && y<200) c=pattern((2*x+1)*256/640,(2*(y-80)+1)*96/240);
+#else
+    if (x>=16 && x<144 && y>=48 && y<96) c=pattern(x-16,y-48);
+#endif
+    unsigned r=(c>>16)*31./255+0.5,g=((c>>8)&255)*63./255+0.5,b=(c&255)*31./255+0.5;
+    assert(screen[y][x]==((r<<11)|(g<<5)|b));
+  }
+}
+#else
 static uint32_t convert(uint32_t c){
   return ((31u*(c>>5)+3u)/7u)<<11 |
          ((63u*((c>>2)&7u)+3u)/7u)<<5 |
@@ -81,3 +117,4 @@ int main(void){
   assert(tft_shown==3&&screen[0][0]!=0);
   printf("TFT %u, filter %u: RGB332 sink, RGB565 expansion, color interpolation and luma mode switch passed\n",TFT,TFT_FILTER);
 }
+#endif

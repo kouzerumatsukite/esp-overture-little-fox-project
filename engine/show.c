@@ -66,7 +66,7 @@ static void bind(uint32_t which, Now *w) {
   w->many = p->fires_many; w->again = p->again; w->ms = p->ms; w->from = p->from; w->fit = p->fit;
 }
 #endif
-void studio_picture(uint8_t *px, const Sync *s, int32_t b, uint32_t which) {
+void studio_picture(DemoPixel *px, const Sync *s, int32_t b, uint32_t which) {
   Now n, *const w = &n; FoxPlayer play; bind(which, w);
   const uint32_t span = w->scene->ms, ms = s->ms;
   uint32_t now = w->fit ? (uint32_t)((int64_t)(b > w->from ? b - w->from : 0) * span / w->fit) : ms > w->ms ? ms - w->ms : 0;
