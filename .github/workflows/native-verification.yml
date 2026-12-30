@@ -1,0 +1,20 @@
+name: Native transport verification
+on:
+  pull_request:
+    paths:
+      - 'engine/**'
+      - 'workshop/native-profile/**'
+      - '.github/workflows/native-verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trace native transport and run sanitizers
+        run: bash workshop/native-profile/run.sh
