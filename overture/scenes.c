@@ -9,8 +9,10 @@
 #ifndef DOUBLE_ART
 #define DOUBLE_ART 0
 #endif
-#if DOUBLE_ART
+#if DOUBLE_ART || ST_RGBA
 #include "detail.h"
+#endif
+#if DOUBLE_ART
 uint32_t detail_phase;
 #endif
 
@@ -23,6 +25,9 @@ void demo_set_filter(uint32_t mode) { filter_mode = mode & 3u; }
 #define filter_mode ((uint32_t)FILTER_DEFAULT)
 #endif
 
+#if !ST_RGBA
+#define SAMPLE_OPAQUE 0xf0u
+#endif
 // ---- Pictures --------------------------------------------------------------------------------
 #if COLOR_ART
 static inline uint32_t color_texel(uint32_t c,const uint32_t *pal) {
@@ -56,6 +61,11 @@ static inline Row row_of(const Art *a, uint32_t frame, int32_t y) {
   const int32_t left = (int32_t)(across & 0xFFFFu);
   if (r >= down >> 16) return (Row){0};
   const uint32_t start = b[0];
+#if ST_RGBA
+  // Color boxes hold physical addresses. Dialogue keeps the byte decoder.
+  if (start & 0x40000000u)
+    return (Row){0, (start & 0x3fffffffu) + 4*r*wide, wide, left, 0};
+#endif
   if (start & 0x80000000u) {
     const uint32_t entry = ART_DATA(a)[(start & 0x7FFFFFFFu) + r];
     return (Row){ART_DATA(a), entry & 65535u, entry >> 24, left + (int32_t)((entry >> 16) & 255u) ROW_PAL(a)};
@@ -63,6 +73,9 @@ static inline Row row_of(const Art *a, uint32_t frame, int32_t y) {
   return (Row){ART_DATA(a), start + r * wide, wide, left ROW_PAL(a)};
 }
 static inline uint32_t row_byte(const Row *r,uint32_t u) {
+#if ST_RGBA
+  if (!r->data) return art_flash_word(r->at + 4*u);
+#endif
   const uint32_t c=byte_at(r->data,r->at+u);
 #if COLOR_ART
   return color_texel(c,r->palette);
@@ -129,6 +142,14 @@ static inline uint32_t part_texel(const Part *p,uint32_t c,uint32_t low,uint32_t
   return (c&0xF0u)|((l<8u?low:high)>>((l&7u)*4u)&15u);
 #endif
 }
+static inline uint32_t part_pixel(const Part *p, uint32_t at, uint32_t low, uint32_t high, int her) {
+#if ST_RGBA
+  (void)low; (void)high;
+  return art_flash_word(PART_DATA(p)[!!her] + 4*at);
+#else
+  return part_texel(p, byte_at(PART_DATA(p), at), low, high, her);
+#endif
+}
 // A common sampled path for pictures, cropped rows, moving fox parts and
 // repeating scenery. The nearest default retains the original tight loops.
 // Four cached source rows cover the vertical taps of both sampling modes.
@@ -161,8 +182,7 @@ static inline uint32_t sampled_dot(FilterImage *a, int32_t x, int32_t y) {
       return part_texel(a->part, texel, a->low, a->high, a->her);
     }
 #endif
-    const uint32_t c = byte_at(PART_DATA(a->part), (uint32_t)(y * a->w + x));
-    return part_texel(a->part, c, a->low, a->high, a->her);
+    return part_pixel(a->part, (uint32_t)(y * a->w + x), a->low, a->high, a->her);
   }
 #if DOUBLE_ART
   if (a->frame >= a->art->frames) return 0;
@@ -310,7 +330,7 @@ static const Fox slopes[2][2] FLASH = {                 // uphill and downhill, 
    {FOX_PARTS(kouzy_down_tail), FOX_PARTS(kouzy_slope_legs) + 4, FOX_PARTS(kouzy_down_scarf), FOX_PARTS(cutiedot_down_head), FOX_NONE, FOX_PARTS(kouzy_down_halo), FOX_WORDS(kouzy_down_joints), FOX_WORDS(cutiedot_shades)}}};
 static void piece(DemoPixel *px, const Part *p, const uint32_t *shades, int32_t left, int32_t top, int32_t dx, int32_t dy, int32_t light) {
   const int32_t w = p->w, h = p->h, x = left + (mirror ? 48 - p->x - dx - w : p->x + dx), y = top + p->y + dy;
-  const uint32_t *data = PART_DATA(p), low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
+  const uint32_t low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
   HI(hi_clip(0, ceiling > 0 ? EY(ceiling) >> 8 : -99, W, H); hi_image(p, 1, 0, 0, 0, 0, 0, EX(left), EY(y - p->y), eye.size, 0, light, 256, (mirror ? 1u : 0u) | (shades ? 2u : 0u) | (uint32_t)(uint8_t)(int8_t)(mirror ? -dx : dx) << 8));   // the whole cell: the page knows its size
   if (filtered_transform(EX(x), EY(y), w * eye.size, h * eye.size, w, h)) {
     FilterImage in = {.part=p, .w=w, .h=h, .min_y=ceiling > 0 || !eye.on ? most(0, ceiling-y) : 0, .mirror=mirror, .low=low, .high=high, .her=shades!=0};
@@ -323,8 +343,8 @@ static void piece(DemoPixel *px, const Part *p, const uint32_t *shades, int32_t 
       const int32_t r = least(jj >> 16, h - 1); if (ceiling > 0 && y + r < ceiling) continue;
       int32_t ii = u.from;
       for (int32_t i = u.first; i < u.last; ++i, ii += u.step) {
-        const int32_t k = least(ii >> 16, w - 1); const uint32_t c = byte_at(data, (uint32_t)(r * w + (mirror ? w - 1 - k : k)));
-        if (c > 15u) dab(&px[j * W + i],part_texel(p,c,low,high,shades!=0),light);
+        const int32_t k = least(ii >> 16, w - 1); const uint32_t c = part_pixel(p, (uint32_t)(r * w + (mirror ? w - 1 - k : k)), low, high, shades!=0);
+        if (c > 15u) dab(&px[j * W + i],c,light);
       }
       if (j & 1) demo_poll();
     }
@@ -333,8 +353,8 @@ static void piece(DemoPixel *px, const Part *p, const uint32_t *shades, int32_t 
   for (int32_t j = most(0, ceiling - y); j < h && y + j < H; ++j) {
     const uint32_t line = (uint32_t)(j * w);
     for (int32_t i = most(0, -x); i < w && x + i < W; ++i) {
-      const uint32_t c = byte_at(data, line + (uint32_t)(mirror ? w - 1 - i : i));
-      if (c > 15u) dab(&px[(y + j) * W + x + i],part_texel(p,c,low,high,shades!=0),light);
+      const uint32_t c = part_pixel(p, line + (uint32_t)(mirror ? w - 1 - i : i), low, high, shades!=0);
+      if (c > 15u) dab(&px[(y + j) * W + x + i],c,light);
     }
     if (j & 1) demo_poll();
   }
@@ -818,11 +838,11 @@ static void theatre(DemoPixel *px, int32_t open, int32_t near) {
     const Row row = row_of(ART(stage), frame, r);
     demo_poll();
     for (int32_t d = 0; d < 64; ++d) {                  // from the middle to both sides
-      const int32_t c = 55 - (d * inv >> 8), u = d * back >> 8; const uint32_t cloth = c < 0 ? 0xF0u : dot_of(&row, c);
+      const int32_t c = 55 - (d * inv >> 8), u = d * back >> 8; const uint32_t cloth = c < 0 ? SAMPLE_OPAQUE : dot_of(&row, c);
       if (d == 32) demo_poll();
       for (int32_t side = 0; side < 2; ++side) {
         DemoPixel *o = &px[y * W + (side ? 64 + d : 63 - d)];
-        if ((cloth&255u) < 0xF0u) {
+        if ((cloth & SAMPLE_OPAQUE) != SAMPLE_OPAQUE) {
           const int32_t x = side ? 64 + u : 63 - u, x1 = side ? least(x + 1, W - 1) : most(x - 1, 0);
           *o = u > 63 || r < 6 ? 0 :       // beside the stage and above the rod it is dark
                 size_ == 256 ? (DemoPixel)was(x, y) : (DemoPixel)PIX_AVG4(was(x,v),was(x1,v),was(x,v1),was(x1,v1));
@@ -941,7 +961,7 @@ static void world_sky(DemoPixel *px, const FoxSprite *q) {
   const int32_t dusk = smooth(at.night * 2), stars = smooth(at.night * 2 - 256);
   const Row sky = row_of(ART(hills_day), 0, 0);
 #if COLOR_ART
-  const DemoPixel bg=(DemoPixel)rgb888_paint(0,dot_of(&sky,0)|0xF0u,at.day*(256-dusk)>>8,0,256);
+  const DemoPixel bg=(DemoPixel)rgb888_paint(0,dot_of(&sky,0)|SAMPLE_OPAQUE,at.day*(256-dusk)>>8,0,256);
   for(uint32_t i=0;i<W*H;++i){px[i]=bg;if(!(i&255u))demo_poll();}
 #else
   fill(px, (uint32_t)((int32_t)(dot_of(&sky, 0) & 15u) * 17 * (at.day * (256 - dusk) >> 8) >> 8));

@@ -4,6 +4,23 @@
 #include "fox_art.h"
 
 int main(void) {
+#if ST_RGBA
+  for (unsigned alpha=0; alpha<256; ++alpha) {
+    uint32_t c=(alpha<<24) | 0xff0000;
+    assert(rgb888_paint(0xff,c,256,0,256)==((alpha<<16)|(255-alpha)));
+    for (unsigned samples=1; samples<=4; samples*=4) {
+      FilterSum sum={0};
+      for (unsigned k=0; k<samples; ++k) filter_add(&sum,c,256,256,0);
+      assert(filter_finish(sum,0xff,256,samples)==rgb888_paint(0xff,c,256,0,256));
+      assert(filter_finish(sum,0x123456,213,samples)==rgb888_paint(0x123456,c,256,0,213));
+    }
+  }
+  assert(rgb888_paint(0,0xff010203u,256,0,256)==0x010203);
+  FilterSum mix={0};
+  filter_add(&mix,0xffff0000,128,256,0);
+  filter_add(&mix,0x0000ff00,128,256,0);
+  assert(filter_finish(mix,255,256,1)==rgb888_pack(127,0,128));
+#else
   for (unsigned i = 0; i < 65536; ++i) {
     uint32_t texel = (i << 16) | (i & 255u);
     assert(rgb888_to565(rgb565_to888(i)) == i);
@@ -19,6 +36,7 @@ int main(void) {
   filter_add(&s, 0xf80000f0u, 128, 256, 0);
   filter_add(&s, 0x07e00000u, 128, 256, 0); // transparent green
   assert(filter_finish(s, 255, 256, 1) == rgb888_pack(127, 0, 128));
+#endif
   // Packed palette artwork must write one RGB888 word per pixel.
   const uint32_t packed[] = {1};
   const fox_u16 palette[] = {0, 0xf800};

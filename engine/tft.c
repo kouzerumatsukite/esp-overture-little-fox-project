@@ -425,9 +425,18 @@ uint32_t tft_field_end(void) {
 }
 #endif
 #if COLOR_ART
-static void pack_picture(const uint32_t *src) {
-  for (unsigned i=0; i<W*H/2; ++i)
-    shown[i] = rgb888_to565(src[2*i]) | ((uint32_t)rgb888_to565(src[2*i+1]) << 16);
+uint32_t tft_dither = 1;
+static inline uint16_t finish_pixel(uint32_t c, unsigned x, unsigned y) {
+  return tft_dither ? rgb888_bayer565(c,x,y) : rgb888_to565(c);
+}
+// Anchor to the completed artwork before panel scaling. Both ILI passes
+// share a 256x96 Bayer grid, including pixels saved for later interleaving.
+static void pack_picture(const uint32_t *src, unsigned step, unsigned phase) {
+  for (unsigned y=0; y<H; ++y) for (unsigned x=0; x<W; x+=2) {
+    const unsigned i = y*W+x, v = step*y+phase;
+    shown[i/2] = finish_pixel(src[i],step*x,v) |
+                 ((uint32_t)finish_pixel(src[i+1],step*(x+1),v) << 16);
+  }
 }
 #endif
 static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t color) {
@@ -445,7 +454,7 @@ static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t col
 #endif
   const uint32_t *from = (const uint32_t *)(const void *)px;   // px is aligned to 4
 #if COLOR_ART
-  if (color == 2) pack_picture(from);
+  if (color == 2) pack_picture(from,1,0);
   else
 #endif
   for (unsigned i=0; i<W*H/4; ++i) shown[i]=from[i];
@@ -465,8 +474,8 @@ void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(p
 #if DOUBLE_ART
 // Reuse transfer storage for the first phase. No pending asynchronous transfer
 // can own it here: the double renderer drains the panel before returning.
-void tft_save_phase(const uint32_t *px) {
-  pack_picture(px);
+void tft_save_phase(const uint32_t *px, unsigned phase) {
+  pack_picture(px,2,phase);
 }
 
 // Two horizontal phases fit at once. Select the destination rows belonging
@@ -483,7 +492,7 @@ void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase) {
         unsigned col=x+k, c=0;
         if (y>=80 && y<200) {
           const unsigned u=(col*4+2)/5, i=(v>>1)*W+(u>>1);
-          c=(u&1) ? rgb888_to565(px[i]) : (shown[i>>1] >> (16*(i&1))) & 65535u;
+          c=(u&1) ? finish_pixel(px[i],u,v) : (shown[i>>1] >> (16*(i&1))) & 65535u;
         } else if (y>=40 && y<80) {
           unsigned u=col*2/5, v=(y-40)*2/5;
           if ((rows[v][u>>5] >> (31-(u&31))) & 1) c=((words & 255)<<8)|(words>>8);

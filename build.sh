@@ -7,7 +7,12 @@
 # TFT=ili9341 or TFT=st7735 builds build/overture-demo-ili9341.bin (or -st7735) for a colour TFT instead of the SSD1306; see engine/tft.c.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; name=overture; src="$here/player"; engine="$here/engine"; demo="$here/overture"
-export COLOR_ART="${COLOR_ART:-0}"
+export ST_RGBA="${ST_RGBA:-0}"
+if [[ $ST_RGBA != 0 && ( $ST_RGBA != 1 || ${TFT:-} != st7735 || ${PC:-0} != 0 ) ]]; then
+  echo "ST_RGBA=1 needs a compiled ST7735 build" >&2; exit 2
+fi
+export COLOR_ART="${COLOR_ART:-$ST_RGBA}"
+if [[ $ST_RGBA = 1 && $COLOR_ART != 1 ]]; then echo "ST_RGBA requires COLOR_ART=1" >&2; exit 2; fi
 [[ "$COLOR_ART" = 0 || "$COLOR_ART" = 1 ]] || { echo "COLOR_ART must be 0 or 1" >&2; exit 2; }
 if [ "$COLOR_ART" = 1 ]; then
   [[ "${MOVIE:-0}" = 0 ]] || { echo "Color prototype supports compiled content only" >&2; exit 2; }
@@ -34,6 +39,7 @@ fi
 [ $# -eq 0 ] || cp "$1" "$here/overture/studio/overture.fox.json"
 top="${OUT_DIR:-$here/build}"; if [ "$COLOR_ART" = 1 ]; then top="$top/color"; fi
 if [[ $DOUBLE_ART = 1 ]]; then top="${OUT_DIR:-$here/build}/double"; fi
+if [[ $ST_RGBA = 1 ]]; then top="${OUT_DIR:-$here/build}/rgba"; fi
 out="$top/$name"; mkdir -p "$out"
 node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or the song that the project brings
 mode="${PACK_ROWS:-1}"
@@ -65,7 +71,7 @@ bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
 [[ "$bilinear" = 0 || "$bilinear" = 1 ]] && [[ "$aa" = 0 || "$aa" = 2 ]] && [[ "$tft_filter" = 0 || "$tft_filter" = 1 ]] || {
   echo "BILINEAR=0|1 AA=0|2 TFT_FILTER=0|1" >&2; exit 2;
 }
-filters=(-DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
+filters=(-DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
 if [ "${PC:-0}" = 1 ]; then
   gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
   exit
@@ -121,14 +127,20 @@ node -e '
 const fs = require("fs"), [a, b, out] = process.argv.slice(1), image = Buffer.alloc(0x10000 + fs.statSync(b).size, 255);
 fs.readFileSync(a).copy(image); fs.readFileSync(b).copy(image, 0x10000); fs.writeFileSync(out, image);
 console.log("\n" + out + "  " + (image.length / 1024).toFixed(0) + " KB" + (process.env.CACHE_MOVIE === "1" ? ", experimental emulator-only firmware" : ", flash it at 0x0"));' "$out/demo-0x00000.bin" "$out/demo-0x10000.bin" "$bin"
-if [[ $DOUBLE_ART = 1 ]]; then
-  python3 - "$bin" "$out/double.bin" <<'PYCODE'
+if [[ $DOUBLE_ART = 1 || $ST_RGBA = 1 ]]; then
+  bank="$out/double.bin"
+  if [[ $ST_RGBA = 1 ]]; then bank="$out/rgba.bin"; fi
+  PYTHONPATH="$demo" python3 - "$bin" "$bank" <<'PYCODE'
 import sys
 from pathlib import Path
 image, bank = map(Path,sys.argv[1:])
-if image.stat().st_size > 0x100000 or bank.stat().st_size > 0x2f8000:
-    raise SystemExit("Double artwork flash regions overlap")
-image.write_bytes(image.read_bytes().ljust(0x100000,b'\xff') + bank.read_bytes())
+base = 0x100000
+if bank.name == 'rgba.bin':
+    from rgba_art import BASE
+    base = BASE
+if image.stat().st_size > base or base + bank.stat().st_size > 0x3f8000:
+    raise SystemExit("External artwork flash regions overlap")
+image.write_bytes(image.read_bytes().ljust(base,b'\xff') + bank.read_bytes())
 print("Image with artwork:", image.stat().st_size, "bytes")
 PYCODE
 fi

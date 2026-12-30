@@ -14,6 +14,20 @@ static inline uint16_t rgb888_to565(uint32_t c){
          ((rgb888_g(c)*63+127)/255)<<5 |
          ((rgb888_b(c)*31+127)/255);
 }
+// Center the 16 ordered thresholds in their bins. The endpoints stay
+// exact and every channel uses the same rank at a given picture position.
+static inline uint16_t rgb888_bayer565(uint32_t c, unsigned x, unsigned y) {
+  static const uint8_t rank[16] = {
+     0,  8,  2, 10,
+    12,  4, 14,  6,
+     3, 11,  1,  9,
+    15,  7, 13,  5
+  };
+  const int bias = 247 - 16 * rank[(y & 3)*4 + (x & 3)];
+  return ((rgb888_r(c)*31+bias)/255)<<11 |
+         ((rgb888_g(c)*63+bias)/255)<<5 |
+         ((rgb888_b(c)*31+bias)/255);
+}
 static inline uint16_t rgb565_gray(int v){return rgb888_to565(rgb888_gray(v));}
 static inline uint32_t rgb565_to888(uint32_t c){
   return rgb888_pack((c>>11)*255u/31u,((c>>5)&63u)*255u/63u,(c&31u)*255u/31u);
@@ -43,6 +57,18 @@ static inline uint32_t rgb888_avg4(uint32_t a,uint32_t b,uint32_t c,uint32_t d){
 static inline int rgb888_lit(int v,int light,int white){
   return rgb888_clamp(rgb888_lerp(v,255,white,255)*light/256);
 }
+#if ST_RGBA
+#define SAMPLE_OPAQUE 0xff000000u
+static inline uint32_t rgb888_paint(uint32_t old,uint32_t sample,int light,int white,int opacity){
+  const int a=(int)(sample>>24)*opacity;
+  if(!a)return old;
+  if(a==255*256 && light==256 && !white)return sample&0xffffffu;
+  return rgb888_pack(
+    rgb888_lerp(rgb888_r(old),rgb888_lit(rgb888_r(sample),light,white),a,255*256),
+    rgb888_lerp(rgb888_g(old),rgb888_lit(rgb888_g(sample),light,white),a,255*256),
+    rgb888_lerp(rgb888_b(old),rgb888_lit(rgb888_b(sample),light,white),a,255*256));
+}
+#else
 // sample: RGB565 in the upper halfword, A4:index4 in the low byte.
 static inline uint32_t rgb888_paint(uint32_t old,uint32_t sample,int light,int white,int opacity){
   const int a=(int)((sample>>4)&15u)*opacity;
@@ -54,3 +80,4 @@ static inline uint32_t rgb888_paint(uint32_t old,uint32_t sample,int light,int w
     rgb888_lerp(rgb888_g(old),rgb888_lit((int)(((p>>5)&63u)*255u/63u),light,white),a,3840),
     rgb888_lerp(rgb888_b(old),rgb888_lit((int)((p&31u)*255u/31u),light,white),a,3840));
 }
+#endif

@@ -1,4 +1,4 @@
-// Optional artwork sampling. 8-bit luma, 4-bit coverage, fixed-point only.
+// Optional artwork sampling. 4-bit or 8-bit coverage, fixed-point only.
 // Filter mode bits are shared by firmware and the WebAssembly movie preview.
 #pragma once
 #include <stdint.h>
@@ -22,6 +22,22 @@ extern uint32_t filter_mode;
 #include "color888.h"
 typedef struct { uint32_t coverage, r, g, b; } FilterSum;
 static inline void filter_add(FilterSum *s, uint32_t c, uint32_t weight, int32_t light, uint32_t white) {
+#if ST_RGBA
+  const uint32_t a = (c >> 24) * weight;
+  if (!a) return;
+  s->coverage += a;
+  s->r += a * rgb888_lit(rgb888_r(c), light, white);
+  s->g += a * rgb888_lit(rgb888_g(c), light, white);
+  s->b += a * rgb888_lit(rgb888_b(c), light, white);
+}
+static inline int filter_channel(int old, int sum, int coverage, int opacity, int samples) {
+  // Four taps at full coverage can exceed 32 bits after opacity scaling.
+  const int delta = sum - coverage * old;
+  const uint64_t magnitude = (uint64_t)(delta < 0 ? -delta : delta) * opacity;
+  const int step = (uint32_t)(magnitude >> (samples == 4 ? 18 : 16)) / 255;
+  return old + (delta < 0 ? -step : step);
+}
+#else
   const uint32_t a = ((c >> 4) & 15u) * weight, p = c >> 16;
   if (!a) return;
   s->coverage += a;
@@ -32,6 +48,7 @@ static inline void filter_add(FilterSum *s, uint32_t c, uint32_t weight, int32_t
 static inline int filter_channel(int old, int sum, int coverage, int opacity, int samples) {
   return old + (sum - coverage * old) * opacity / (15 * 256 * 256 * samples);
 }
+#endif
 static inline uint32_t filter_finish(FilterSum s, uint32_t old, uint32_t opacity, uint32_t samples) {
   return rgb888_pack(filter_channel(rgb888_r(old), s.r, s.coverage, opacity, samples),
                      filter_channel(rgb888_g(old), s.g, s.coverage, opacity, samples),

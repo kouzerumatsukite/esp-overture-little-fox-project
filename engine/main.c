@@ -53,6 +53,7 @@ static void start(void) { block = 0; player_start(&player, show_song(0), AUDIO_R
 #if SERIAL_CONTROL
 #include "filter.h"
 static uint32_t serial_on, pause_requested, paused, restart_requested;
+static uint32_t requested_dither = 1;
 static uint32_t requested_filter = FILTER_DEFAULT;
 static void button(void);
 static void controls(void) {
@@ -62,6 +63,7 @@ static void controls(void) {
     switch (key) {
       case 'a': requested_filter ^= FILTER_AA; break;
       case 'b': requested_filter ^= FILTER_LINEAR; break;
+      case 'd': requested_dither ^= 1; break;
       case 'n': requested_filter = 0; break;
       case 'p': pause_requested ^= 1; break;
       case 'r': restart_requested = 1; pause_requested = 0; break;
@@ -72,6 +74,7 @@ static void controls(void) {
     print(" bilinear="); print_number(requested_filter & FILTER_LINEAR,1);
     print(" pause="); print_number(pause_requested,1);
     if (restart_requested) print(" restart");
+    print(" dither="); print_number(requested_dither,1);
     print("\r\n");
   }
 }
@@ -179,7 +182,7 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
       if (serial_on) {
         REG(0x814) = 1u << 7; // GPIO3 as U0RXD, pull-up
         for (unsigned i=0; i<128 && (REG(0x01C)&255u); ++i) (void)REG(0x000);
-        print("USB 115200: a AA, b bilinear, n nearest, p pause/resume, r restart, ? status\r\n");
+        print("USB 115200: a AA, b bilinear, d dither, n nearest, p pause/resume, r restart, ? status\r\n");
       } else {
         REG(0x814) = (REG(0x814) & ~0x130u) | 0x10u;
         pause_requested = 0;
@@ -260,6 +263,7 @@ void main_loop(void) {
 #if SERIAL_CONTROL
     controls();
     filter_mode = requested_filter;
+    tft_dither = requested_dither;
 #endif
     const uint32_t from = cycles();
 #if defined(FRAME_PROFILE) || TFT_MONITOR
@@ -272,7 +276,7 @@ void main_loop(void) {
     // Freeze the audio timestamp across the 2x2 sample positions.
     for (detail_phase=0; detail_phase<4; ++detail_phase) {
       demo_picture(px, &s);
-      if (!(detail_phase & 1)) tft_save_phase(px);
+      if (!(detail_phase & 1)) tft_save_phase(px, detail_phase >> 1);
       else {
 #if defined(FRAME_PROFILE) || TFT_MONITOR
         const uint32_t t = cycles(), a = pa, d = pd;

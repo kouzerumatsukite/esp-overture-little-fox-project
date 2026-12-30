@@ -1,7 +1,7 @@
 name: Compiled true-color movie prototype
 on:
   pull_request:
-    paths: ['workshop/test/detail-check.c','overture/double_art.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
+    paths: ['workshop/test/detail-check.c','overture/double_art.py','overture/rgba_art.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
   workflow_dispatch:
     inputs:
       full_show:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [pc, st7735, ili9341]
+        target: [pc, st7735, st7735-rgba, ili9341]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -39,6 +39,8 @@ jobs:
           PYTHONPATH=overture python workshop/test/color-asset-check.py
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/color-filter
           /tmp/color-filter
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DST_RGBA=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/rgba-filter
+          /tmp/rgba-filter
           for panel in 1 2; do
             gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=$panel -DDOUBLE_ART=$((2-panel)) -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 workshop/test/tft-color-check.c engine/tft.c -o /tmp/color-panel
             /tmp/color-panel
@@ -50,6 +52,11 @@ jobs:
           mkdir -p media
           target="${{ matrix.target }}"
           out=build/color
+          if [ "$target" = st7735-rgba ]; then
+            export ST_RGBA=1
+            target=st7735
+            out=build/rgba
+          fi
           if [ "$target" = ili9341 ]; then out=build/double; fi
           if [ "$target" = pc ]; then
             PC=1 COLOR_ART=1 ./build.sh | tee media/build.log
@@ -83,7 +90,7 @@ jobs:
             grep -F 'TFT CPU ' media/uart.txt
             python workshop/test/panel-video.py "$target" "$seconds"
             run_panel --max-seconds 12 --script workshop/test/control-input.txt --uart-log media/controls.txt > media/controls.log 2>&1
-            for state in 'AA=0 bilinear=0 pause=0' 'AA=0 bilinear=1 pause=1' 'AA=1 bilinear=1 pause=1' 'AA=0 bilinear=0 pause=1' 'pause=0 restart' 'Speaker restored'; do
+            for state in 'AA=0 bilinear=0 pause=0' 'AA=0 bilinear=1 pause=1' 'AA=1 bilinear=1 pause=1' 'AA=0 bilinear=0 pause=1' 'pause=0 restart' 'dither=0' 'dither=1' 'Speaker restored'; do
               grep -F "$state" media/controls.txt
             done
             if grep -F 'CRASH ' media/*.txt media/*.log; then exit 1; fi

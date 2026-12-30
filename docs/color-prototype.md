@@ -1,10 +1,20 @@
 # C1/C2 compiled-color prototype — 30 December 2026 WITA
 
-Build the compiled Overture with `COLOR_ART=1 TFT=st7735 ./build.sh` or substitute `ili9341`. Color assets use RGB565 palettes. The converter downsamples Studio WebP art with premultiplied alpha and keeps the existing PNG coverage. Each A4:index4 texel stores four bits of coverage and a four-bit palette index. Each 16-color palette costs 32 bytes, with an alternate palette for CutieDot where available. The converter lists missing or mismatched source art in color-assets.json. Dialogue retains its grayscale nibble format.
+Build the compiled Overture with `COLOR_ART=1 TFT=st7735 ./build.sh` or substitute `ili9341`. The compact builds use RGB565 palettes. The converter downsamples Studio WebP art with premultiplied alpha and keeps the existing PNG coverage. Each A4:index4 texel stores four bits of coverage and a four-bit palette index. Each 16-color palette costs 32 bytes, with an alternate palette for CutieDot where available. The converter lists missing or mismatched source art in color-assets.json. Dialogue retains its grayscale nibble format.
 
-The renderer expands palette colors to RGB888 for lighting, filtering, blending and transitions. Each 128×48 canvas takes 24 KiB in aligned 0x00RRGGBB words. The previous scene uses another 24 KiB in instruction RAM. Finished pixels are rounded to RGB565 for transfer. To leave room for the canvas and 12 KiB transfer buffer, the color build reads the PDM audio lookup table from mapped flash. Palette size still limits the source colors.
+The renderer expands palette colors to RGB888 for lighting, filtering, blending and transitions. Each 128×48 canvas takes 24 KiB in aligned 0x00RRGGBB words. The previous scene uses another 24 KiB in instruction RAM. Finished pixels are converted to RGB565 for transfer. To leave room for the canvas and 12 KiB transfer buffer, the color build reads the PDM audio lookup table from mapped flash. Palette size still limits the source colors.
 
 `PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host. With PLANES=0 each frame contains 12,288 bytes of little-endian RGB565 followed by 256 bytes of scroller data. Device binaries are in build/color for ST7735 and build/double for ILI9341. The default OLED build retains its byte canvas.
+
+## ST7735 with eight bits per channel
+
+Run `ST_RGBA=1 TFT=st7735 ./build.sh` for `build/rgba/overture-demo-st7735.bin`. This option enables compiled color automatically. Each cropped sprite and background texel occupies one aligned 0xAARRGGBB word. The converter keeps the original small PNG alpha at eight bits and samples RGB from the Studio source with the usual fallback. Identical crops share storage. Dialogue keeps its original monochrome encoding. Both nearest and filtered sampling blend into the opaque RGB888 canvas.
+
+The tested RGBA bank starts at 0x50000 and uses 2,592,640 bytes. The full image uses 2,920,320 bytes. Use a dedicated 4 MiB board and back up flash before writing at offset zero. The RGBA and ILI9341 double-resolution banks together exceed 4 MiB. Keep the compact ST7735 option for smaller images.
+
+## Output dithering
+
+Compiled color TFTs enable 4×4 ordered Bayer dithering after blending and before RGB565 transfer. The matrix stays fixed on the artwork grid, 128×48 on ST7735 and 256×96 in double mode. Scaling repeats the resulting pixels. Text and monitor output stay crisp. The PC reference capture retains direct rounding.
 
 ## Runtime controls
 
@@ -14,12 +24,13 @@ Build with `COLOR_ART=1 TFT=ili9341 ./build.sh` or substitute `st7735`. Both boo
 |---|---|
 | `a` | Toggle 2×2 artwork antialiasing |
 | `b` | Toggle coverage-weighted bilinear artwork sampling |
-| `n` | Restore nearest sampling |
+| `d` | Toggle Bayer dithering independently of sampling |
+| `n` | Restore nearest sampling and leave dithering unchanged |
 | `p` | Pause or resume the audio-led timeline |
 | `r` | Restart and resume |
 | `?` | Report the current settings |
 
-No newline is needed. Playback commands apply at audio block boundaries. The status reports requested settings. Filter changes apply at the next picture, which may take several seconds at maximum quality. Hold and release FLASH again to return to the speaker and resume with the chosen filters. Reset restores the build defaults. CI exercises both real pin modes in espemu without lax UART routing.
+No newline is needed. Playback commands apply at audio block boundaries. The status reports requested settings. Filter and dithering changes apply at the next picture, which may take several seconds at maximum quality. Hold and release FLASH again to return to the speaker and resume with the chosen filters. Reset restores the build defaults. CI exercises both real pin modes in espemu without lax UART routing.
 
 ## Double artwork on ILI9341
 
