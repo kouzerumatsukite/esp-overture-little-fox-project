@@ -1,0 +1,55 @@
+name: Restore shared TLFS tools
+description: Restore checked tool and emulator artifacts from the current workflow run.
+inputs:
+  content:
+    description: Restore verified generated monochrome show content.
+    default: 'false'
+  emulator:
+    description: Restore the prepared espemu binary as well.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v5
+      with:
+        name: tlfs-tools
+        path: ${{ runner.temp }}/tlfs-tool-download
+    - name: Verify and activate shared tools
+      shell: bash
+      run: |
+        cd "$RUNNER_TEMP/tlfs-tool-download"
+        sha256sum -c tlfs-tools.tar.gz.sha256
+        mkdir -p "$RUNNER_TEMP/tlfs-tools"
+        tar -xzf tlfs-tools.tar.gz -C "$RUNNER_TEMP/tlfs-tools"
+        source "$GITHUB_WORKSPACE/workshop/ci/tool-env.sh"
+        tlfs_activate_tools "$RUNNER_TEMP/tlfs-tools"
+        tlfs_check_tools
+    - uses: actions/download-artifact@v5
+      if: inputs.emulator == 'true'
+      with:
+        name: tlfs-espemu
+        path: ${{ runner.temp }}/tlfs-tool-download
+    - name: Restore prepared emulator
+      shell: bash
+      if: inputs.emulator == 'true'
+      run: |
+        cd "$RUNNER_TEMP/tlfs-tool-download"
+        sha256sum -c tlfs-espemu.tar.gz.sha256
+        mkdir -p "$GITHUB_WORKSPACE/espemu"
+        tar -xzf tlfs-espemu.tar.gz -C "$GITHUB_WORKSPACE/espemu"
+        test -x "$GITHUB_WORKSPACE/espemu/build/esp8266emu"
+
+    - uses: actions/download-artifact@v5
+      if: inputs.content == 'true'
+      with:
+        name: tlfs-content
+        path: ${{ runner.temp }}/tlfs-tool-download
+    - name: Restore shared generated content
+      shell: bash
+      if: inputs.content == 'true'
+      run: |
+        cd "$RUNNER_TEMP/tlfs-tool-download"
+        sha256sum -c tlfs-content.tar.gz.sha256
+        mkdir -p "$RUNNER_TEMP/tlfs-content"
+        tar -xzf tlfs-content.tar.gz -C "$RUNNER_TEMP/tlfs-content"
+        echo "TLFS_PREPARED_CONTENT=$RUNNER_TEMP/tlfs-content" >> "$GITHUB_ENV"

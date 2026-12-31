@@ -5,9 +5,10 @@ name: TLFS device loader (R4)
 
 on:
   push:
-    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
+    branches: [main]
+    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**']
   pull_request:
-    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml']
+    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**']
   workflow_dispatch:
 
 permissions:
@@ -18,8 +19,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tools:
+    uses: ./.github/workflows/prepare-tools.yml
+    with:
+      profile: apt
+      emulator: plain
   pc:
     name: PC tests with the exported show
+    needs: tools
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -36,11 +43,7 @@ jobs:
           mkdir -p build
           gcc -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Iengine -Iloader engine/tlfs-source.c engine/tlfs-cache.c loader/stage-model.c loader/test/stage-model.c -o build/tlfs-stage-test
           build/tlfs-stage-test
-      - name: Install the tools for the show
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libcairo2
-          python -m pip install numpy opencv-python-headless cairocffi
+      - uses: ./.github/actions/restore-tlfs-tools
       - name: Export the show and test with it
         run: |
           PC=1 MOVIE=1 ./build.sh
@@ -49,6 +52,31 @@ jobs:
           build/tlfs-stage-test build/overture/overture.tlfsmovie
           echo "The show as a folder for the chip (bytes per file):"
           node loader/tools/split-movie.mjs build/overture/overture.tlfsmovie "$RUNNER_TEMP/show-folder" && ls -l "$RUNNER_TEMP/show-folder"
+      - name: Prepare common generated content and read-only flash partitions
+        run: |
+          gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/tlfs-cache.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
+          show=build/overture/overture.tlfsmovie
+          python loader/test/shared-fixture-check.py --provision ./provision --movie "$show"
+          python loader/tools/shared-fixture.py prepare --provision ./provision --movie "$show" --out shared-ready
+          python workshop/ci/content-bundle.py pack build/overture "$RUNNER_TEMP/content-bundle"
+          python workshop/ci/content-bundle-check.py "$RUNNER_TEMP/content-bundle"
+          tar -czf "$RUNNER_TEMP/tlfs-content.tar.gz" -C "$RUNNER_TEMP/content-bundle" .
+          (cd "$RUNNER_TEMP"; sha256sum tlfs-content.tar.gz > tlfs-content.tar.gz.sha256)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: shared-ready
+          path: shared-ready/
+          if-no-files-found: error
+          retention-days: 2
+      - uses: actions/upload-artifact@v6
+        with:
+          name: tlfs-content
+          path: |
+            ${{ runner.temp }}/tlfs-content.tar.gz
+            ${{ runner.temp }}/tlfs-content.tar.gz.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 2
       - uses: actions/upload-artifact@v6
         with:
           name: overture-tlfsmovie
@@ -57,7 +85,7 @@ jobs:
   chip:
     name: Probe firmware and espemu cold boots
     runs-on: ubuntu-24.04
-    needs: pc
+    needs: [tools, pc]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -66,21 +94,17 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/checkout@v5
-        with:
-          repository: kouzerumatsukite/espemu
-          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
-          path: espemu
       - uses: actions/download-artifact@v5
         with:
           name: overture-tlfsmovie
           path: movie
-      - name: Install the tools
-        run: |
-          sudo apt-get update
-          # picolibc only for the headers that LittleFS includes (string.h, inttypes.h); nothing links it
-          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf
-          python -m pip install esptool
+      - uses: actions/download-artifact@v5
+        with:
+          name: shared-ready
+          path: shared-ready
+      - uses: ./.github/actions/restore-tlfs-tools
+        with:
+          emulator: "true"
       - name: Build the probe firmware
         run: |
           loader/build-probe.sh
@@ -95,7 +119,6 @@ jobs:
           ls -l build/tlfs-probe.bin
       - name: Build the emulator and the provisioning tool, make small movies
         run: |
-          make -C espemu -j2
           gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/tlfs-cache.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
           node loader/test/device.mjs > /dev/null
       - name: Boot pre-provisioned chips
@@ -103,7 +126,11 @@ jobs:
           show=movie/overture.tlfsmovie small=build/tlfs-device-test/one.tlfsmovie
           boot() {   # NAME EXPECTED-LINE PROVISION-OPTIONS...
             name=$1 want=$2; shift 2
-            ./provision --out "$name" --firmware build/tlfs-probe.bin "$@"
+            if [ "$name" = ready ]; then
+              python loader/tools/shared-fixture.py compose --fixture shared-ready --movie "$show" --firmware build/tlfs-probe.bin --out "$name-flash.bin"
+            else
+              ./provision --out "$name" --firmware build/tlfs-probe.bin "$@"
+            fi
             espemu/build/esp8266emu --flash "$name-flash.bin" --flash-out "$name-after.bin" --no-stdin --speed 0 --max-seconds 8 \
               --uart-log "$name-uart.txt" > /dev/null 2> "$name-emulator.log" || true
             echo "--- $name"; sed -n '/TLFS probe (R4)/,/TLFS probe done/p' "$name-uart.txt" | tr -d '\r' | tee "$name-loader.txt"
@@ -136,6 +163,7 @@ jobs:
     # PR 14's cache boot player on a chip that keeps the same show as a folder in LittleFS: the cache that the
     # provisioning tool writes must be byte for byte the one that PR 14's fixture tool writes, and the player must play it.
     name: Cache boot player on a provisioned chip (espemu)
+    needs: [tools, pc]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -146,20 +174,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/checkout@v5
+      - uses: ./.github/actions/restore-tlfs-tools
         with:
-          repository: kouzerumatsukite/espemu
-          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
-          path: espemu
-      - name: Install the tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 libcairo2
-          python -m pip install numpy opencv-python-headless cairocffi esptool
+          emulator: "true"
+          content: "true"
       - name: Build the player, the emulator and both image tools
         run: |
           MOVIE=1 CACHE_MOVIE=1 ./build.sh
-          make -C espemu -j2
           gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/tlfs-cache.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
           gcc -std=c11 -Wall -Wextra -Werror -O2 -Iengine engine/tlfs-source.c engine/tlfs-cache.c workshop/test/tlfs-cache-image.c -o cache-image
       - name: Provision the chip and compare it with the fixture
@@ -192,7 +213,7 @@ jobs:
   integrated-player:
     name: Read-only integrated player (${{ matrix.screen }})
     runs-on: ubuntu-24.04
-    needs: pc
+    needs: [tools, pc]
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -200,22 +221,20 @@ jobs:
         screen: [ssd1306, st7735, ili9341]
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/checkout@v5
-        with:
-          repository: kouzerumatsukite/espemu
-          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
-          path: espemu
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf libcairo2
-          python -m pip install esptool numpy opencv-python-headless cairocffi
+      - uses: ./.github/actions/restore-tlfs-tools
+        with:
+          emulator: "true"
+          content: "true"
+      - uses: actions/download-artifact@v5
+        with:
+          name: shared-ready
+          path: shared-ready
       - name: Build integrated player and host fixtures
         run: |
           screen="${{ matrix.screen }}"
@@ -224,7 +243,6 @@ jobs:
           nm=$(xtensa-lx106-elf-nm build/overture/demo.elf)
           grep -E ' (tlfs_device_boot|lfs_mount)$' <<<"$nm"
           if grep -E ' (lfs_format|lfs_file_write|lfs_remove|lfs_rename|lfs_mkdir|lfs_fs_grow|flash_write|movie_pack)$' <<<"$nm"; then exit 1; fi
-          make -C espemu -j2
           gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/tlfs-cache.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
           node loader/test/device.mjs > /dev/null
           node loader/tools/split-movie.mjs build/overture/overture.tlfsmovie build/folder
@@ -241,7 +259,11 @@ jobs:
           show=build/overture/overture.tlfsmovie
           boot() {
             name=$1 want=$2 playing=$3; shift 3
-            ./provision --out "$name" --firmware "$fw" "$@"
+            if [ "$name" = ready ]; then
+              python loader/tools/shared-fixture.py compose --fixture shared-ready --movie "$show" --firmware "$fw" --out "$name-flash.bin"
+            else
+              ./provision --out "$name" --firmware "$fw" "$@"
+            fi
             before=$(sha256sum "$name-flash.bin")
             espemu/build/esp8266emu --flash "$name-flash.bin" --flash-out "$name-after.bin" --no-stdin --speed 0 --max-seconds 18 --uart-log "$name-uart.txt" "${panel[@]}" > /dev/null 2> "$name-emulator.log"
             test "$(sha256sum "$name-flash.bin")" = "$before"

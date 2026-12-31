@@ -1,0 +1,135 @@
+# Reusable producer. One setup job per workflow run; exact-key cache shared
+# between runs of the same tool profile. Consumers download only same-run artifacts.
+name: Prepare TLFS build tools
+on:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        default: apt
+      content:
+        type: boolean
+        default: false
+      emulator:
+        type: string
+        default: plain
+permissions:
+  contents: read
+jobs:
+  prepare:
+    name: Prepare shared tools (${{ inputs.profile }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        id: python
+        with:
+          python-version: '3.12'
+      - uses: actions/cache/restore@v4
+        id: tools-cache
+        with:
+          path: |
+            ${{ runner.temp }}/tlfs-tools.tar.gz
+            ${{ runner.temp }}/tlfs-tools.tar.gz.sha256
+          key: tlfs-tools-v1-ubuntu24.04-${{ runner.arch }}-py${{ steps.python.outputs.python-version }}-${{ inputs.profile }}-${{ hashFiles('workshop/ci/prepare-tools.sh', 'workshop/ci/tool-env.sh', 'workshop/ci/requirements.txt') }}
+      - if: steps.tools-cache.outputs.cache-hit != 'true'
+        name: Install toolchain and Python packages once
+        run: workshop/ci/prepare-tools.sh "${{ inputs.profile }}" "$RUNNER_TEMP/tlfs-tools.tar.gz"
+      - name: Verify shared archive
+        run: |
+          cd "$RUNNER_TEMP"
+          sha256sum -c tlfs-tools.tar.gz.sha256
+          ls -lh tlfs-tools.tar.gz
+      - uses: actions/cache/save@v4
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ runner.temp }}/tlfs-tools.tar.gz
+            ${{ runner.temp }}/tlfs-tools.tar.gz.sha256
+          key: ${{ steps.tools-cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: tlfs-tools
+          path: |
+            ${{ runner.temp }}/tlfs-tools.tar.gz
+            ${{ runner.temp }}/tlfs-tools.tar.gz.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 2
+      - uses: actions/setup-node@v5
+        if: inputs.content
+        with:
+          node-version: 22
+      - name: Generate common monochrome show content once
+        if: inputs.content
+        run: |
+          mkdir -p "$RUNNER_TEMP/tlfs-content-tools"
+          tar -xzf "$RUNNER_TEMP/tlfs-tools.tar.gz" -C "$RUNNER_TEMP/tlfs-content-tools"
+          source workshop/ci/tool-env.sh
+          tlfs_activate_tools "$RUNNER_TEMP/tlfs-content-tools"
+          PC=1 MOVIE=1 OUT_DIR="$RUNNER_TEMP/content-source" ./build.sh
+          python workshop/ci/content-bundle.py pack "$RUNNER_TEMP/content-source/overture" "$RUNNER_TEMP/content-bundle"
+          python workshop/ci/content-bundle-check.py "$RUNNER_TEMP/content-bundle"
+          tar -czf "$RUNNER_TEMP/tlfs-content.tar.gz" -C "$RUNNER_TEMP/content-bundle" .
+          (cd "$RUNNER_TEMP"; sha256sum tlfs-content.tar.gz > tlfs-content.tar.gz.sha256)
+      - uses: actions/upload-artifact@v6
+        if: inputs.content
+        with:
+          name: tlfs-content
+          path: |
+            ${{ runner.temp }}/tlfs-content.tar.gz
+            ${{ runner.temp }}/tlfs-content.tar.gz.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 2
+      - uses: actions/cache/restore@v4
+        id: emu-cache
+        if: inputs.emulator != 'none'
+        with:
+          path: |
+            ${{ runner.temp }}/tlfs-espemu.tar.gz
+            ${{ runner.temp }}/tlfs-espemu.tar.gz.sha256
+          key: tlfs-espemu-v1-ubuntu24.04-${{ runner.arch }}-dfd88cf4e295c3f012d30606e703bec1ffb7e976-${{ inputs.emulator }}-${{ hashFiles('workshop/test/espemu-panel.patch') }}
+      - uses: actions/checkout@v5
+        if: inputs.emulator != 'none' && steps.emu-cache.outputs.cache-hit != 'true'
+        with:
+          repository: kouzerumatsukite/espemu
+          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
+          path: espemu
+      - name: Compile the emulator once
+        if: inputs.emulator != 'none' && steps.emu-cache.outputs.cache-hit != 'true'
+        env:
+          EMULATOR: ${{ inputs.emulator }}
+        run: |
+          case "$EMULATOR" in
+            plain) ;;
+            panel) git -C espemu apply ../workshop/test/espemu-panel.patch ;;
+            *) exit 2 ;;
+          esac
+          make -C espemu -j2
+          test -x espemu/build/esp8266emu
+          tar -czf "$RUNNER_TEMP/tlfs-espemu.tar.gz" -C espemu build/esp8266emu
+          (cd "$RUNNER_TEMP"; sha256sum tlfs-espemu.tar.gz > tlfs-espemu.tar.gz.sha256)
+      - name: Verify shared emulator archive
+        if: inputs.emulator != 'none'
+        run: |
+          cd "$RUNNER_TEMP"
+          sha256sum -c tlfs-espemu.tar.gz.sha256
+      - uses: actions/cache/save@v4
+        if: inputs.emulator != 'none' && steps.emu-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ runner.temp }}/tlfs-espemu.tar.gz
+            ${{ runner.temp }}/tlfs-espemu.tar.gz.sha256
+          key: ${{ steps.emu-cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v6
+        if: inputs.emulator != 'none'
+        with:
+          name: tlfs-espemu
+          path: |
+            ${{ runner.temp }}/tlfs-espemu.tar.gz
+            ${{ runner.temp }}/tlfs-espemu.tar.gz.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 2

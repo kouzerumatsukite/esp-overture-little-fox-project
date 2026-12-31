@@ -4,7 +4,7 @@ name: R0 baseline
 on:
   pull_request:
     branches: [main]
-    paths: ['.github/workflows/baseline.yml','workshop/test/build-report.py','workshop/test/show-hashes.py','workshop/test/frame-profile.py','workshop/test/stack-depth.py','workshop/baseline/**']
+    paths: ['.github/workflows/baseline.yml','workshop/test/build-report.py','workshop/test/show-hashes.py','workshop/test/frame-profile.py','workshop/test/stack-depth.py','workshop/baseline/**','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**']
   workflow_dispatch:
     inputs:
       sampling:
@@ -15,16 +15,20 @@ on:
 permissions:
   contents: read
 env:
-  ESPEMU_REF: dfd88cf4e295c3f012d30606e703bec1ffb7e976      # the same emulator as frame-profile.yml
-  XTENSA_URL: https://github.com/earlephilhower/esp-quick-toolchain/releases/download/3.2.0-gcc10.3/x86_64-linux-gnu.xtensa-lx106-elf-c791b74.230224.tar.gz
   SAMPLING: ${{ inputs.sampling || 'nearest' }}
 jobs:
+  tools:
+    uses: ./.github/workflows/prepare-tools.yml
+    with:
+      profile: quick
+      emulator: plain
   chip:
     name: Chip (${{ matrix.screen }})
     strategy:
       fail-fast: false
       matrix:
         screen: [ssd1306, ili9341, st7735]
+    needs: tools
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -32,27 +36,18 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
-          repository: kouzerumatsukite/espemu
-          ref: ${{ env.ESPEMU_REF }}
-          path: espemu
-      - name: Install tools
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install numpy opencv-python-headless cairocffi matplotlib esptool
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-          curl -fsSL "$XTENSA_URL" -o /tmp/xtensa.tar.gz
-          mkdir -p "$RUNNER_TEMP/xtensa"
-          tar xf /tmp/xtensa.tar.gz -C "$RUNNER_TEMP/xtensa"
-          dirname "$(find "$RUNNER_TEMP/xtensa" -name xtensa-lx106-elf-gcc -type f | head -1)" >> "$GITHUB_PATH"
+          python-version: '3.12'
+      - uses: ./.github/actions/restore-tlfs-tools
+        with:
+          emulator: "true"
       - name: Build the image as shipped and the profile image
         run: |
           case "$SAMPLING" in
             nearest) ;; bilinear) export BILINEAR=1 ;; aa) export AA=2 ;; both) export BILINEAR=1 AA=2 ;;
             tft_filter) export TFT_FILTER=1 ;; all) export BILINEAR=1 AA=2 TFT_FILTER=1 ;; *) exit 2 ;;
           esac
-          make -C espemu -j2 >/dev/null
           screen="${{ matrix.screen }}"; mkdir -p baseline
           if [ "$screen" = ssd1306 ]; then tft=(); bin=overture-demo.bin; else tft=(TFT="$screen"); bin="overture-demo-$screen.bin"; fi
           env "${tft[@]}" OUT_DIR=build-shipped ./build.sh
@@ -105,6 +100,7 @@ jobs:
 
   host:
     name: PC show hashes
+    needs: tools
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -114,11 +110,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install the tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libcairo2
-          python -m pip install numpy opencv-python-headless cairocffi
+      - uses: ./.github/actions/restore-tlfs-tools
       - name: Hash the whole show
         run: |
           case "$SAMPLING" in
