@@ -115,7 +115,7 @@ static uint32_t shown[W * H / 4u] SPARE;
 static uint32_t top[64] SPARE;  // the picture on its way: the shades, four in a word, and the 16 rows of words
 #if DOUBLE_ART
 _Static_assert(TFT_W==320 && TFT_H==240 && TFT_SCALE==2, "double artwork requires 320x240");
-#if !ILI_FULLSCREEN || TFT_MONITOR
+#if !ILI_FULLSCREEN || (TFT_MONITOR && !ILI_STAGE)
 static uint8_t monitor_columns[128];
 #endif
 #elif !COLOR_ART
@@ -123,6 +123,15 @@ static uint32_t lut[4][128] SPARE;
 #endif                      // shade -> RGB565 with its bytes swapped, two in a word, for every place of the 2 x 2 pattern
 #if TFT_COLOR
 static uint32_t full_color; // 0 luma, 1 RGB332, 2 RGB565
+#endif
+#if DOUBLE_ART && ILI_BATCH_STRIPS
+// Only the packed wire buffer is read by tft_poll. Unlike the compositing
+// arena, its contents stay immutable while the next row/strip is drawn.
+static const uint32_t *ili_wire;
+static unsigned ili_words;
+#if !ILI_STAGE
+static uint32_t ili_lines[2][STRIP_WIDTH/2] SPARE;
+#endif
 #endif
 static uint32_t dark, words, sending, row, dc;          // row: of the panel, from the top of the demo
 static uint32_t clear, left, then;                     // the whole panel goes dark first: after other colours. left: bytes of that, then: a picture follows
@@ -189,7 +198,7 @@ void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display) {
     for (unsigned k = 0; k < (glyph[1] >> 24) && n < sizeof columns; ++k)
       columns[n++] = glyph[k >> 2] >> (8 * (k & 3));
   }
-#if DOUBLE_ART
+#if DOUBLE_ART && !ILI_STAGE
   for (unsigned i=0; i<128; ++i) monitor_columns[i] = columns[i];
   return;
 #endif
@@ -308,6 +317,13 @@ static void begin(uint32_t picture) {
 }
 HOT void tft_poll(void) {                               // 32 dots of the panel: 16 words
   static uint32_t across;
+#if DOUBLE_ART && ILI_BATCH_STRIPS
+  if(ili_words) {
+    if(SPI_CMD & SPI_BUSY)return;
+    for(unsigned i=0;i<16;++i)SPI_FIFO[i]=*ili_wire++;
+    go(64);ili_words-=16;return;
+  }
+#endif
   if (!sending || (SPI_CMD & SPI_BUSY)) return;
   volatile uint32_t *fifo = SPI_FIFO;
 #if TFT_NATIVE
@@ -340,7 +356,13 @@ HOT void tft_poll(void) {                               // 32 dots of the panel:
   go(64);
   if (across >= 128u * TFT_SCALE) { across = 0; if (++row >= 64u * TFT_SCALE) { sending = 0; ++tft_shown; } }
 }
-uint32_t tft_busy(void) { return sending; }
+uint32_t tft_busy(void) {
+#if DOUBLE_ART && ILI_BATCH_STRIPS
+  return sending || ili_words;
+#else
+  return sending;
+#endif
+}
 #if TFT_NATIVE
 static void native_drain(void) {
   // Keep sound serviced even during the last physical SPI transaction.
@@ -428,8 +450,13 @@ uint32_t tft_field_end(void) {
 #endif
 #if COLOR_ART
 uint32_t tft_dither = 1;
-static inline uint16_t finish_pixel(uint32_t c, unsigned x, unsigned y) {
+static inline uint32_t finish_pixel(uint32_t c, unsigned x, unsigned y) {
+#if DOUBLE_ART && ILI_BATCH_STRIPS
+  const unsigned bias=tft_dither?rgb888_bayer_bias(x,y):127;
+  return rgb888_quantize565(c,bias);
+#else
   return tft_dither ? rgb888_bayer565(c,x,y) : rgb888_to565(c);
+#endif
 }
 // Anchor to the completed artwork before panel scaling. Both ILI passes
 // share a 256x96 Bayer grid, including pixels saved for later interleaving.
@@ -477,7 +504,7 @@ void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(p
 // The synchronous ILI path has no pending DMA or queued transfer.
 uint8_t *tft_masks(void) { return (uint8_t *)shown; }
 
-#if ILI_FULLSCREEN
+#if ILI_FULLSCREEN && !ILI_STAGE
 // Draw the caption as a transparent panel-pixel overlay, not a letterbox.
 static unsigned caption_at(uint32_t rows[16][4], int x, int y) {
   if (x<32 || x>=288 || y<204 || y>=236) return 0;
@@ -496,12 +523,107 @@ static uint16_t fullscreen_overlay(uint16_t c, uint32_t rows[16][4], unsigned x,
 }
 #endif
 
+#if ILI_BATCH_STRIPS
+static void ili_drain(void){while(ili_words || (SPI_CMD & SPI_BUSY))demo_poll();}
+static void ili_queue(const uint32_t *pairs,unsigned words_){
+  ili_drain();ili_wire=pairs;ili_words=words_;tft_poll();
+}
+static inline uint32_t wire_pair(unsigned a,unsigned b){
+  return ((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
+}
+#endif
+
+#if ILI_STAGE
+// A real 256x96 address window; no scaling or writes to unused margins.
+// In field mode retain CASET and select just one physical row at a time.
+static void stage_row(unsigned y,unsigned first) {
+  if(first<2u) window(EXT_X0,EXT_Y0+y,STRIP_WIDTH,1);
+  else {
+    unsigned page=EXT_Y0+y+TFT_Y_OFF;
+    const uint8_t bounds[4]={page>>8,page,page>>8,page};
+    command(0x2B,bounds,4);command(0x2C,0,0);
+  }
+}
+void tft_stage_strip(uint32_t *px,unsigned first,unsigned step) {
+#if ILI_BATCH_STRIPS
+  // 2048 RGB888 words + 256 transition scratch words leave 256 words
+  // for two packed RGB565 rows. No extra framebuffer or static arena.
+  _Static_assert(STRIP_WIDTH*(STRIP_ROWS+2)<=320*STRIP_STORAGE_ROWS,"stage wire rows fit");
+  uint32_t *wire=px+STRIP_WIDTH*(STRIP_ROWS+1);
+  if(step==1 && !first){ili_drain();window(EXT_X0,EXT_Y0,STRIP_WIDTH,STRIP_HEIGHT);}
+  for(unsigned j=0;j<STRIP_ROWS;++j){
+    unsigned y=first+j*step;
+    uint32_t *out=wire+(j&1)*STRIP_WIDTH/2;
+    // Previous row can transmit while this row is quantized.
+    for(unsigned x=0;x<STRIP_WIDTH;x+=2){
+      out[x/2]=wire_pair(finish_pixel(px[j*STRIP_WIDTH+x],x,y),
+                         finish_pixel(px[j*STRIP_WIDTH+x+1],x+1,y));
+      if(!(x&31))demo_poll();
+    }
+    if(step==2){ili_drain();stage_row(y,y);}
+    ili_queue(out,STRIP_WIDTH/2);
+  }
+  if(first+STRIP_ROWS*step>=STRIP_HEIGHT){ili_drain();++tft_shown;}
+#else
+  uint32_t fifo[16];
+  if(step==1 && !first)window(EXT_X0,EXT_Y0,STRIP_WIDTH,STRIP_HEIGHT);
+  for(unsigned j=0;j<STRIP_ROWS;++j){
+    unsigned y=first+j*step;
+    if(step==2)stage_row(y,first+j*step);
+    for(unsigned x=0;x<STRIP_WIDTH;x+=32){
+      for(unsigned k=0;k<32;k+=2){
+        unsigned a=finish_pixel(*px++,x+k,y),b=finish_pixel(*px++,x+k+1,y);
+        fifo[k>>1]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
+      }
+      idle();for(unsigned k=0;k<16;++k)SPI_FIFO[k]=fifo[k];
+      go(64);demo_poll();
+    }
+  }
+  idle();
+  if(first+STRIP_ROWS*step>=STRIP_HEIGHT)++tft_shown;
+#endif
+}
+// Captions retain their exact 2x artwork in a separate 256x32 region.
+// Only write changed logical rows. The stage counter excludes caption/HUD.
+void tft_stage_caption(uint32_t rows[16][4]){
+#if ILI_BATCH_STRIPS
+  ili_drain();
+#endif
+  static uint32_t old_words;
+  for(unsigned y=0;y<16;++y){
+    unsigned changed=old_words!=words;
+    for(unsigned i=0;i<4;++i)changed|=top[y*4+i]!=rows[y][i];
+    if(!changed)continue;
+    for(unsigned i=0;i<4;++i)top[y*4+i]=rows[y][i];
+    window(EXT_X0,204+2*y,STRIP_WIDTH,2);
+    for(unsigned j=0;j<2;++j)for(unsigned x=0;x<STRIP_WIDTH;x+=32){
+      uint32_t fifo[16];
+      for(unsigned k=0;k<16;++k){
+        unsigned u=x/2+k,c=(rows[y][u>>5]>>(31-(u&31)))&1u?words:0;
+        fifo[k]=c|(c<<16);
+      }
+      idle();for(unsigned k=0;k<16;++k)SPI_FIFO[k]=fifo[k];go(64);demo_poll();
+    }
+  }
+  idle();old_words=words;
+}
+void tft_strip(uint32_t *px,uint32_t rows[16][4],unsigned first) {
+  (void)rows;tft_stage_strip(px,first,1);
+}
+#else
 // Direct native strip transfer. The caption and monitor only need one
 // refresh per frame. Margins remain black after the initial screen clear.
-void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
+void tft_strip(uint32_t *px, uint32_t rows[16][4], unsigned first) {
+#if !ILI_FULLSCREEN || !ILI_BATCH_STRIPS
   uint32_t fifo[16];
+#endif
 #if ILI_FULLSCREEN
-  if (!first) window(0,0,320,STRIP_HEIGHT);
+  if (!first) {
+#if ILI_BATCH_STRIPS
+    ili_drain();
+#endif
+    window(0,0,320,STRIP_HEIGHT);
+  }
 #else
   if (!first) {
     window(0,0,320,80);
@@ -525,8 +647,27 @@ void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
       demo_poll();
     }
   }
+#if ILI_BATCH_STRIPS
+  ili_drain();
+#endif
   window(0,80+first,320,STRIP_ROWS);
 #endif
+#if ILI_BATCH_STRIPS
+  for(unsigned y=0;y<STRIP_ROWS;++y){
+    uint32_t *out=ili_lines[y&1];
+    for(unsigned x=0;x<320;x+=2){
+      unsigned a=finish_pixel(*px++,x,first+y),b=finish_pixel(*px++,x+1,first+y);
+#if ILI_FULLSCREEN
+      a=fullscreen_overlay(a,rows,x,first+y);
+      b=fullscreen_overlay(b,rows,x+1,first+y);
+#endif
+      out[x/2]=wire_pair(a,b);
+      if(!(x&31))demo_poll();
+    }
+    ili_queue(out,320/2);
+  }
+  if(first+STRIP_ROWS==STRIP_HEIGHT){ili_drain();++tft_shown;}
+#else
   for (unsigned y=0; y<STRIP_ROWS; ++y) for (unsigned x=0; x<320; x+=32) {
     for (unsigned k=0; k<32; k+=2) {
       unsigned a=finish_pixel(*px++,x+k,first+y);
@@ -544,7 +685,10 @@ void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
   }
   idle();
   if (first+STRIP_ROWS==STRIP_HEIGHT) ++tft_shown;
+#endif
 }
+
+#endif // !ILI_STAGE
 
 // Reuse transfer storage for the first phase. No pending asynchronous transfer
 // can own it here: the double renderer drains the panel before returning.
@@ -556,8 +700,26 @@ void tft_save_phase(const uint32_t *px, unsigned phase) {
 // to this source parity after fitting the 256x96 artwork to 320x120.
 // The second pass completes the same frozen picture.
 void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase) {
+#if ILI_STAGE
+  for(unsigned v=phase;v<STRIP_HEIGHT;v+=2){
+    window(EXT_X0,EXT_Y0+v,STRIP_WIDTH,1);
+    for(unsigned x=0;x<STRIP_WIDTH;x+=32){
+      uint32_t fifo[16];
+      for(unsigned k=0;k<32;k+=2){
+        unsigned i=(v>>1)*W+(x+k)/2;
+        unsigned a=(shown[i>>1]>>(16*(i&1)))&65535u,b=finish_pixel(px[i],x+k+1,v);
+        fifo[k>>1]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
+      }
+      idle();for(unsigned k=0;k<16;++k)SPI_FIFO[k]=fifo[k];go(64);demo_poll();
+    }
+  }
+  idle();if(INTERLACE||phase)++tft_shown;
+  (void)rows;
+#else
   for (unsigned y=0; y<240; ++y) {
-#if ILI_FULLSCREEN
+#if ILI_EXTENDED
+    unsigned v=y>=EXT_Y0&&y<EXT_Y0+2*H ? y-EXT_Y0 : y;
+#elif ILI_FULLSCREEN
     // Compatibility for effects the command planner cannot yet record.
     // Same cover crop and caption layout, but low-resolution sample phases.
     unsigned v=(2*y+1)/5;
@@ -570,7 +732,13 @@ void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase) {
       uint8_t bytes[64];
       for (unsigned k=0; k<32; ++k) {
         unsigned col=x+k, c=0;
-#if ILI_FULLSCREEN
+#if ILI_EXTENDED
+        if(col>=EXT_X0&&col<EXT_X0+2*W&&y>=EXT_Y0&&y<EXT_Y0+2*H){
+          const unsigned u=col-EXT_X0,i=(v>>1)*W+(u>>1);
+          c=(u&1)?finish_pixel(px[i],u,v):(shown[i>>1]>>(16*(i&1)))&65535u;
+        }
+        c=fullscreen_overlay(c,rows,col,y);
+#elif ILI_FULLSCREEN
         const unsigned u=2*ILI_VIEW_X+(2*col+1)/5, i=(v>>1)*W+(u>>1);
         c=(u&1) ? finish_pixel(px[i],u,v) : (shown[i>>1] >> (16*(i&1))) & 65535u;
         c=fullscreen_overlay(c,rows,col,y);
@@ -594,6 +762,7 @@ void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase) {
   }
   idle();
   if (phase) ++tft_shown;
+#endif
 }
 #endif
 
@@ -636,6 +805,9 @@ void tft_start(void) {
   command(TFT_INVERT ? 0x21 : 0x20, 0, 0);
   command(0x13, 0, 0);
   tft_set_look(tft_look);
+#if ILI_STAGE
+  full_color=2; // black margins on first clear
+#endif
   begin(0); while (sending) tft_poll();                 // all dark
   command(0x29, 0, 0); sleep_ms(20);                    // on
 }

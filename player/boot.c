@@ -102,6 +102,27 @@ uint32_t flash_capacity(void) {
   return (id&255u)&& (id&255u)!=255u && exp>=20u&&exp<=24u ? 1u<<exp : 0;
 }
 int flash_read(uint32_t from, void *to, uint32_t bytes) { return flash_do(0, from, to, bytes); }
+// SPIRead needs DRAM, whereas the artwork cache is word-only IRAM.
+// Bound the cache-disabled interval to 1 KiB and keep the existing
+// 256-byte ROM calls (no changed flash timings or flash writes).
+IRAM __attribute__((noinline)) int flash_read_words_batched(uint32_t from, volatile uint32_t *to, uint32_t bytes) {
+  if(!bytes || bytes>1024u || ((from|bytes|(uintptr_t)to)&3u))return 1;
+  uint32_t scratch[64],level;
+  int result=0;
+  __asm__ volatile("rsil %0, 15" : "=a"(level));
+  Cache_Read_Disable();
+  while(bytes) {
+    uint32_t n=bytes>256u?256u:bytes;
+    result=SPIRead(from,scratch,n);
+    if(result)break;
+    for(uint32_t i=0;i<n/4u;++i)*to++=scratch[i];
+    bytes-=n;from+=n;
+  }
+  Cache_Read_Enable(0, 0, 1);
+  __asm__ volatile("wsr %0, ps\n isync" :: "a"(level));
+  return result;
+}
+
 int flash_write(uint32_t to,const void*from,uint32_t bytes){
  if(!TRACKER_SCRATCH_START||to<TRACKER_SCRATCH_START||to<flash_free()||to>=FLASH_MAPPED||bytes>FLASH_MAPPED-to||
    (to&3u)||(bytes&3u)||((uintptr_t)from&3u))return 1;

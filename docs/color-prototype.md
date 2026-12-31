@@ -112,3 +112,161 @@ full-screen build is opt-in and independently testable. The art bank begins at
 0x80000, leaving room for the additional renderer code (the old double build
 retains 0x78000). It uses the same format and flash-overlap precautions. Do **not** flash
 it over an existing LittleFS library; real-board validation is still required.
+
+
+## Extended canvas: integer 2× staging
+
+Build `COLOR_ART=1 ILI_EXTENDED=1 TFT=ili9341 ./build.sh` to create a separate
+`build/extended/` image and CI target. The screen is 320×240; the centered,
+original 128×48 logical stage becomes **256×96** at exact 2× density, located
+at (32,72). The authored 2× textures are sampled one texel per output pixel
+when an individual asset is at unity scale. Existing authored zoom/animation
+remains intentional asset-level motion, not a rescale of the finished scene.
+The logical camera extends to x=-16…143 and y=-36…83. Art outside the former
+stage can be visible, and repeating landscape layers extend their horizontal
+range. Sky extensions fade edge texels into a matching sky-color field,
+ground uses native reflected lower texture rows, and the opening's procedural
+hill and mist are evaluated directly over the larger coordinate domain.
+These are first-pass scenery extensions, not newly painted 4:3 artwork.
+The original stage position is unchanged and captions remain an exact 2× HUD.
+
+This uses the same bounded four-row strip/transition plan model as fullscreen;
+there is no 320×240 framebuffer or post-render upscale. The old cover camera
+and original builds remain available. Compatibility mode draws only the
+centered exact 2× stage on black, without stretching. The full-show host
+verification and separate CI target are also run on this configuration.
+`workshop/test/extended-preview.c` can render the native host view at 25 FPS
+with the compiled soundtrack, independently from real firmware frame timing.
+The same dedicated 4 MiB flash safety precautions apply.
+
+### Real 256×96 stage and two-field mode
+
+`COLOR_ART=1 ILI_STAGE=1 TFT=ili9341 ./build.sh` builds into
+`build/stage/`; add `INTERLACE=1` for `build/stage-interlace/`.
+This is distinct from cover, extended and legacy builds. It renders at exact
+2× in a 256×96 stage (panel x32–287, y72–167), with black margins cleared
+at startup, an independently updated caption and optional monitor. Only
+changed caption rows are sent.
+
+Progressive mode writes the stage in twelve 256×8 strips through one
+address window (49,152 RGB565 bytes, 9.83 ms ideal wire time at 40 MHz).
+Interlace assembles six 256×8 packed strips for one temporal field:
+each strip spans sixteen physical rows, with either even or odd scanlines.
+The other parity remains in panel GRAM. Columns are set once per field,
+then one page window per selected row (24,576 bytes, 4.92 ms ideal wire
+time plus commands). Dither and texture sampling use physical row coordinates.
+Each field takes a fresh audio timestamp; moving scenes can show combing.
+The UART `fields/s` rate is temporal updates/s, not complete frames/s;
+two fields make a full spatial refresh. Real speedup depends on planning,
+audio, flash and SPI overhead. No new full framebuffer is allocated.
+Compatibility mode uses the same viewport and field parity.
+
+Dedicated 4 MiB demo images only: the external artwork bank overlaps the
+proposed LittleFS region, so back up the board before flashing.
+
+## ILI9341 packed wire rows and indexed span fast paths (local experiment)
+
+Both optimizations are independently switchable: `ILI_BATCH_STRIPS=0`
+restores the synchronous RGB565 transfer, and `ILI_FAST_SPANS=0` restores
+the original rasterizer. Defaults are 1 in double-art ILI builds.
+
+* The 256x96 stage uses 2,048 RGB888 compositor words, 256 transition
+  scratch words and the last 256 words of the existing 2,560-word arena
+  as two alternating 256-pixel RGB565 wire rows. The compositor can
+  reuse output and transition scratch while the pending row drains.
+  Each field still writes only its 48 physical rows with the original
+  column/page windows. Non-stage 320-wide modes use two 640-byte
+  word-aligned IRAM wire rows (1,280 additional bytes). No new framebuffer.
+* RGB565 rounding uses exact division by 255 with the same Bayer rank,
+  without a per-channel division helper. Palette spans precompute the
+  row, phase, crop and animated lean; exact 2x spans clip once. Uncached
+  external detail indices retain the same four flash cache lanes and
+  original 2x phase. Scaled ordinary cached spans retain their prior
+  row path. Masks in exact 2x views apply to both original panel pixels;
+  bilinear and AA keep their original sampling.
+* Host transport tests cover original 320x120, full 320x240, extended,
+  stage, dither on/off, native/fallback and field parity. Reusing the
+  RGB888 arena immediately after submission does not change queued
+  pixels. Synthetic texel checks include mapped and uncached crops,
+  mirrored phases and transitions. Exact divide identity checked for
+  all 65,535 unsigned numerators below 65,535.
+
+ESPemu LX106 at 160 MHz, same GCC 12.2.0 local build, 20-second
+runs, scene timestamps in [3,000, 18,000] ms. Rates are reciprocal of
+mean measured update duration, not monitor's rounded instantaneous
+rate. Field updates are temporal alternating rows, not full pictures.
+
+| Mode | Old updates/s | New updates/s | Draw ms old/new | TFT ms old/new |
+|---|---:|---:|---:|---:|
+| Stage progressive (256x96) | 6.566 | 7.614 | 94.52 / 84.65 | 28.85 / 21.43 |
+| Stage interlace (256x48 per field) | 11.707 | 13.567 | 52.82 / 47.58 | 15.92 / 11.72 |
+| Extended canvas (320x240) | 2.104 | 2.327 | 278.29 / 268.51 | 104.70 / 78.81 |
+| Native cover (320x240) | 2.269 | 2.588 | 255.62 / 238.06 | 103.05 / 77.41 |
+
+All runs completed with zero reported audio gaps and native fallback.
+For each of stage, extended and native cover, both baseline and
+optimized host ASan/UBSan runs replayed 8,890 frames plus 54 filtered
+checks, matching checksums `75f54d22`, `553041a8`, `a1948330`
+respectively. Both stage field parities also match their frozen frame.
+Stage BSS +8 bytes, IRAM code +140 bytes; stage transfer arena unchanged.
+Full-width modes consume the additional 1,280 IRAM bytes described
+above. External art bank size unchanged (3,098,112-byte image);
+physical board timing remains untested.
+
+## Hot RAM, bounded raw reads and audio polling
+
+The CPU counter experiment showed that the Bayer rank byte loads could
+trigger exceptions for practically every displayed pixel; in the ensemble
+scene, cached execution was also repeatedly evicted by external art reads.
+
+* `BAYER_RAM=1` (default): four initialized 32-bit rows in DRAM, 16 bytes
+  total. Extraction is a word load and shift, not an L8UI from PROGMEM.
+  All 16 ranks and 12,288 channel quantization cases match the reference.
+* `ART_BATCH_READ=1` (default): the read-only IRAM wrapper transfers up to
+  1 KiB of indexed artwork in a single cache-off interval, in aligned
+  ROM reads of at most 256 bytes. An aligned DRAM scratch block is copied
+  with 32-bit stores into the IRAM destination. Restore cache and interrupt
+  state even on error, before polling audio. The actual emulator chip
+  fixture verifies guard words, all sizes 4–1024, invalid bounds/lengths,
+  a ROM read error followed by successful mapped execution, and no writes.
+* `ART_CACHE_BYTES=256` is the stage default; 128 and 512 are comparison
+  options. Four 256-byte cache phase lines reuse IRAM (1 KiB); the old
+  four 128-byte DRAM lines are released. 512-byte lines consume almost
+  all IRAM and are not the default. Full-width ILI modes keep 128-byte lines.
+* `HOT_AUDIO_POLL=1` is the 256-byte stage default: place
+  `audio_next_buffer` in IRAM. Level 0 leaves it in flash; level 2 also
+  places `demo_poll` in IRAM. Level 2 leaves zero IRAM headroom for the
+  256-byte stage build, so remains an explicitly experimental option.
+  With the default stage configuration, 768 bytes of IRAM remain and
+  approximately 4,924 bytes remain above BSS for the stack.
+* `PDM_HOT_CACHE=1` is a 32-entry, 256-byte direct-mapped DRAM word cache
+  of the existing mapped PDM lookup table. Default is **off**: both ST
+  and ILI comparisons show added lookup cost and no useful overall gain.
+  Host differential test checks 1,966,080 encoded samples exactly.
+
+ESPemu 160MHz, same GCC 12.2 non-debug builds, scene windows 3–18 s
+and 135–144 s, 146 simulated seconds per compared mode. Field updates
+are not full pictures; all variants report zero audio gaps and native
+fallback. These are modeled timings, not physical-board results.
+The ROM model times aligned 256-byte reads but not all smaller requests,
+so larger cache line timing comparisons should be rechecked on silicon.
+
+| ILI stage variant | Opening fields/s | Everyone fields/s | Everyone instruction refills/field |
+|---|---:|---:|---:|
+| Baseline | 13.567 | 11.109 | 12,486 |
+| Bayer RAM only | 14.215 | 11.725 | 12,640 |
+| Bulk preload, 128 B | 14.195 | 13.932 | 8,855 |
+| Bulk preload, 256 B | 13.929 | 13.302 | 6,962 |
+| Bulk preload, 512 B | 14.153 | 13.422 | 6,133 |
+| 256 B + PDM cache | 13.830 | 13.332 | 6,945 |
+| 256 B + audio-next IRAM (default) | 14.146 | 14.413 | 5,925 |
+| 256 B + both poll functions in IRAM | 14.258 | 14.750 | 5,116 |
+
+The conservative stage default reduces ensemble instruction+data refill
+counts per field by about 49% while improving field rate by 29.7%.
+It frees 512 B of DRAM phase-cache storage and spends 16 B on the
+Bayer rows. Static BSS 76,928 B, data 68 B, IRAM text 6,144 B and
+spare section 25,856 B. Full-width extended ILI firmware compiles and
+passes a 20-second emulator smoke test. Host ASan/UBSan full-show
+checksums remain exact: stage `75f54d22` with both 256/512-byte lines,
+extended `553041a8`, native cover `a1948330` (8,890 +54 checks each).

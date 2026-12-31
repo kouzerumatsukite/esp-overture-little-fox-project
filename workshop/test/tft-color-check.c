@@ -45,6 +45,8 @@ static void check_picture(unsigned before, int native) {
       for (unsigned y=0; y<STRIP_ROWS; ++y) for (unsigned x=0; x<320; ++x)
         px[y*320+x]=pattern(x,first+y);
       tft_strip(px,rows,first);
+      // A queued strip cannot refer to the compositor after submission.
+      for(unsigned i=0;i<320*STRIP_STORAGE_ROWS;++i)px[i]=0xdeadbeef;
       assert(tft_shown==before+(first+STRIP_ROWS==STRIP_HEIGHT));
     }
 #if ILI_FULLSCREEN
@@ -69,7 +71,10 @@ static void check_picture(unsigned before, int native) {
   for (unsigned y=0; y<PH; ++y) for (unsigned x=0; x<PW; ++x) {
     unsigned c=0,u=0,v=0;
 #if DOUBLE_ART
-#if ILI_FULLSCREEN
+#if ILI_EXTENDED
+    if(native){u=x;v=y;c=pattern(u,v);}
+    else if(x>=EXT_X0&&x<EXT_X0+2*W&&y>=EXT_Y0&&y<EXT_Y0+2*H){u=x-EXT_X0;v=y-EXT_Y0;c=pattern(u,v);}
+#elif ILI_FULLSCREEN
     u=native ? x : 2*ILI_VIEW_X+(2*x+1)/5;
     v=native ? y : (2*y+1)/5;
     c=pattern(u,v);

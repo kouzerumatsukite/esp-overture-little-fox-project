@@ -25,10 +25,50 @@ typedef struct {
   uint16_t voice_since[16];       // the same for every voice
   uint8_t voice_loud[16];
 } Sync;                             // one for every 10 ms of sound
+#define EXT_X0 32
+#define EXT_Y0 72
+#define EXT_XMIN (-16)
+#define EXT_XMAX (W+16)
+#define EXT_YMIN (-36)
+#define EXT_YMAX (H+36)
 #if DOUBLE_ART
 #define STRIP_STORAGE_ROWS 8
+#ifndef ILI_FAST_SPANS
+#define ILI_FAST_SPANS 1
+#endif
+#ifndef ILI_PAIR_SPANS
+#define ILI_PAIR_SPANS 1
+#endif
+#if ILI_PAIR_SPANS < 0 || ILI_PAIR_SPANS > 4
+#error "ILI_PAIR_SPANS must be 0, 1, 2, 3, or 4"
+#endif
+#ifndef ILI_WRAP_SPANS
+#define ILI_WRAP_SPANS 1
+#endif
+#ifndef ILI_BATCH_STRIPS
+#define ILI_BATCH_STRIPS 1
+#endif
 #ifndef ILI_FULLSCREEN
 #define ILI_FULLSCREEN 0
+#endif
+#ifndef ILI_EXTENDED
+#define ILI_EXTENDED 0
+#endif
+#ifndef ILI_STAGE
+#define ILI_STAGE 0
+#endif
+#ifndef INTERLACE
+#define INTERLACE 0
+#endif
+#if ILI_STAGE && (!ILI_FULLSCREEN || ILI_EXTENDED)
+#error "ILI_STAGE requires native strips and excludes ILI_EXTENDED"
+#endif
+#if INTERLACE && !ILI_STAGE
+#error "INTERLACE requires ILI_STAGE"
+#endif
+#define ILI_EXACT (ILI_EXTENDED || ILI_STAGE)
+#if ILI_EXTENDED && !ILI_FULLSCREEN
+#error "ILI_EXTENDED requires full-panel native strips"
 #endif
 #if ILI_FULLSCREEN
 // Uniform 5:1 camera projection: the 4:3 viewport sees 64x48 authored dots.
@@ -39,14 +79,31 @@ typedef struct {
 #if ILI_VIEW_X < 0 || ILI_VIEW_X > 64
 #error "ILI_VIEW_X must be 0..64"
 #endif
+#if ILI_STAGE
+#define STRIP_WIDTH 256
+#define STRIP_HEIGHT 96
+#define STRIP_ROWS 8
+#define VIEW_X 0
+#define VIEW_Y 0
+#else
+#define STRIP_WIDTH 320
 #define STRIP_HEIGHT 240
 #define STRIP_ROWS 4
+#define VIEW_X EXT_X0
+#define VIEW_Y EXT_Y0
+#endif
 #else
+#define STRIP_WIDTH 320
 #define STRIP_HEIGHT 120
+#define VIEW_X EXT_X0
+#define VIEW_Y EXT_Y0
 #define STRIP_ROWS 8
 #endif
 int demo_plan(DemoPixel *px, const Sync *s, uint8_t *scratch);
 void demo_strip(DemoPixel *px, int y);
+#if ILI_STAGE
+void demo_stage_strip(DemoPixel *px, int y, int step); // step: 1 progressive, 2 alternate field
+#endif
 int demo_recording(void);
 void demo_box(int l,int t,int r,int b,uint32_t color);
 void demo_background(uint32_t color);

@@ -31,11 +31,16 @@ static inline void filter_add(FilterSum *s, uint32_t c, uint32_t weight, int32_t
   s->b += a * rgb888_lit(rgb888_b(c), light, white);
 }
 static inline int filter_channel(int old, int sum, int coverage, int opacity, int samples) {
-  // Four taps at full coverage can exceed 32 bits after opacity scaling.
-  const int delta = sum - coverage * old;
-  const uint64_t magnitude = (uint64_t)(delta < 0 ? -delta : delta) * opacity;
-  const int step = (uint32_t)(magnitude >> (samples == 4 ? 18 : 16)) / 255;
-  return old + (delta < 0 ? -step : step);
+  // Four taps can require a 34-bit product, but only its top bits
+  // matter. Split at bit 16, then use native unsigned word multiplies.
+  // |delta|<=255*255*256*samples and opacity<=256.
+  const int delta=sum-coverage*old;
+  const uint32_t magnitude=(uint32_t)(delta<0?-delta:delta);
+  const uint32_t scale=(unsigned)opacity;
+  uint32_t step=(magnitude>>16)*scale+((magnitude&65535u)*scale>>16);
+  if(samples==4)step>>=2;
+  const int q=(int)div255_u16(step);
+  return old+(delta<0?-q:q);
 }
 #else
   const uint32_t a = ((c >> 4) & 15u) * weight, p = c >> 16;

@@ -141,6 +141,9 @@ static void sound(void) {                               // a quarter of a block 
   busy_sound += took >> 10;
   if (took > worst_sound) worst_sound = took;
 }
+#if HOT_AUDIO_POLL >= 2
+HOT
+#endif
 void demo_poll(void) {                                  // the panel first; sound has seven blocks of time
 #if TFT                                                 // a TFT can wait: it keeps its picture by itself
 #if defined(FRAME_PROFILE) || TFT_MONITOR
@@ -266,6 +269,9 @@ void main_loop(void) {
   uint32_t shown = 0, gaps = 0, report = cycles(), slowest = 0, longest = 0;
 #if DOUBLE_ART && ILI_FULLSCREEN
   uint32_t native_frames=0, compatibility_frames=0;
+#if ILI_STAGE
+  unsigned field_parity=0;
+#endif
 #endif
 #if TFT_MONITOR
   uint32_t draw_cycles = 0, last_display = pd;
@@ -292,12 +298,22 @@ void main_loop(void) {
 #if ILI_FULLSCREEN
       ++native_frames;
 #endif
+#if ILI_STAGE
+      const int step=INTERLACE?2:1;
+      for (int y=field_parity;y<STRIP_HEIGHT;y+=STRIP_ROWS*step) {
+        demo_stage_strip(px,y,step);
+#else
       for (int y = 0; y < STRIP_HEIGHT; y += STRIP_ROWS) {
         demo_strip(px, y);
+#endif
 #if defined(FRAME_PROFILE) || TFT_MONITOR
         const uint32_t t = cycles(), a = pa, d = pd;
 #endif
+#if ILI_STAGE
+        tft_stage_strip(px,y,step);
+#else
         tft_strip(px, rows, y);
+#endif
 #if defined(FRAME_PROFILE) || TFT_MONITOR
         pd += (cycles()-t) - (pa-a) - (pd-d);
 #endif
@@ -307,7 +323,12 @@ void main_loop(void) {
     ++compatibility_frames;
 #endif
     // Freeze the audio timestamp across the 2x2 sample positions.
+#if ILI_STAGE && INTERLACE
+    const unsigned last_phase=2*field_parity+2;
+    for(detail_phase=2*field_parity;detail_phase<last_phase;++detail_phase) {
+#else
     for (detail_phase=0; detail_phase<4; ++detail_phase) {
+#endif
       demo_picture(px, &s);
       if (!(detail_phase & 1)) tft_save_phase(px, detail_phase >> 1);
       else {
@@ -321,6 +342,16 @@ void main_loop(void) {
       }
     }
     }
+#if ILI_STAGE
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+    const uint32_t ct=cycles(),ca=pa,cd=pd;
+#endif
+    tft_stage_caption(rows);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+    pd+=(cycles()-ct)-(pa-ca)-(pd-cd);
+#endif
+    if(INTERLACE)field_parity^=1;
+#endif
 #else
     demo_picture(px, &s);
     demo_scroller(rows, &s);
@@ -360,7 +391,13 @@ void main_loop(void) {
 #endif
     if (cycles() - report > 2750u * 1000u * CPU_MHZ) {  // half a part of the song
       const uint32_t ms = (cycles() - report) / (1000u * CPU_MHZ);
-      print("  "); print_number(now.ms / 1000u, 2); print(" s  pictures "); print_number((tft_shown - shown) * 1000u / ms, 1);
+      print("  "); print_number(now.ms / 1000u, 2);
+#if ILI_STAGE && INTERLACE
+      print(" s  fields ");
+#else
+      print(" s  pictures ");
+#endif
+      print_number((tft_shown - shown) * 1000u / ms, 1);
       print("/s, slowest picture "); print_number(longest / CPU_MHZ, 1); print(" us (at "); print_number(slowest, 1);
       print(" s), sound "); print_number(busy_sound / (ms * CPU_MHZ / 100u), 1); print("%, at most "); print_number(worst_sound / CPU_MHZ, 1);
 #if TFT_MONITOR

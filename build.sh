@@ -37,7 +37,15 @@ fi
 if [[ $DOUBLE_ART != 0 && ( $DOUBLE_ART != 1 || $serial != 1 || ${TFT:-} != ili9341 || ${TFT_SCALE:-2} != 2 ) ]]; then
   echo "Double artwork requires a compiled color ILI9341 at scale 2" >&2; exit 2
 fi
-fullscreen="${ILI_FULLSCREEN:-0}"
+extended="${ILI_EXTENDED:-0}"
+[[ "$extended" = 0 || "$extended" = 1 ]] || { echo "ILI_EXTENDED must be 0 or 1" >&2; exit 2; }
+stage="${ILI_STAGE:-0}"
+interlace="${INTERLACE:-0}"
+[[ "$stage" = 0 || ( "$stage" = 1 && "$extended" = 0 ) ]] || { echo "ILI_STAGE=1 excludes extended mode" >&2; exit 2; }
+[[ "$interlace" = 0 || ( "$interlace" = 1 && "$stage" = 1 ) ]] || { echo "INTERLACE=1 requires ILI_STAGE=1" >&2; exit 2; }
+fullscreen="${ILI_FULLSCREEN:-$((extended || stage))}"
+[[ "$stage" = 0 || "$fullscreen" = 1 ]] || { echo "ILI_STAGE requires native strips" >&2; exit 2; }
+[[ "$extended" = 0 || "$fullscreen" = 1 ]] || { echo "ILI_EXTENDED requires full-panel native strips" >&2; exit 2; }
 export ILI_FULLSCREEN="$fullscreen"
 [[ "$fullscreen" = 0 || ( "$fullscreen" = 1 && "$DOUBLE_ART" = 1 ) ]] || { echo "ILI_FULLSCREEN=1 requires the compiled color ILI9341" >&2; exit 2; }
 export ART_PALETTE="$ST_PALETTE"
@@ -54,6 +62,9 @@ fi
 top="${OUT_DIR:-$here/build}"; if [ "$COLOR_ART" = 1 ]; then top="$top/color"; fi
 if [[ $DOUBLE_ART = 1 ]]; then top="${OUT_DIR:-$here/build}/double"; fi
 if [[ $fullscreen = 1 ]]; then top="${OUT_DIR:-$here/build}/fullscreen"; fi
+if [[ $stage = 1 ]]; then top="${OUT_DIR:-$here/build}/stage"; fi
+if [[ $interlace = 1 ]]; then top="${OUT_DIR:-$here/build}/stage-interlace"; fi
+if [[ $extended = 1 ]]; then top="${OUT_DIR:-$here/build}/extended"; fi
 if [[ $ST_RGBA = 1 ]]; then top="${OUT_DIR:-$here/build}/rgba"; fi
 if [[ $ST_PALETTE = 1 ]]; then top="${OUT_DIR:-$here/build}/palette"; fi
 if [[ $ST_PALETTE = 2 ]]; then top="${OUT_DIR:-$here/build}/palette-a2"; fi
@@ -89,7 +100,21 @@ bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
 [[ "$bilinear" = 0 || "$bilinear" = 1 ]] && [[ "$aa" = 0 || "$aa" = 2 ]] && [[ "$tft_filter" = 0 || "$tft_filter" = 1 ]] || {
   echo "BILINEAR=0|1 AA=0|2 TFT_FILTER=0|1" >&2; exit 2;
 }
-filters=(-DILI_FULLSCREEN="$fullscreen" -DILI_VIEW_X="${ILI_VIEW_X:-32}" -DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
+ili_spans="${ILI_FAST_SPANS:-1}"; ili_batch="${ILI_BATCH_STRIPS:-1}"; ili_pair="${ILI_PAIR_SPANS:-1}"; ili_wrap="${ILI_WRAP_SPANS:-1}"
+[[ "$ili_pair" =~ ^[01234]$ && "$ili_wrap" =~ ^[01]$ ]] || { echo "ILI_PAIR_SPANS must be 0, 1, 2, 3, or 4; ILI_WRAP_SPANS 0 or 1" >&2; exit 2; }
+[[ "$ili_spans" = 0 || "$ili_spans" = 1 ]] && [[ "$ili_batch" = 0 || "$ili_batch" = 1 ]] || {
+  echo "ILI_FAST_SPANS and ILI_BATCH_STRIPS must be 0 or 1" >&2; exit 2;
+}
+art_cache="${ART_CACHE_BYTES:-$((stage ? 256 : 128))}"
+[[ "$art_cache" = 128 || "$art_cache" = 256 || "$art_cache" = 512 ]] || { echo "ART_CACHE_BYTES must be 128, 256 or 512" >&2; exit 2; }
+[[ "$stage" = 1 || "$art_cache" = 128 ]] || { echo "Expanded artwork cache requires ILI_STAGE=1" >&2; exit 2; }
+[[ "$art_cache" = 128 || "${ART_BATCH_READ:-1}" = 1 ]] || { echo "Expanded IRAM cache requires batched reads" >&2; exit 2; }
+hot_audio="${HOT_AUDIO_POLL:-$((stage && art_cache==256))}"
+[[ "${BAYER_RAM:-1}" =~ ^[01]$ && "${PDM_HOT_CACHE:-0}" =~ ^[01]$ && "$hot_audio" =~ ^[012]$ ]] || {
+  echo "BAYER_RAM/PDM_HOT_CACHE must be 0 or 1; HOT_AUDIO_POLL must be 0, 1 or 2" >&2; exit 2;
+}
+[[ "$art_cache" != 512 || "$hot_audio" = 0 ]] || { echo "512-byte stage lines leave insufficient IRAM for HOT_AUDIO_POLL" >&2; exit 2; }
+filters=(-DHOT_AUDIO_POLL="$hot_audio" -DART_CACHE_BYTES="$art_cache" -DART_BATCH_READ="${ART_BATCH_READ:-1}" -DBAYER_RAM="${BAYER_RAM:-1}" -DPDM_HOT_CACHE="${PDM_HOT_CACHE:-0}" -DILI_FAST_SPANS="$ili_spans" -DILI_PAIR_SPANS="$ili_pair" -DILI_WRAP_SPANS="$ili_wrap" -DILI_BATCH_STRIPS="$ili_batch" -DILI_STAGE="$stage" -DINTERLACE="$interlace" -DILI_EXTENDED="$extended" -DILI_FULLSCREEN="$fullscreen" -DILI_VIEW_X="${ILI_VIEW_X:-32}" -DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
 if [ "${PC:-0}" = 1 ]; then
   gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
   exit

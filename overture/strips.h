@@ -3,7 +3,7 @@
 // No panel writes until the entire plan fits and all effects are supported.
 #pragma once
 #include <stddef.h>
-enum { SOLID, GRADIENT, SCALE, FADE, POINTS, IMAGE, GROUND_MAP, MIST_MAP, ADD_MAP, LAMP_MAP };
+enum { SOLID, GRADIENT, SCALE, FADE, POINTS, IMAGE, GROUND_MAP, MIST_MAP, ADD_MAP, LAMP_MAP, EXT_GROUND, EXT_MIST };
 typedef struct {
   int kind, l, t, r, b;
   int v, w, h, extra;
@@ -63,11 +63,11 @@ static unsigned plan_byte(unsigned at,int saved) {
   return saved ? saved_byte(at) : commands[at];
 }
 static int theatre_x(int x,int scale) {
-  const int center=(64-ILI_VIEW_X)*5;
+  const int center=ILI_EXACT ? STRIP_WIDTH/2 : (64-ILI_VIEW_X)*5;
   return center+(x-center)*scale/256;
 }
-static int theatre_y(int y,int scale) { return STRIP_HEIGHT+(y-STRIP_HEIGHT)*scale/256; }
-static int theatre_source_y(int y,int scale) { return STRIP_HEIGHT+(y-STRIP_HEIGHT)*256/scale; }
+static int theatre_y(int y,int scale) { const int cy=ILI_EXACT ? VIEW_Y+2*H : STRIP_HEIGHT;return cy+(y-cy)*scale/256; }
+static int theatre_source_y(int y,int scale) {const int cy=ILI_EXACT ? VIEW_Y+2*H : STRIP_HEIGHT;return cy+(y-cy)*256/scale; }
 static void record_theatre(int scale) {
   if (theatre_end) {demo_fallback();return;}
   theatre_end=used; theatre_scale=scale;
@@ -108,13 +108,25 @@ static uint8_t *record_map(int kind, int light) {
     if (used+sizeof(Draw)+W*H>available) { demo_fallback(); return 0; }
     available-=W*H;
   }
-  Draw d={kind,0,0,320,STRIP_HEIGHT,light,0,0,0};
+  Draw d={kind,ILI_EXACT?VIEW_X:0,ILI_EXACT?VIEW_Y:0,ILI_EXACT?VIEW_X+2*W:STRIP_WIDTH,ILI_EXACT?VIEW_Y+2*H:STRIP_HEIGHT,light,0,0,0};
   d.w=maps++;
   append_draw(&d,0);
   uint8_t *m=plane(d.w);
-  for (unsigned i=0;i<W*H;++i) {
-    m[i]=0;
-    if (!(i&511)) demo_poll();
+  // Mist assigns every byte; no need to clear it first. Other maps
+  // keep a packed byte representation, cleared via aligned word stores.
+  if(kind!=MIST_MAP) {
+    _Static_assert((W*H)%512==0,"whole map blocks");
+    if(!((uintptr_t)m&3u)) {
+      uint8_t *aligned=__builtin_assume_aligned(m,4);
+      const uint32_t zero=0;
+      for(unsigned i=0;i<W*H;i+=512) {
+        demo_poll();
+        for(unsigned j=0;j<512;j+=4)
+          __builtin_memcpy(aligned+i+j,&zero,4);
+      }
+    } else {
+      for(unsigned i=0;i<W*H;++i){m[i]=0;if(!(i&511))demo_poll();}
+    }
   }
   if (kind==ADD_MAP) lights=m;
   return m;
@@ -126,7 +138,7 @@ static void record_add(int x,int y,int v) {
   if (!lights && maps>=2) {
     if (rejected) return;
     if (!batch) {
-      Draw d={POINTS,0,0,320,STRIP_HEIGHT,0,0,0,0};
+      Draw d={POINTS,0,0,STRIP_WIDTH,STRIP_HEIGHT,0,0,0,0};
       append_draw(&d,0);
       if (rejected) return;
       batch=used;
@@ -145,21 +157,34 @@ static void record_add(int x,int y,int v) {
 }
 // First panel pixel whose center falls inside this authored edge.
 static int edge_x(int x) {
-#if ILI_FULLSCREEN
+#if ILI_EXACT
+  return least(STRIP_WIDTH,most(0,VIEW_X+2*x));
+#elif ILI_FULLSCREEN
   return screen_overlay ? (5*x)/2 : least(320,most(0,5*(x-ILI_VIEW_X)));
 #else
   return (5*x)/2;
 #endif
 }
 static int edge_y(int y) {
-#if ILI_FULLSCREEN
+#if ILI_EXACT
+  return least(STRIP_HEIGHT,most(0,VIEW_Y+2*y));
+#elif ILI_FULLSCREEN
   return screen_overlay ? (5*y)/2+screen_overlay-1 : 5*y;
 #else
   return (5*y)/2;
 #endif
 }
 static void rectangle(int kind, int l, int t, int r, int b, int v, int w, int h) {
+#if ILI_EXTENDED
+  Draw d={kind,edge_x(l),edge_y(t),edge_x(r),edge_y(b),v,w,h,t};
+  if((kind==SOLID || kind==GRADIENT || kind==SCALE || kind==FADE)&&l==0&&r==W){
+    d.l=0;d.r=320;
+    if(t==0&&b==H){d.t=0;d.b=240;}
+    else if(b==H)d.b=240;
+  }
+#else
   Draw d = {kind, edge_x(most(0,l)), edge_y(most(0,t)), edge_x(least(W,r)), edge_y(least(H,b)), v,w,h,t};
+#endif
   if (d.l < d.r && d.t < d.b) append_draw(&d, 0);
 }
 void demo_box(int l,int t,int r,int b,uint32_t color) { rectangle(SOLID,l,t,r,b,color,0,0); }
@@ -170,7 +195,20 @@ static void record_image(FilterImage *a, int dx, int dy, int dw, int dh, int lig
   if (d.l>=d.r || d.t>=d.b) return;
   // Q16 steps in the doubled texture, at 2.5 panel pixels per authored dot.
   Texture q;
-#if ILI_FULLSCREEN
+#if ILI_EXACT
+#if ILI_FAST_SPANS
+  if(dw==a->w*256){q.du=65536;q.u=((2*(d.l-VIEW_X)+1)*128-2*dx)*256;}
+  else
+#endif
+  {q.du=((int64_t)a->w*16777216+dw-1)/dw;
+   q.u=((int64_t)((2*(d.l-VIEW_X)+1)*128-2*dx)*a->w*65536)/dw;}
+#if ILI_FAST_SPANS
+  if(dh==a->h*256){q.dv=65536;q.v=((2*(d.t-VIEW_Y)+1)*128-2*dy)*256;}
+  else
+#endif
+  {q.dv=((int64_t)a->h*16777216+dh-1)/dh;
+   q.v=((int64_t)((2*(d.t-VIEW_Y)+1)*128-2*dy)*a->h*65536)/dh;}
+#elif ILI_FULLSCREEN
   if(screen_overlay){
     q.du=((int64_t)a->w*67108864+5LL*dw-1)/(5LL*dw);
     q.dv=((int64_t)a->h*67108864+5LL*dh-1)/(5LL*dh);
@@ -189,6 +227,16 @@ static void record_image(FilterImage *a, int dx, int dy, int dw, int dh, int lig
   q.v = ((int64_t)((2*d.t+1)*512-10*dy)*a->h*65536)/(5LL*dh);
 #endif
   __builtin_memcpy(q.source, a, sizeof q.source);
+#if ILI_EXTENDED
+  // Extend sky with its actual top-edge texels fading into a native color
+  // field. Reflect the bottom ground texture, never the completed image.
+  if(d.t>0 && a->art && !a->min_y && (a->art==ART(sky_night)||a->art==ART(dusk_sky)||a->art==ART(hills_day))){
+    Draw top=d;top.b=least(d.t,EXT_Y0);top.t=0;top.extra=1;Texture edge=q;edge.v=32768;edge.dv=0;append_draw(&top,&edge);
+  }
+  if(d.b<240 && a->art==ART(ground)){
+    Draw below=d;below.t=most(d.b,EXT_Y0+2*H);below.b=240;below.extra=2;Texture edge=q;edge.v=32768;edge.dv=65536;append_draw(&below,&edge);
+  }
+#endif
   append_draw(&d, &q);
 }
 int demo_plan(DemoPixel *px, const Sync *s, uint8_t *scratch) {
@@ -214,20 +262,337 @@ static inline uint32_t shade(uint32_t old,uint32_t c,int light,int white,int opa
   }
   return rgb888_paint(old,c,light,white,opacity);
 }
-static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0, int y1) {
+#if ILI_EXTENDED
+static int margin_sample_v(const FilterImage *a,int v,int mode){
+  if(!mode)return v;
+  if(mode==1)return 32768; // sky color field: never duplicate the moon
+  int rows=least(a->h*2,16),pos=(int)wrap_signed_word(v>>16,(unsigned)(2*rows));
+  int row=pos<rows?pos:2*rows-1-pos;
+  if(mode==2)row=a->h*2-1-row;
+  return row*65536+32768;
+}
+#endif
+#if ILI_FAST_SPANS && ILI_PAIR_SPANS
+// A source address is relative to a mapped/IRAM crop, or physical for
+// an uncached crop. All reads remain aligned 32-bit loads.
+static inline uint32_t phase_word(const uint32_t *indices,unsigned address,unsigned slot) {
+  return indices ? indices[address>>2] : art_flash_slot(address,slot);
+}
+static inline unsigned phase_byte(const uint32_t *indices,unsigned address,unsigned slot) {
+  return (phase_word(indices,address,slot)>>(8*(address&3)))&255u;
+}
+static inline void phase_pixel(DemoPixel *out,unsigned index,const uint32_t *pal,const Draw *d) {
+  const uint32_t c=pal[index];
+  if(c>>24)*out=shade(*out,c,d->v,d->h,d->w);
+}
+static inline void phase_pair(DemoPixel *out,unsigned ia,unsigned ib,const uint32_t *pal,const Draw *d) {
+  const uint32_t a=pal[ia], b=pal[ib];
+  // Both opaque pixels share the lighting and opacity checks.
+  if((a&b)>=0xff000000u && !d->h && d->w==256 && (unsigned)d->v<=256) {
+    if(d->v==256) {out[0]=a&0xffffffu;out[1]=b&0xffffffu;}
+    else {out[0]=rgb888_scale(a,d->v);out[1]=rgb888_scale(b,d->v);}
+  } else {
+    if(a>>24)out[0]=shade(out[0],a,d->v,d->h,d->w);
+    if(b>>24)out[1]=shade(out[1],b,d->v,d->h,d->w);
+  }
+}
+#if ILI_PAIR_SPANS==4
+// Return four consecutive mapped indices. A misaligned group spans
+// exactly two words; both reads contain at least one requested byte.
+static inline uint32_t index_window4(const uint32_t *indices,unsigned at) {
+  const unsigned shift=(at&3u)*8u;
+  const uint32_t *p=indices+(at>>2);
+  const uint32_t w=*p;
+  return shift?(w>>shift)|(p[1]<<(32-shift)):w;
+}
+#endif
+static inline void pair_poll(int x,unsigned count) {
+  // Same maximum 64-pixel interval apart from at most one group of eight.
+  if(!(x&63) || (unsigned)(x&63)+count>64u)demo_poll();
+}
+// Native 1:1 doubled coordinates: two adjacent output pixels share
+// the source x. Clip and handle a leading odd subpixel independently,
+// then advance the two source streams by one texel per output pair.
+static __attribute__((noinline)) void paint_phase_span(DemoPixel *px,const Draw *d,const FilterImage *a,
+    const uint32_t *pal,unsigned row,unsigned area,unsigned ph_y,int x,int hi,int i) {
+  if(x>=hi)return;
+  const unsigned first=!!a->mirror, other=first^1u;
+  const int sign=first?-1:1;
+  const uint32_t *indices=a->indices;
+  const unsigned base=indices?0:a->base;
+  if(((unsigned)i&1u)!=first) {
+    pair_poll(x,1);
+    unsigned phase=(unsigned)i&1u,addr=base+row+((unsigned)i>>1)+phase*area;
+    phase_pixel(px+x,phase_byte(indices,addr,ph_y+phase),pal,d);
+    ++x;i+=sign;
+  }
+  if(x>=hi)return;
+  unsigned u=base+row+((unsigned)i>>1)+first*area;
+  unsigned v=base+row+((unsigned)i>>1)+other*area;
+  const unsigned slot0=ph_y+first,slot1=ph_y+other;
+#if ILI_PAIR_SPANS==4
+  // Mapped sprites have no transient external-read failure. A compact
+  // four-pair loop works even when the two phase rows are misaligned
+  // relative to one another. Leave panoramas on the tuned pair path.
+  if(indices && !a->wrap) {
+    if(first) {
+      while(x+7<hi) {
+        pair_poll(x,8);
+        uint32_t w0=index_window4(indices,u-3u),w1=index_window4(indices,v-3u);
+        #pragma GCC unroll 1
+        for(unsigned k=0;k<4;++k,w0<<=8,w1<<=8)
+          phase_pair(px+x+2*k,w0>>24,w1>>24,pal,d);
+        x+=8;u-=4;v-=4;
+      }
+    } else {
+      while(x+7<hi) {
+        pair_poll(x,8);
+        uint32_t w0=index_window4(indices,u),w1=index_window4(indices,v);
+        #pragma GCC unroll 1
+        for(unsigned k=0;k<4;++k,w0>>=8,w1>>=8)
+          phase_pair(px+x+2*k,w0&255u,w1&255u,pal,d);
+        x+=8;u+=4;v+=4;
+      }
+    }
+  }
+#endif
+#if ILI_PAIR_SPANS==2 || ILI_PAIR_SPANS==3
+  // If the streams have matching alignment, a pair of words contains
+  // eight native output pixels. Consume four independent indices from
+  // each loaded word. Unequal alignment stays on the paired byte path.
+  const unsigned align=first?3u:0u;
+  if(!((u^v)&3u) && (ILI_PAIR_SPANS==2 || !a->wrap)) {
+    while(x+1<hi && (u&3u)!=align) {
+      pair_poll(x,2);
+      const unsigned ia=phase_byte(indices,u,slot0),ib=phase_byte(indices,v,slot1);
+      phase_pair(px+x,ia,ib,pal,d);
+      x+=2;u+=sign;v+=sign;
+    }
+    while(x+7<hi) {
+      pair_poll(x,8);
+      uint32_t w0=phase_word(indices,u,slot0),w1=phase_word(indices,v,slot1);
+      // External zero may mean a transient failed cache fill. Preserve
+      // the original retry-per-texel behavior, beginning with this pair.
+      if(!indices && (!w0||!w1)) {
+        const unsigned off=8*(u&3u);
+        phase_pair(px+x,(w0>>off)&255u,(w1>>off)&255u,pal,d);
+        x+=2;u+=sign;v+=sign;
+        for(unsigned k=1;k<4;++k) {
+          const unsigned ia=phase_byte(indices,u,slot0),ib=phase_byte(indices,v,slot1);
+          phase_pair(px+x,ia,ib,pal,d);
+          x+=2;u+=sign;v+=sign;
+        }
+        continue;
+      }
+#if ILI_PAIR_SPANS==2
+      // Preserve the existing group-everywhere experimental setting.
+      if(first){w0=__builtin_bswap32(w0);w1=__builtin_bswap32(w1);}
+      for(unsigned k=0;k<4;++k) {
+        phase_pair(px+x,w0&255u,w1&255u,pal,d);
+        w0>>=8;w1>>=8;x+=2;
+      }
+      u+=4*sign;v+=4*sign;
+#else
+      if(first) {
+        phase_pair(px+x,w0>>24,w1>>24,pal,d);
+        phase_pair(px+x+2,(w0>>16)&255u,(w1>>16)&255u,pal,d);
+        phase_pair(px+x+4,(w0>>8)&255u,(w1>>8)&255u,pal,d);
+        phase_pair(px+x+6,w0&255u,w1&255u,pal,d);
+      } else {
+        phase_pair(px+x,w0&255u,w1&255u,pal,d);
+        phase_pair(px+x+2,(w0>>8)&255u,(w1>>8)&255u,pal,d);
+        phase_pair(px+x+4,(w0>>16)&255u,(w1>>16)&255u,pal,d);
+        phase_pair(px+x+6,w0>>24,w1>>24,pal,d);
+      }
+      x+=8;u+=4*sign;v+=4*sign;
+#endif
+    }
+  }
+#endif
+  // Keep the mapped decision outside the remaining pair loop.
+  if(indices) {
+    while(x+1<hi) {
+      pair_poll(x,2);
+      phase_pair(px+x,byte_at(indices,u),byte_at(indices,v),pal,d);
+      x+=2;u+=sign;v+=sign;
+    }
+  } else {
+    while(x+1<hi) {
+      pair_poll(x,2);
+      const unsigned ia=phase_byte(0,u,slot0),ib=phase_byte(0,v,slot1);
+      phase_pair(px+x,ia,ib,pal,d);
+      x+=2;u+=sign;v+=sign;
+    }
+  }
+  if(x<hi) {
+    pair_poll(x,1);
+    phase_pixel(px+x,phase_byte(indices,u,slot0),pal,d);
+  }
+}
+#if ILI_WRAP_SPANS && ST_PALETTE==3
+// Repeating panorama: handle each whole tile span independently. At exact
+// native scale use the same two horizontal phase streams as cropped art.
+// For scaled scenery advance monotonically through the wrap, avoiding a
+// division and the generic sampled_dot setup on every output pixel.
+static __attribute__((noinline)) int paint_wrap_texture(DemoPixel *px,const Draw *d,const Texture *q,
+    const FilterImage *a,int y0,int y1,int step,int v) {
+  if(filter_mode || a->wrap<=0 || a->origin<0 || a->origin>=a->wrap || a->mirror || a->alive ||
+     q->du<=0 || !(a->indices || (a->base && !(a->base>>31))) || !a->art || !a->art->detail_palette)
+    return 0;
+  const uint32_t *pal=a->art->detail_palette;
+  const unsigned area=a->width*a->height;
+  const int u0=q->u>>16;
+  const int exact=q->du==65536;
+  const int l=most(d->l,d->l-u0),r=least(d->r,d->l+2*a->w-u0);
+  if(exact && l>=r)return 1;
+  // Compute the initial wrapped doubled coordinate at most once per draw.
+  const int initial=exact?(int)((unsigned)(u0+l-d->l+2*a->origin)%(unsigned)(2*a->wrap)):0;
+  for(int y=y0;y<y1;y+=step,v+=q->dv*step,px+=STRIP_WIDTH) {
+#if ILI_EXTENDED
+    const int vv=margin_sample_v(a,v,d->extra);
+#else
+    const int vv=v;
+#endif
+    const int j=vv>>17;
+    if(j<a->min_y || (unsigned)j>=(unsigned)a->h || (unsigned)(j-a->top)>=a->height)continue;
+    const unsigned ph_y=((vv>>16)&1)*2, row=(j-a->top)*a->width+ph_y*area;
+    if(exact) {
+      int x=l,src=initial;
+      while(x<r) {
+        const int n=least(r-x,2*a->wrap-src);
+        const int lo=most(0,2*(int)a->left-src),hi=least(n,2*(int)(a->left+a->width)-src);
+        if(lo<hi)paint_phase_span(px,d,a,pal,row,area,ph_y,x+lo,x+hi,src+lo-2*(int)a->left);
+        x+=n;src=0;
+      }
+    } else {
+      int origin=a->origin,u=q->u;
+      const uint32_t *indices=a->indices;const unsigned base=indices?0:a->base;
+      for(int x=d->l;x<d->r;++x,u+=q->du) {
+        if(!(x&63))demo_poll();
+        const int ix=u>>17;
+        if((unsigned)ix>=(unsigned)a->w)continue;
+        while(ix+origin>=a->wrap)origin-=a->wrap;
+        const unsigned at=(unsigned)(ix+origin-a->left);
+        if(at>=a->width)continue;
+        const unsigned phase=(u>>16)&1;
+        const unsigned address=base+row+at+phase*area;
+        phase_pixel(px+x,phase_byte(indices,address,ph_y+phase),pal,d);
+      }
+    }
+  }
+  return 1;
+}
+#endif
+#endif
+static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0, int y1, int step) {
   FilterImage a = {0};
   __builtin_memcpy(&a, q->source, sizeof q->source);
   prepare_detail(&a); // reacquire after other draws may have evicted the crop
   for (int i=0; i<4; ++i) a.tag[i]=-1;
   int v = q->v + (y0-d->t)*q->dv;
+#if ILI_EXTENDED
+  if(d->extra==1){
+    // Average source top-edge palette samples, preserving alpha. The
+    // adjacent panel row is exact; farther rows approach the sky color.
+    unsigned r=0,g=0,b=0,alpha=0;
+    for(unsigned k=0;k<16;++k){uint32_t c=sampled_dot(&a,(int)((2u*k+1u)*a.w/16),0);r+=(c>>16)&255;g+=(c>>8)&255;b+=c&255;alpha+=c>>24;}
+    unsigned avg=(alpha/16<<24)|(r/16<<16)|(g/16<<8)|b/16;
+    for(int y=y0;y<y1;y+=step,px+=STRIP_WIDTH){
+      int f=least(256,most(0,(d->b-y-1)*8));int u=q->u;
+      for(int x=d->l;x<d->r;++x,u+=q->du){if(!(x&63))demo_poll();uint32_t c=sampled_dot(&a,u>>16,0);unsigned ca=c>>24, aa=avg>>24;
+        uint32_t rgb=PIX_MIX(c&0xffffff,avg&0xffffff,f,256);uint32_t rgba=rgb|(((ca*(256-f)+aa*f)>>8)<<24);
+        if(rgba>>24)px[x]=shade(px[x],rgba,d->v,d->h,d->w);
+      }
+    }return;
+  }
+#endif
+#if ILI_FAST_SPANS
+#if ILI_PAIR_SPANS && ILI_WRAP_SPANS && ST_PALETTE==3
+  if(a.wrap && paint_wrap_texture(px,d,q,&a,y0,y1,step,v))return;
+#endif
+  // Hoist crop/phase, mirror and body motion into one row setup. Native
+  // sample coordinates address the original four independent detail phases.
+  // Cached/mapped palette data are aligned words, not byte-addressable IRAM.
+  // Unmapped, uncached crops use the same four flash cache lines, with the
+  // phase row and crop offset already resolved outside the inner sampler.
+  // Ordinary scaled cached spans retain the original simpler row path.
+  if(!filter_mode && !a.wrap && (a.indices || (a.base && !(a.base>>31))) && (!a.indices || q->du==65536 || a.alive || a.mirror)) {
+    const uint32_t *pal=a.part ? (a.her && a.part->her ? a.part->her : a.part->palette) : a.art->detail_palette;
+    const unsigned area=a.width*a.height;
+    for(int y=y0;y<y1;y+=step,v+=q->dv*step,px+=STRIP_WIDTH) {
+#if ILI_EXTENDED
+      int vv=margin_sample_v(&a,v,d->extra);
+#else
+      int vv=v;
+#endif
+      int j=vv>>17,lean=0;
+      if(j<a.min_y || (unsigned)j>=(unsigned)a.h)continue;
+      if(a.alive) {
+        const int k=j-1;
+        j=k+(k<8?a.halo:k<27?a.head:k<33?a.chest:0);
+        if(k>24)lean=a.swing*(a.h-1-k)/((a.h-1-24)*12000);
+        if(j<0)continue;
+      }
+      if((unsigned)(j-a.top)>=a.height)continue;
+      unsigned ph_y=((vv>>16)&1)*2, row=(j-a.top)*a.width+ph_y*area;
+      // Exact native spans can clip the crop once and walk consecutive
+      // doubled texels, including the phase reversal for mirrored sprites.
+      if(!a.alive && q->du==65536) {
+        const int u0=q->u>>16, sign=a.mirror?-1:1;
+        const int left=a.mirror ? 2*(a.w-(int)a.left-(int)a.width) : 2*(int)a.left;
+        const int lo=most(d->l,d->l+most(0,left)-u0);
+        const int hi=least(d->r,d->l+least(2*a.w,left+2*(int)a.width)-u0);
+        int i=u0+lo-d->l-left;
+        if(a.mirror)i=2*(int)a.width-1-i;
+#if ILI_PAIR_SPANS && ST_PALETTE==3
+        if(pal && hi-lo>=2)
+          paint_phase_span(px,d,&a,pal,row,area,ph_y,lo,hi,i);
+        else
+#endif
+        for(int x=lo;x<hi;++x,i+=sign) {
+          if(!(x&63))demo_poll();
+          const unsigned index=row+(i>>1)+(i&1)*area;
+          unsigned texel;
+          if(a.indices)texel=byte_at(a.indices,index);
+          else {const unsigned address=a.base+index;texel=(art_flash_slot(address,ph_y+(i&1))>>(8*(address&3)))&255;}
+          const uint32_t c=color_texel(texel,pal);
+          if(c>>24)px[x]=shade(px[x],c,d->v,d->h,d->w);
+        }
+      }else {
+        int u=q->u;
+        for(int x=d->l;x<d->r;++x,u+=q->du) {
+          if(!(x&63))demo_poll();
+          int i=u>>17;
+          if((unsigned)i>=(unsigned)a.w)continue;
+          const unsigned phase=((u>>16)&1)^!!a.mirror;
+          if(a.mirror)i=a.w-1-i;
+          if(a.alive&&i<14)i-=lean;
+          if(i<0||(unsigned)(i-a.left)>=a.width)continue;
+          const unsigned index=row+(i-a.left)+phase*area;
+          unsigned texel;
+          if(a.indices)texel=byte_at(a.indices,index);
+          else {const unsigned address=a.base+index;texel=(art_flash_slot(address,ph_y+phase)>>(8*(address&3)))&255;}
+          const uint32_t c=color_texel(texel,pal);
+          if(c>>24)px[x]=shade(px[x],c,d->v,d->h,d->w);
+        }
+      }
+    }
+    return;
+  }
+#endif
   // Normal indexed sprites share a source row and palette across the span.
   if (!filter_mode && a.indices && !a.wrap && !a.alive && !a.mirror) {
     const uint32_t *pal=a.part ? (a.her && a.part->her ? a.part->her : a.part->palette) : a.art->detail_palette;
     const unsigned area=a.width*a.height;
-    for (int y=y0; y<y1; ++y,v+=q->dv,px+=320) {
-      int j=v>>17;
+    for (int y=y0; y<y1; y+=step,v+=q->dv*step,px+=STRIP_WIDTH) {
+#if ILI_EXTENDED
+      int vv=margin_sample_v(&a,v,d->extra);
+#else
+      int vv=v;
+#endif
+      int j=vv>>17;
       if (j<a.min_y || (unsigned)(j-a.top)>=a.height) continue;
-      unsigned row=(j-a.top)*a.width + ((v>>16)&1)*2*area;
+      unsigned row=(j-a.top)*a.width + ((vv>>16)&1)*2*area;
       int u=q->u;
       for (int x=d->l; x<d->r; ++x,u+=q->du) {
         if (!(x&63)) demo_poll();
@@ -239,7 +604,12 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
     }
     return;
   }
-  for (int y=y0; y<y1; ++y, v+=q->dv, px+=320) {
+  for (int y=y0; y<y1; y+=step, v+=q->dv*step, px+=STRIP_WIDTH) {
+#if ILI_EXTENDED
+    int vv=margin_sample_v(&a,v,d->extra);
+#else
+    int vv=v;
+#endif
     int u=q->u;
     for (int x=d->l; x<d->r; ++x, u+=q->du) {
       if (!(x&31)) demo_poll();
@@ -251,21 +621,74 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
         unsigned samples=filter_mode&FILTER_AA ? 4u : 1u;
         if (samples==4) {
           const int ox=q->du/4, oy=q->dv/4;
-          filtered_sample(&a,&sum,u-ox,v-oy,d->v,d->h,filter_mode);
-          filtered_sample(&a,&sum,u+ox,v-oy,d->v,d->h,filter_mode);
-          filtered_sample(&a,&sum,u-ox,v+oy,d->v,d->h,filter_mode);
-          filtered_sample(&a,&sum,u+ox,v+oy,d->v,d->h,filter_mode);
-        } else filtered_sample(&a,&sum,u,v,d->v,d->h,filter_mode);
+          filtered_sample(&a,&sum,u-ox,vv-oy,d->v,d->h,filter_mode);
+          filtered_sample(&a,&sum,u+ox,vv-oy,d->v,d->h,filter_mode);
+          filtered_sample(&a,&sum,u-ox,vv+oy,d->v,d->h,filter_mode);
+          filtered_sample(&a,&sum,u+ox,vv+oy,d->v,d->h,filter_mode);
+        } else filtered_sample(&a,&sum,u,vv,d->v,d->h,filter_mode);
         if (sum.coverage) px[x]=filter_finish(sum,px[x],(unsigned)d->w,samples);
         continue;
       }
 #endif
-      uint32_t c=sampled_dot(&a,u>>16,v>>16);
+      uint32_t c=sampled_dot(&a,u>>16,vv>>16);
       if (c>>24) px[x]=shade(px[x],c,d->v,d->h,d->w);
     }
   }
 }
-static void render_commands(DemoPixel *px,int first,int count,unsigned start,unsigned limit,int saved) {
+#if ILI_EXTENDED
+static int32_t mound(int32_t x);
+static int floor_div(int a,int b){return floor_div_word(a,(unsigned)b);}
+static void record_ground_extended(int way,int y,int light){
+  Draw d={EXT_GROUND,eye.x,eye.y,eye.size,way,y,light,0,0};append_draw(&d,0);
+}
+static void record_mist_extended(int time,int thick){Draw d={EXT_MIST,0,0,0,0,time,thick,0,0};append_draw(&d,0);}
+static void paint_extended(DemoPixel *px,const Draw *d,int first,int count,int scale){
+  const int center=160;
+  // The authored effect grid has 160 columns at 2x. Cache each native
+  // logical texel once per source row; never recompute ground/noise for
+  // all four panel pixels that share it. The cache is a single 640B row.
+  uint32_t cache[EXT_XMAX-EXT_XMIN];int cached_y=-99999;
+  for(int j=0;j<count;++j){
+    int sy=scale==256 ? first+j : theatre_source_y(first+j,scale);
+    int ay=floor_div(sy-EXT_Y0,2);
+    if(sy<0||sy>=240)continue;
+    if(ay!=cached_y){
+      int last=-9999;Row row={0};
+      int wy=d->kind==EXT_GROUND ? floor_div(ay*256+128-d->t,d->r) : 0;
+      for(int ax=EXT_XMIN;ax<EXT_XMAX;++ax){
+        if(!(ax&31))demo_poll();unsigned i=ax-EXT_XMIN;cache[i]=0;
+        if(d->kind==EXT_GROUND){
+          int wx=d->b+floor_div(ax*256+128-d->l,d->r);
+          int h=(int)ART(ground)->h,deep=wy-d->v+mound(wx);
+          if(deep<0)continue;
+          if(deep>=h&&ay>=H){int n=least(h,8),p=(int)((unsigned)(deep-h)%(unsigned)(2*n));deep=h-1-(p<n?p:2*n-1-p);}
+          else deep=least(deep,h-1);
+          if(deep!=last){row=row_of(ART(ground),0,deep);last=deep;}
+          int w=ART(ground)->w,across=(int)wrap_signed_word(wx+344*4+200,(unsigned)w);
+          cache[i]=dot_of(&row,across);
+        }else{
+          unsigned t=d->v;int wave=sn(t+(unsigned)ay*30u)>>7;
+          int m=most(0,60+ay*4+((sn((unsigned)(ax*9+wave)+t)+sn((unsigned)(ax*5+ay*22)-t*2u))>>9))*d->w>>8;
+          cache[i]=least(m,240);
+        }
+      }
+      cached_y=ay;
+    }
+    for(int x=0;x<320;++x){
+      if(!(x&63))demo_poll();
+      int sx=scale==256 ? x : center+(x-center)*256/scale;
+      if(sx<0||sx>=320)continue;
+      unsigned i=(unsigned)(sx/2);uint32_t c=cache[i];DemoPixel *out=px+j*320+x;
+      if(d->kind==EXT_GROUND){if(c>15u)dab(out,c,d->w*(256-most(0,ay-H)*3)/256);}
+      else *out=PIX_MIX_GRAY(*out,165,c,256);
+    }
+  }
+}
+#endif
+static void render_commands(DemoPixel *px,int first,int count,unsigned start,unsigned limit,int saved,int step) {
+  // Progressive rows use step 1; alternating fields use step 2.
+  // A power-of-two stride needs neither remainder nor division.
+  const unsigned row_shift=(unsigned)(step==2),row_mask=(1u<<row_shift)-1u;
   for (unsigned at=start;at<limit;) {
     Draw d;
 #if ILI_FULLSCREEN
@@ -279,11 +702,15 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #endif
     at += sizeof d;
 #if ILI_FULLSCREEN
-    const int orig_l=d.l,orig_t=d.t,screen=d.kind>>8;
+    const int orig_l=d.l,orig_t=d.t,screen=d.kind>>8; (void)screen;
     d.kind&=255;
+#if ILI_EXTENDED
+    if(d.kind==EXT_GROUND||d.kind==EXT_MIST){paint_extended(px,&d,first,count,scale);continue;}
+#endif
     if (scale!=256) {d.l=theatre_x(d.l,scale);d.r=theatre_x(d.r,scale);d.t=theatre_y(d.t,scale);d.b=theatre_y(d.b,scale);}
 #endif
-    const int y0=most(first,d.t), y1=least(first+count,d.b);
+    const int begin=most(first,d.t);
+    const int y0=begin+(int)((0u-(unsigned)(begin-first))&row_mask), y1=least(first+count*step,d.b);
     if (d.kind==POINTS) {
       const unsigned end=at+d.v;
       for (;at<end;at+=4) {
@@ -294,13 +721,15 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #endif
         if (!(at&255)) demo_poll();
 #if ILI_FULLSCREEN
-        for (int y=most(first,theatre_y(edge_y(j),scale)); y<least(y1,theatre_y(edge_y(j+1),scale)); ++y)
+        const int point_begin=most(first,theatre_y(edge_y(j),scale));
+        for (int y=point_begin+(int)((0u-(unsigned)(point_begin-first))&row_mask); y<least(y1,theatre_y(edge_y(j+1),scale)); y+=step)
           for (int x=theatre_x(edge_x(i),scale);x<theatre_x(edge_x(i+1),scale);++x) {
 #else
-        for (int y=most(first,edge_y(j)); y<least(y1,edge_y(j+1)); ++y)
+        const int point_begin=most(first,edge_y(j));
+        for (int y=point_begin+(int)((0u-(unsigned)(point_begin-first))&row_mask); y<least(y1,edge_y(j+1)); y+=step)
           for (int x=edge_x(i); x<edge_x(i+1); ++x) {
 #endif
-            DemoPixel *p=px+320*(y-first)+x;
+            DemoPixel *p=px+STRIP_WIDTH*((unsigned)(y-first)>>row_shift)+x;
             *p=PIX_ADD(*p,light);
           }
       }
@@ -312,7 +741,7 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #if ILI_FULLSCREEN
         plan_read(&q,at,sizeof q,saved);
         if (scale!=256) {
-          const int cx=(64-ILI_VIEW_X)*5, cy=STRIP_HEIGHT;
+          const int cx=ILI_EXACT?STRIP_WIDTH/2:(64-ILI_VIEW_X)*5, cy=ILI_EXACT?VIEW_Y+2*H:STRIP_HEIGHT;
           q.u+=(int64_t)((2*d.l+1-2*cx)*256-(2*orig_l+1-2*cx)*scale)*q.du/(2*scale);
           q.v+=(int64_t)((2*d.t+1-2*cy)*256-(2*orig_t+1-2*cy)*scale)*q.dv/(2*scale);
           q.du=(int64_t)q.du*256/scale;
@@ -321,21 +750,40 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #else
         __builtin_memcpy(&q,commands+at,sizeof q);
 #endif
-        paint_texture(px+320*(y0-first),&d,&q,y0,y1);
+        paint_texture(px+STRIP_WIDTH*((unsigned)(y0-first)>>row_shift),&d,&q,y0,y1,step);
       }
       at += sizeof(Texture);
       continue;
     }
-    for (int y=y0; y<y1; ++y) {
+    for (int y=y0; y<y1; y+=step) {
       demo_poll();
-      DemoPixel *out=px+320*(y-first);
+      DemoPixel *out=px+STRIP_WIDTH*((unsigned)(y-first)>>row_shift);
 #if ILI_FULLSCREEN
+#if ILI_EXACT
+      const int j=most(0,least(H-1,(theatre_source_y(y,scale)-VIEW_Y)/2));
+#else
       const int j=screen ? ((y-screen+1)*2+1)/5 : most(0,least(H-1,theatre_source_y(y,scale)/5));
+#endif
 #else
       const int j=(y*2+1)/5;
 #endif
       if (d.kind>=GROUND_MAP) {
         const uint8_t *src=saved ? 0 : plane(d.w)+W*j;
+#if ILI_FAST_SPANS && ILI_EXACT
+        if(scale==256) {
+          for(int i=0;i<W;++i) {
+            if(!(i&15))demo_poll();
+            const unsigned value=saved?saved_byte(saved_used+d.w*W*H+W*j+i):src[i];
+            if(!value)continue;
+            DemoPixel *p=out+VIEW_X+2*i;
+            if(d.kind==MIST_MAP){p[0]=PIX_MIX_GRAY(p[0],165,value,256);p[1]=PIX_MIX_GRAY(p[1],165,value,256);}
+            else if(d.kind==LAMP_MAP){p[0]=PIX_SCALE(p[0],256-value);p[1]=PIX_SCALE(p[1],256-value);}
+            else if(d.kind==ADD_MAP){p[0]=PIX_ADD(p[0],value);p[1]=PIX_ADD(p[1],value);}
+            else {const uint32_t c=ART(ground)->palette[value];p[0]=shade(p[0],c,d.v,0,256);p[1]=shade(p[1],c,d.v,0,256);}
+          }
+          continue;
+        }
+#endif
         for (int i=0;i<W;++i) {
           if (!(i&15)) demo_poll();
 #if ILI_FULLSCREEN
@@ -395,37 +843,54 @@ static uint32_t native_mix(uint32_t a,uint32_t b,int x,int y,unsigned kind,int p
   return shine>0?PIX_ADD(c,shine):c;
 }
 #endif
-void demo_strip(DemoPixel *px,int first) {
+static void strip_rows(DemoPixel *px,int first,int step) {
 #if ILI_FULLSCREEN
   if(saved_kind){
     transition_active=1;
     if(saved_kind==FALL || saved_kind==RISE){
-      int e=smooth(saved_progress),d=(e*H>>8)*5;
-      for(int j=0;j<STRIP_ROWS;++j){int y=first+j,src,from_old;
+      int e=smooth(saved_progress),d=ILI_EXACT ? e*STRIP_HEIGHT/256 : (e*H>>8)*5;
+      for(int j=0;j<STRIP_ROWS;++j){int y=first+j*step,src,from_old;
         if(saved_kind==FALL){from_old=y<STRIP_HEIGHT-d;src=from_old?y+d:y-STRIP_HEIGHT+d;}
         else{from_old=y>=d;src=from_old?y-d:y+STRIP_HEIGHT-d;}
-        DemoPixel *o=px+320*j;
-        for(int x=0;x<320;++x)o[x]=0;
-        render_commands(o,src,1,0,from_old?saved_used:new_end,from_old);
-        if(saved_kind==RISE){int mist=most(0,16-size_of(y/5-d/5))*(128-size_of(e-128))/9;for(int x=0;x<320;++x)o[x]=PIX_MIX_GRAY(o[x],235,mist,256);}
+        DemoPixel *o=px+STRIP_WIDTH*j;
+        for(int x=0;x<STRIP_WIDTH;++x)o[x]=0;
+        render_commands(o,src,1,0,from_old?saved_used:new_end,from_old,1);
+        if(saved_kind==RISE){int unit=ILI_STAGE?2:5;int mist=most(0,16-size_of(y/unit-d/unit))*(128-size_of(e-128))/9;for(int x=0;x<STRIP_WIDTH;++x)o[x]=PIX_MIX_GRAY(o[x],235,mist,256);}
       }
     }else{
-      DemoPixel *previous=px+320*STRIP_ROWS;
-      for(unsigned i=0;i<320*STRIP_ROWS;++i)px[i]=previous[i]=0;
-      render_commands(previous,first,STRIP_ROWS,0,saved_used,1);
-      render_commands(px,first,STRIP_ROWS,0,new_end,0);
-      for(int j=0;j<STRIP_ROWS;++j){demo_poll();for(int x=0;x<320;++x){unsigned i=j*320+x;px[i]=native_mix(previous[i],px[i],x/5+ILI_VIEW_X,(first+j)/5,saved_kind,saved_progress);}}
+      DemoPixel *previous=px+STRIP_WIDTH*STRIP_ROWS;
+#if ILI_STAGE
+      // One packed 256x8 output plus one scratch row fits the existing arena.
+      for(unsigned i=0;i<STRIP_WIDTH*STRIP_ROWS;++i)px[i]=0;
+      render_commands(px,first,STRIP_ROWS,0,new_end,0,step);
+      for(int j=0;j<STRIP_ROWS;++j){
+        const int y=first+j*step;
+        for(int x=0;x<STRIP_WIDTH;++x)previous[x]=0;
+        render_commands(previous,y,1,0,saved_used,1,1);
+        demo_poll();for(int x=0;x<STRIP_WIDTH;++x){unsigned i=j*STRIP_WIDTH+x;px[i]=native_mix(previous[x],px[i],x/2,y/2,saved_kind,saved_progress);}
+      }
+#else
+      for(unsigned i=0;i<STRIP_WIDTH*STRIP_ROWS;++i)px[i]=previous[i]=0;
+      render_commands(previous,first,STRIP_ROWS,0,saved_used,1,step);
+      render_commands(px,first,STRIP_ROWS,0,new_end,0,step);
+      for(int j=0;j<STRIP_ROWS;++j){demo_poll();for(int x=0;x<STRIP_WIDTH;++x){unsigned i=j*STRIP_WIDTH+x;px[i]=native_mix(previous[i],px[i],ILI_EXTENDED?(x-EXT_X0)/2:x/5+ILI_VIEW_X,ILI_EXTENDED?(first+j-EXT_Y0)/2:(first+j)/5,saved_kind,saved_progress);}}
+#endif
     }
-    render_commands(px,first,STRIP_ROWS,new_end,used,0);
+    render_commands(px,first,STRIP_ROWS,new_end,used,0,step);
     transition_active=0;
     return;
   }
 #endif
 #if ILI_FULLSCREEN
-  if(theatre_end)for(unsigned i=0;i<320*STRIP_ROWS;++i)px[i]=0;
+  if(theatre_end)for(unsigned i=0;i<STRIP_WIDTH*STRIP_ROWS;++i)px[i]=0;
 #endif
-  render_commands(px,first,STRIP_ROWS,0,used,0);
+  render_commands(px,first,STRIP_ROWS,0,used,0,step);
 }
+void demo_strip(DemoPixel *px,int first){strip_rows(px,first,1);}
+#if ILI_STAGE
+_Static_assert(STRIP_WIDTH*(STRIP_ROWS+1)<=320*STRIP_STORAGE_ROWS,"stage scratch fits");
+void demo_stage_strip(DemoPixel *px,int first,int step){if(step==1||step==2)strip_rows(px,first,step);}
+#endif
 static void record_glow(int x,int y,int r,int power) {
   if (r<=0) return;
   const int rr=r*r, k=65536/rr;
