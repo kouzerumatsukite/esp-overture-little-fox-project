@@ -42,3 +42,27 @@ FFmpeg; the encoder is a CI tool only, not part of the firmware.
 
 No hardware flashing is performed. Shared images are emulator fixtures; they
 do not confer permission to erase or write a board's LittleFS partition.
+
+## Build configurations and full-show tests
+
+The 12 monochrome firmware artifacts are three screens (SSD1306, ILI9341,
+ST7735) times four configurations. Unlisted options use the usual build defaults.
+
+| Configuration | Movie | Cache | Bilinear | AA | TFT filter |
+|---|---:|---:|---:|---:|---:|
+| nearest | 0 | 0 | 0 | 0 | 0 |
+| filtered | 0 | 0 | 1 | 2 | 1 |
+| movie | 1 | 0 | 0 | 0 | 0 |
+| movie-cache | 1 | 1 | 0 | 0 | 0 |
+
+The screen selection changes the native display driver; movie-cache keeps the
+read-only external movie reservation instead of linking in the movie.
+These are distinct binaries, not interchangeable runtime settings.
+
+The PC job runs the art-layout check and the nearest and filtered movie
+comparisons concurrently using `workshop/test/parallel-show-checks.sh`.
+Each suite preserves its original independent temporary directory and complete
+checks, including the nearest-only validator tests. The launcher limits itself
+to three suites (or fewer on a small runner), collects every suite's log and
+fails the job if any suite fails or exits without recording a result.
+Set `SHOW_TEST_JOBS=1` to reproduce serial execution for debugging/benchmarks.
