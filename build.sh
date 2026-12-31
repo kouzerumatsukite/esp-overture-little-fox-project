@@ -58,6 +58,7 @@ if [ "$fs_movie" = 1 ] && [ "$cache" != 1 ]; then echo "FS_MOVIE=1 needs CACHE_M
 if [ "$cache" = 1 ]; then
   [[ "${MOVIE:-0}" = 1 && "${PC:-0}" != 1 ]] || { echo "CACHE_MOVIE=1 needs MOVIE=1 and a chip build" >&2; exit 2; }
 fi
+if [[ -n "${TLFS_PREPARED_CONTENT:-}" && $# != 0 ]]; then echo "Prepared content cannot be used with a custom project" >&2; exit 2; fi
 [ $# -eq 0 ] || cp "$1" "$here/overture/studio/overture.fox.json"
 top="${OUT_DIR:-$here/build}"; if [ "$COLOR_ART" = 1 ]; then top="$top/color"; fi
 if [[ $DOUBLE_ART = 1 ]]; then top="${OUT_DIR:-$here/build}/double"; fi
@@ -70,28 +71,36 @@ if [[ $ST_PALETTE = 1 ]]; then top="${OUT_DIR:-$here/build}/palette"; fi
 if [[ $ST_PALETTE = 2 ]]; then top="${OUT_DIR:-$here/build}/palette-a2"; fi
 if [[ $ST_PALETTE = 3 ]]; then top="${OUT_DIR:-$here/build}/palette-rgba"; fi
 out="$top/$name"; mkdir -p "$out"
-node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or the song that the project brings
 mode="${PACK_ROWS:-1}"
 [[ "$mode" = 0 || "$mode" = 1 ]] || { echo "PACK_ROWS must be 0 or 1" >&2; exit 2; }
-if [[ ! -f "$out/arts.json" || ! -f "$out/art.c" || ! -f "$out/tables.c" || ! -f "$out/movie/art.json" || ! -f "$out/pack-mode" || "$(<"$out/pack-mode")" != "$mode" ]] ||
-   [[ -n "$(find "$demo" "$here/studio/full" "$here/build.sh" "$out/beats.json" "$out/song.json" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name '*.tlfs.json' ! -name 'chip-load.json' -type f -print -quit)" ]]; then
-  rm -f "$out/pack-mode"
-  PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
-  echo "$mode" > "$out/pack-mode"
-fi
-node "$here/studio/build.mjs" "$out"                     # the story and its scenes: overture/studio/overture.fox.json
-mapfile -t songs <"$out/songs.list"; bank="$out/bank.json"; grep -q "ROOM [1-9]" "$out/cues.h" || bank=   # a bank that nothing uses stays out
-SIDES=1 BANK="$bank" node "$here/music/song-to-c.mjs" "$out" "${songs[@]/#/$out/}"
 movie="${MOVIE:-0}"; [[ "$movie" = 0 || "$movie" = 1 ]] || { echo "MOVIE must be 0 or 1" >&2; exit 2; }
+prepared="${TLFS_PREPARED_CONTENT:-}"
+if [[ -n "$prepared" ]]; then
+  [[ $# = 0 && "$COLOR_ART" = 0 && "$mode" = 1 && "${PC:-0}" = 0 ]] || {
+    echo "TLFS_PREPARED_CONTENT requires default monochrome packed-row firmware" >&2; exit 2;
+  }
+  python3 "$here/workshop/ci/content-bundle.py" restore "$prepared" "$out"
+else
+  node "$here/music/song-of-show.mjs" "$out"                 # the Overture, or the song that the project brings
+  if [[ ! -f "$out/arts.json" || ! -f "$out/art.c" || ! -f "$out/tables.c" || ! -f "$out/movie/art.json" || ! -f "$out/pack-mode" || "$(<"$out/pack-mode")" != "$mode" ]] ||
+     [[ -n "$(find "$demo" "$here/studio/full" "$here/build.sh" "$out/beats.json" "$out/song.json" -newer "$out/art.c" ! -name '*.c' ! -name '*.h' ! -name '*.fox.json' ! -name '*.tlfs.json' ! -name 'chip-load.json' -type f -print -quit)" ]]; then
+    rm -f "$out/pack-mode"
+    PYTHONDONTWRITEBYTECODE=1 python3 "$demo/gen.py" "$out" "$out/song.json"
+    echo "$mode" > "$out/pack-mode"
+  fi
+  node "$here/studio/build.mjs" "$out"                     # the story and its scenes: overture/studio/overture.fox.json
+  mapfile -t songs <"$out/songs.list"; bank="$out/bank.json"; grep -q "ROOM [1-9]" "$out/cues.h" || bank=   # a bank that nothing uses stays out
+  SIDES=1 BANK="$bank" node "$here/music/song-to-c.mjs" "$out" "${songs[@]/#/$out/}"
+fi
 if [ "$movie" = 1 ]; then                                # the show as content: one movie, and the player's own tables
-  EMPTY_CATALOG=1 node "$here/music/song-to-c.mjs" "$out/player" >/dev/null
+  if [[ -z "$prepared" ]]; then EMPTY_CATALOG=1 node "$here/music/song-to-c.mjs" "$out/player" >/dev/null; fi
   content=("$out/tables.c" "$out/player/songs.c" "$engine/movie.c" "$src/esptb.c")
   if [ "$cache" = 1 ]; then
-    node "$here/studio/export-movie.mjs" "$out"
+    if [[ -z "$prepared" ]]; then node "$here/studio/export-movie.mjs" "$out"; fi
     content+=("$engine"/{tlfs-source,tlfs-cache,tlfs-boot}.c)
     if [ "$fs_movie" = 1 ]; then content+=("$here"/loader/tlfs-device.c "$here"/loader/littlefs/{lfs,lfs_util}.c); fi
   else
-    node "$here/studio/export-movie.mjs" "$out" --c "$out/movie_pack.c"
+    if [[ -z "$prepared" ]]; then node "$here/studio/export-movie.mjs" "$out" --c "$out/movie_pack.c"; fi
     content=("$out"/{tables,movie_pack}.c "$out/player/songs.c" "$engine/movie.c" "$src/esptb.c")
   fi
 else content=("$out"/{art,songs,story,studio,cues}.c); fi
