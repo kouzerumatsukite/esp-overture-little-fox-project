@@ -102,6 +102,7 @@ uint32_t flash_capacity(void) {
   return (id&255u)&& (id&255u)!=255u && exp>=20u&&exp<=24u ? 1u<<exp : 0;
 }
 int flash_read(uint32_t from, void *to, uint32_t bytes) { return flash_do(0, from, to, bytes); }
+#if (DOUBLE_ART && !ILI_LEGACY_FIELDS && !ILI_INTERLACE) || TLFS_BATCH_READ_PROBE
 // SPIRead needs DRAM, whereas the artwork cache is word-only IRAM.
 // Bound the cache-disabled interval to 1 KiB and keep the existing
 // 256-byte ROM calls (no changed flash timings or flash writes).
@@ -123,6 +124,7 @@ IRAM __attribute__((noinline)) int flash_read_words_batched(uint32_t from, volat
   return result;
 }
 
+#endif
 int flash_write(uint32_t to,const void*from,uint32_t bytes){
  if(!TRACKER_SCRATCH_START||to<TRACKER_SCRATCH_START||to<flash_free()||to>=FLASH_MAPPED||bytes>FLASH_MAPPED-to||
    (to&3u)||(bytes&3u)||((uintptr_t)from&3u))return 1;

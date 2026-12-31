@@ -100,6 +100,15 @@ bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
 [[ "$bilinear" = 0 || "$bilinear" = 1 ]] && [[ "$aa" = 0 || "$aa" = 2 ]] && [[ "$tft_filter" = 0 || "$tft_filter" = 1 ]] || {
   echo "BILINEAR=0|1 AA=0|2 TFT_FILTER=0|1" >&2; exit 2;
 }
+[[ "${ST_FULLSCREEN:-0}" =~ ^[01]$ && "${ST_INTERLACE:-0}" =~ ^[01]$ ]] || { echo "ST_FULLSCREEN and ST_INTERLACE must be 0 or 1" >&2; exit 2; }
+[[ "${ILI_INTERLACE:-0}" =~ ^[01]$ ]] || { echo "ILI_INTERLACE must be 0 or 1" >&2; exit 2; }
+[[ "${ST_CLASSIC:-0}" =~ ^[01]$ ]] || { echo "ST_CLASSIC must be 0 or 1" >&2; exit 2; }
+[[ "${ST_BATCH_STRIPS:-1}" =~ ^[01]$ && "${ST_FAST_SPANS:-1}" =~ ^[01]$ ]] || { echo "ST_BATCH_STRIPS and ST_FAST_SPANS must be 0 or 1" >&2; exit 2; }
+[[ "${ST_WORD_SPANS:-2}" =~ ^[0123]$ ]] || { echo "ST_WORD_SPANS must be 0, 1, 2, or 3" >&2; exit 2; }
+legacy_fields="${ILI_LEGACY_FIELDS:-0}"
+if [[ "${ILI_INTERLACE:-0}" = 1 ]]; then legacy_fields=1; fi
+[[ "$legacy_fields" =~ ^[01]$ ]] || { echo "ILI_LEGACY_FIELDS must be 0 or 1" >&2; exit 2; }
+[[ "$legacy_fields" = 0 || ( "$stage" = 0 && "$extended" = 0 ) ]] || { echo "Legacy ILI field renderer excludes stage and extended canvas" >&2; exit 2; }
 ili_spans="${ILI_FAST_SPANS:-1}"; ili_batch="${ILI_BATCH_STRIPS:-1}"; ili_pair="${ILI_PAIR_SPANS:-1}"; ili_wrap="${ILI_WRAP_SPANS:-1}"
 [[ "$ili_pair" =~ ^[01234]$ && "$ili_wrap" =~ ^[01]$ ]] || { echo "ILI_PAIR_SPANS must be 0, 1, 2, 3, or 4; ILI_WRAP_SPANS 0 or 1" >&2; exit 2; }
 [[ "$ili_spans" = 0 || "$ili_spans" = 1 ]] && [[ "$ili_batch" = 0 || "$ili_batch" = 1 ]] || {
@@ -114,7 +123,7 @@ hot_audio="${HOT_AUDIO_POLL:-$((stage && art_cache==256))}"
   echo "BAYER_RAM/PDM_HOT_CACHE must be 0 or 1; HOT_AUDIO_POLL must be 0, 1 or 2" >&2; exit 2;
 }
 [[ "$art_cache" != 512 || "$hot_audio" = 0 ]] || { echo "512-byte stage lines leave insufficient IRAM for HOT_AUDIO_POLL" >&2; exit 2; }
-filters=(-DHOT_AUDIO_POLL="$hot_audio" -DART_CACHE_BYTES="$art_cache" -DART_BATCH_READ="${ART_BATCH_READ:-1}" -DBAYER_RAM="${BAYER_RAM:-1}" -DPDM_HOT_CACHE="${PDM_HOT_CACHE:-0}" -DILI_FAST_SPANS="$ili_spans" -DILI_PAIR_SPANS="$ili_pair" -DILI_WRAP_SPANS="$ili_wrap" -DILI_BATCH_STRIPS="$ili_batch" -DILI_STAGE="$stage" -DINTERLACE="$interlace" -DILI_EXTENDED="$extended" -DILI_FULLSCREEN="$fullscreen" -DILI_VIEW_X="${ILI_VIEW_X:-32}" -DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
+filters=(-DILI_LEGACY_FIELDS="$legacy_fields" -DST_WORD_SPANS="${ST_WORD_SPANS:-2}" -DST_BATCH_STRIPS="${ST_BATCH_STRIPS:-1}" -DST_FAST_SPANS="${ST_FAST_SPANS:-1}" -DST_CLASSIC="${ST_CLASSIC:-0}" -DILI_INTERLACE="${ILI_INTERLACE:-0}" -DST_FULLSCREEN="${ST_FULLSCREEN:-0}" -DST_INTERLACE="${ST_INTERLACE:-0}" -DST_VIEW_X="${ST_VIEW_X:-34}" -DHOT_AUDIO_POLL="$hot_audio" -DART_CACHE_BYTES="$art_cache" -DART_BATCH_READ="${ART_BATCH_READ:-1}" -DBAYER_RAM="${BAYER_RAM:-1}" -DPDM_HOT_CACHE="${PDM_HOT_CACHE:-0}" -DILI_FAST_SPANS="$ili_spans" -DILI_PAIR_SPANS="$ili_pair" -DILI_WRAP_SPANS="$ili_wrap" -DILI_BATCH_STRIPS="$ili_batch" -DILI_STAGE="$stage" -DINTERLACE="$interlace" -DILI_EXTENDED="$extended" -DILI_FULLSCREEN="$fullscreen" -DILI_VIEW_X="${ILI_VIEW_X:-32}" -DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
 if [ "${PC:-0}" = 1 ]; then
   gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
   exit

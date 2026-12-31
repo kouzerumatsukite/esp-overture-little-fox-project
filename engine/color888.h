@@ -10,15 +10,18 @@ static inline uint32_t rgb888_gray(int x){return rgb888_clamp(x)*0x10101u;}
 static inline int rgb888_r(uint32_t c){return (c>>16)&255;}
 static inline int rgb888_g(uint32_t c){return (c>>8)&255;}
 static inline int rgb888_b(uint32_t c){return c&255;}
-// Red and blue share two 16-bit lanes, green needs just one.
-static inline uint32_t rgb888_quantize565(uint32_t c,unsigned bias) {
+// Quantize red and blue together in two 16-bit lanes. For these bounded
+// numerators floor(n/255) = (n + 1 + (n >> 8)) >> 8, without division.
+static inline uint32_t rgb888_quantize565(uint32_t c, unsigned bias) {
   uint32_t rb=(c&0xff00ffu)*31u+bias*0x10001u;
   uint32_t g=((c>>8)&255u)*63u+bias;
   rb+=0x10001u+((rb>>8)&0xff00ffu);
   g+=1u+(g>>8);
-  return ((rb>>13)&0xf800u)|((g>>3)&0x7e0u)|((rb>>8)&31u);
+  return ((rb>>13)&0xf800u) | ((g>>3)&0x7e0u) | ((rb>>8)&31u);
 }
-static inline uint32_t rgb888_to565(uint32_t c){return rgb888_quantize565(c,127);}
+static inline uint32_t rgb888_to565(uint32_t c){
+  return rgb888_quantize565(c,127);
+}
 // One aligned DRAM word per Bayer row. Volatile forces a real word load
 // instead of letting GCC re-materialize a byte table in mapped flash.
 #ifndef BAYER_RAM

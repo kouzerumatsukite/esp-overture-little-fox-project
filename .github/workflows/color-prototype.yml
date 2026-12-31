@@ -1,7 +1,7 @@
 name: Compiled true-color movie prototype
 on:
   pull_request:
-    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','overture/strips.h','workshop/test/strip-check.c','workshop/test/fullscreen-check.c','workshop/test/extended-preview.c','workshop/test/stage-panel-check.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py','workshop/test/memory-hot-check.sh','workshop/test/fast-div-check.c','workshop/test/word-color-check.c','workshop/test/mod-word-check.c','workshop/test/ram-bayer-check.c','workshop/test/pdm-hot-check.c','player/fast-div.h','player/audio.c','player/player.c','player/boot.c','player/board.h','workshop/test/pair-span-check.c','workshop/test/pair-span-check.sh']
+    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/renderer-choice.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','overture/strips.h','workshop/test/strip-check.c','workshop/test/fullscreen-check.c','workshop/test/extended-preview.c','workshop/test/stage-panel-check.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py','workshop/test/memory-hot-check.sh','workshop/test/fast-div-check.c','workshop/test/word-color-check.c','workshop/test/mod-word-check.c','workshop/test/ram-bayer-check.c','workshop/test/pdm-hot-check.c','player/fast-div.h','player/audio.c','player/player.c','player/boot.c','player/board.h','workshop/test/pair-span-check.c','workshop/test/pair-span-check.sh','workshop/test/word-span-check.c','workshop/test/word-span-check.sh']
   workflow_dispatch:
     inputs:
       full_show:
@@ -55,6 +55,8 @@ jobs:
           done
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/fullscreen-panel
           /tmp/fullscreen-panel
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 -DILI_LEGACY_FIELDS=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/legacy-field-panel
+          /tmp/legacy-field-panel
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 -DILI_EXTENDED=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/extended-panel
           /tmp/extended-panel
           for interlace in 0 1; do
@@ -128,6 +130,21 @@ jobs:
             git -C espemu apply ../workshop/test/espemu-panel.patch
             make -C espemu -j2
             COLOR_ART=1 TFT_MONITOR=1 TFT="$target" FRAME_PROFILE=1 ./build.sh | tee media/build.log
+            if [ "$out" = build/palette-rgba ]; then
+              workshop/test/memory-hot-check.sh | tee media/hot-arithmetic.txt
+              for mode in 1 2 3; do
+                ST_WORD_SPANS="$mode" workshop/test/word-span-check.sh "$out/overture" | tee "media/word-span-$mode.txt"
+              done
+            fi
+            if [ "$out" = build/palette-rgba ]; then
+              art="$out/overture"
+              gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DSERIAL_CONTROL=1 -DTFT=2 -DCOLOR_ART=1 -DST_PALETTE=3 \
+                -Ioverture -Iengine -Iplayer -I"$art" -Istudio/code workshop/test/fullscreen-check.c engine/{sync,sounds,show}.c \
+                overture/scenes.c "$art"/{art,songs,story,studio,cues}.c player/{player,font}.c -o /tmp/st-check
+              for full in 0 1; do
+                ASAN_OPTIONS=detect_leaks=0 /tmp/st-check "$full" | tee "media/st-replay-$full.txt"
+              done
+            fi
             if [ "$out" = build/stage-interlace ]; then
               workshop/test/memory-hot-check.sh | tee media/hot-arithmetic.txt
               workshop/test/pair-span-check.sh "$out/overture" | tee media/pair-span.txt
@@ -162,7 +179,11 @@ jobs:
             for state in 'AA=0 bilinear=0 pause=0' 'AA=0 bilinear=1 pause=1' 'AA=1 bilinear=1 pause=1' 'AA=0 bilinear=0 pause=1' 'pause=0 restart' 'dither=0' 'dither=1' 'Speaker restored'; do
               grep -F "$state" media/controls.txt
             done
-            if [ "$target" = ili9341 ]; then
+            if [ "$target" = st7735 ]; then
+              grep -F 'full=1 interlace=1' media/controls.txt
+              grep -F 'full=0 interlace=1' media/controls.txt
+            fi
+            if [ "$target" = ili9341 ] || [ "$target" = st7735 ]; then
               grep -F 'strips=0' media/controls.txt
               grep -F 'strips=1' media/controls.txt
             fi

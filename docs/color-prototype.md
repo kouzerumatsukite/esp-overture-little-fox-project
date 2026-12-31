@@ -6,19 +6,50 @@ The renderer expands palette colors to RGB888 for lighting, filtering, blending 
 
 `PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host. With PLANES=0 each frame contains 12,288 bytes of little-endian RGB565 followed by 256 bytes of scroller data. Default color binaries are in build/palette-rgba for ST7735 and build/double for ILI9341. The default OLED build retains its byte canvas.
 
+## ST7735 display modes
+
+Build with `COLOR_ART=1 TFT=st7735 ./build.sh`. The same firmware supports all four combinations of picture size and scan mode. After boot, hold FLASH for 0.8 seconds and release to enter USB control at 115200 8N1. Send single lowercase keys, then hold FLASH again to return to speaker playback.
+
+| Control | Boot setting | Effect |
+|---|---|---|
+| `c` | `ST_CLASSIC=0` | Toggle the original progressive canvas and whole-picture transfer |
+| `f` | `ST_FULLSCREEN=0` | Switch between the complete 128×48 scene and a 160×128 crop |
+| `i` | `ST_INTERLACE=0` | Switch between progressive and alternating odd/even rows |
+| `s` | Strips on | Compare direct eight-row rendering with the 128×48 canvas |
+| `?` | | Report requested settings |
+
+For a direct comparison, press `c` on the default strip build. Classic mode
+renders the complete 128×48 RGB888 scene, packs a snapshot into the existing
+12 KiB RGB565 buffer and sends it with 16 caption rows in one 128×64 window.
+While the CPU draws the next picture, `tft_poll()` feeds that snapshot to SPI.
+The HUD has its own window. Both renderers use the same current palette,
+filter and dither settings. Build with `ST_CLASSIC=1` to start in classic mode.
+
+Press `c` again to restore the previous size, scan mode and strip preference.
+The `f`, `i` and `s` keys leave classic mode and toggle the corresponding saved
+setting. With `s` alone, canvas rendering still uses the pipelined scanline
+transfer. UART reports `classic=1` for the requested classic mode and counts
+its submissions separately under `classic_frames`.
+
+The small picture starts at (16,48). It updates 6,144 RGB565 pixels per progressive picture. Captions above it transfer only when changed, and the CPU monitor has its own window. Fullscreen draws 20,480 pixels per picture, with outlined captions at the bottom and the monitor at the top. Its camera shows 60×48 authored dots, so subjects near the edges can leave the frame. `ST_VIEW_X=0..68` sets the left edge at build time, centered at 34 by default. Titles and portraits use the full screen width. Both modes use the ST7735 artwork bank and palettes.
+
+Interlace takes a fresh animation timestamp for each field. After an initial progressive refresh each eight-row buffer covers 16 panel rows. The renderer steps directly through even or odd coordinates and packs those rows consecutively. This takes three strip passes per compact field or eight per fullscreen field. That sends 3,072 or 10,240 picture pixels per update. A size, filter, scan or rendering change, or a restart, triggers another progressive refresh. Fast motion can show alternating row edges. The monitor counts complete pictures (two fields) and UART `updates/s` counts individual updates. A higher field rate can coincide with a lower complete-picture rate.
+
+The planner borrows the existing canvas, transfer and transition buffers. The original canvas path handles disabled strips, unsupported draws and oversized plans. It also handles direct RGBA scenes with unindexed night ground. Both transfer modes remain available in that path, which scales the finished canvas for fullscreen. The default palette host replay covered all 8,890 frames at each size without fallback, including native transitions and sampled AA and bilinear checks.
+
 ## ST7735 with an RGBA8888 palette
 
 Run `ST_PALETTE=3 TFT=st7735 ./build.sh` for `build/palette-rgba/overture-demo-st7735.bin`. Each texel uses one byte to select a complete color and opacity pair. Each sheet shares up to 256 aligned 0xAARRGGBB entries across its frames. A sheet with transparent holes reserves index 0 for those holes. A fully opaque sheet can use all 256 entries for colors.
 
 The converter preserves exact visible RGBA values when they fit. For larger sheets, it groups colors by their appearance on light and dark backgrounds and dithers between nearby entries. It keeps fully opaque pixels opaque. Different opacities of one color can occupy multiple slots. The firmware expands a single palette entry before lighting, filtering and blending. Serial `d` still controls only the final RGB565 dithering.
 
-The tested image uses 927,904 bytes and fits in mapped flash. CI publishes it as `color-prototype-st7735`. The full four-byte-per-texel build remains available with `ST_RGBA=1`.
+The tested image uses 945,092 bytes and fits in mapped flash. CI publishes it as `color-prototype-st7735`. The full four-byte-per-texel build remains available with `ST_RGBA=1`.
 
 ## ST7735 with two-bit alpha
 
 Run `ST_PALETTE=2 TFT=st7735 ./build.sh` for `build/palette-a2/overture-demo-st7735.bin`. Each texel uses the top two bits for opacity and the bottom six for one of 64 RGB888 colors per sheet. Index zero is a usable color. Alpha expands to 0, 85, 170 or 255 before blending and filtering. The converter dithers intermediate coverage between adjacent levels on an 8×8 grid anchored to the frame. Exact levels stay uniform. The artwork also uses color dithering, independent of the final RGB565 toggle on serial `d`.
 
-The tested 849,824-byte image fits in mapped flash. CI publishes this variant as `color-prototype-st7735-a2`. For the 255-color variant with binary transparency, use `ST_PALETTE=1`.
+The tested 865,916-byte image fits in mapped flash. CI publishes this variant as `color-prototype-st7735-a2`. For the 255-color variant with binary transparency, use `ST_PALETTE=1`.
 
 ## ST7735 with one-byte palette indices
 
@@ -26,7 +57,7 @@ Run `ST_PALETTE=1 TFT=st7735 ./build.sh` for `build/palette/overture-demo-st7735
 
 The converter uses an 8×8 ordered pattern to turn partial coverage into opaque pixels and holes. At half coverage, 32 of 64 pixels show the artwork. For sheets with more than 255 visible colors, it also dithers between nearby palette colors. Both patterns start at each frame's origin before cropping. This keeps identical frames stable. Soft edges can look stippled, especially at low resolution. The firmware still blends layers in RGB888 and converts the result to RGB565.
 
-The artwork dithering is baked in. Serial `d` controls only the final RGB565 dithering. The tested 908,632-byte image fits in mapped flash with no external art bank. CI publishes this variant as `color-prototype-st7735-palette`.
+The artwork dithering is baked in. Serial `d` controls only the final RGB565 dithering. The tested 924,556-byte image fits in mapped flash with no external art bank. CI publishes this variant as `color-prototype-st7735-palette`.
 
 ## ST7735 with eight bits per channel
 
@@ -38,7 +69,7 @@ The ESP8266 maps the first MiB of flash at 0x40200000. The first 704 KiB of RGBA
 
 ## Output dithering
 
-Compiled color TFTs enable 4×4 ordered Bayer dithering after blending and before RGB565 transfer. The matrix stays fixed on the artwork grid, 128×48 on ST7735 and 256×96 in double mode. Scaling repeats the resulting pixels. Text and monitor output stay crisp. The PC reference capture retains direct rounding.
+Compiled color TFTs enable 4×4 ordered Bayer dithering after blending and before RGB565 transfer. The matrix stays fixed on the output grid in native strip modes and on the 256×96 artwork grid in four-pass ILI9341 mode. Text and monitor output stay crisp. The PC reference capture retains direct rounding.
 
 ## Runtime controls
 
@@ -50,12 +81,52 @@ Build with `COLOR_ART=1 TFT=ili9341 ./build.sh` or substitute `st7735`. Both boo
 | `b` | Toggle coverage-weighted bilinear artwork sampling |
 | `d` | Toggle Bayer dithering independently of sampling |
 | `n` | Restore nearest sampling and leave dithering unchanged |
-| `s` | Toggle native strips on double ILI9341 (enabled at boot, nearest only) |
+| `s` | Toggle native strips on ST7735 and double ILI9341 |
+| `c` | Toggle ST7735 classic canvas and whole-picture transfer |
+| `f` | Toggle ST7735 fullscreen |
+| `i` | Toggle interlace on ST7735 and double-art ILI9341 |
 | `p` | Pause or resume the audio-led timeline |
 | `r` | Restart and resume |
 | `?` | Report the current settings |
 
 No newline is needed. Playback commands apply at audio block boundaries. The status reports requested settings. Filter and dithering changes apply at the next picture, which may take several seconds at maximum quality. Hold and release FLASH again to return to the speaker and resume with the chosen filters. Reset restores the build defaults. CI exercises both real pin modes in espemu without lax UART routing.
+
+## Pipelined scanline transfer
+
+The native ST7735 and ILI9341 strip paths use two RGB565 line buffers in
+spare instruction RAM. Together they take 640 bytes on ST7735 or 1,280 bytes
+on ILI9341. All reads and writes use aligned 32-bit pixel pairs. The RGB888
+strip, scene plan and effect maps keep their existing storage.
+
+While the CPU converts the next row, `demo_poll()` feeds the previous one
+to HSPI in 64-byte bursts. The last row of a strip can continue sending as
+the next strip is drawn. This is cooperative polling. A producer that catches
+up with the transfer keeps polling audio and SPI until the FIFO has accepted
+the previous row. A field or picture completes only after the final burst
+leaves the FIFO. No DMA channel or full-frame transfer buffer is required.
+
+## Interlaced strip rendering
+
+Both panels default to progressive output. Set `ILI_INTERLACE=1` or
+`ST_INTERLACE=1` to request interlace at boot, or press `i` over serial.
+The first update after a mode change refreshes the whole picture. Subsequent
+fields sample alternating rows at fresh animation timestamps. A field sets
+the column range once, then sends just the page address and RAM write
+command for each subsequent row. Captions outside the ST picture have
+their own window. UART reports individual updates per second. The on-screen
+FPS counts complete pictures.
+
+| Picture | Rows stored per strip | Panel rows covered | Passes per field |
+|---|---:|---:|---:|
+| ST 128×48 | 8 | 16 | 3 |
+| ST 160×128 | 8 | 16 | 8 |
+| ILI 320×120 | 8 | 16 | 8 |
+| ILI 320×240 | 4 | 8 | 30 |
+
+The 320×120 view packs four rows in its last field strip and updates
+alternating caption and monitor rows too. The ILI four-pass compatibility
+renderer always sends a progressive picture. Interlace resumes after a
+full refresh when native strips return.
 
 ## Double artwork on ILI9341
 
@@ -87,7 +158,7 @@ The TFT monitor defaults on for compiled color. Set `TFT_MONITOR=0` to hide it o
 
 Build with `COLOR_ART=1 ILI_FULLSCREEN=1 TFT=ili9341 ./build.sh` (separate
 `build/fullscreen/` output). This renders 320×240 at the panel-pixel centers,
-with a single GRAM window and consecutive four-row RGB strips. The two 4-row
+with a single GRAM window and consecutive four-row RGB strips in progressive mode. The two 4-row
 strips reuse the former eight-row scratch region; the separate transition plan
 borrows the existing aligned-word transition arena, and the external sprite
 cache is disabled while that arena is borrowed. No full-panel framebuffer is
@@ -112,6 +183,69 @@ full-screen build is opt-in and independently testable. The art bank begins at
 0x80000, leaving room for the additional renderer code (the old double build
 retains 0x78000). It uses the same format and flash-overlap precautions. Do **not** flash
 it over an existing LittleFS library; real-board validation is still required.
+
+### Compact progressive fast path
+
+On compiled ST7735, native compact progressive strips use the 512 spare
+words after two 128×8 RGB888 compositor strips in the existing 2,560-word
+arena as a single 128×8 wire-order RGB565 submission. The preceding strip
+is drained before reusing that packed area, but the next compositor may
+repaint both RGB888 strips while the transfer is live. This keeps one GRAM
+window and avoids synchronizing at every row. Fullscreen, canvas fallback,
+and alternating fields retain the two-line pipeline. No extra static RAM
+or additional framebuffer is required.
+
+The 1× compositor also uses exact Q16 coordinates where a source dimension
+is unscaled, resolves cropped/mirrored sprite spans once per row, hoists
+living-character row and tail displacement out of the per-pixel sampler,
+and applies unscaled procedural masks directly. Filtered and fullscreen
+sampling retain the general path. The compact and fullscreen full-show
+sanitized checksums match the pre-change renderer (8,890 frames and 54
+filter checks each, with sampled parity comparisons). The TFT bus test
+also checks nonuniform RGB565 pixels, both dither modes, and source reuse.
+
+Build-time opt-outs: `ST_BATCH_STRIPS=0` and `ST_FAST_SPANS=0` isolate the
+changes. On the same locally compiled c81368c baseline and ESPemu 160 MHz,
+scene time 2.026–11.940s, 15s guest run, default palette, nearest/dither on:
+
+| Mode | Draw ms | Audio ms | TFT ms | Total ms | Updates/s |
+|---|---:|---:|---:|---:|---:|
+| Classic baseline | 23.439 | 6.005 | 6.056 | 35.515 | 28.157 |
+| Native baseline | 26.343 | 7.077 | 8.309 | 41.745 | 23.955 |
+| Batch only | 26.586 | 6.784 | 6.499 | 39.885 | 25.072 |
+| Fast spans only | 23.116 | 6.540 | 8.282 | 37.951 | 26.350 |
+| Both | 23.060 | 6.255 | 6.594 | 35.921 | 27.839 |
+| Native baseline alternating | 16.881 | 4.541 | 4.937 | 26.374 | 37.917 |
+| Both alternating | 15.176 | 4.322 | 4.900 | 24.411 | 40.966 |
+
+These are mean measured frame or field intervals, not physical panel
+measurements. Normal playback reported zero audio gaps and zero native
+fallbacks. Both builds retained 76,768 bytes BSS and 25,472 bytes spare
+IRAM (local GCC12.2 build); combined firmware adds about 2.8 KiB code.
+
+### Bayer RAM and experimental PDM word cache
+
+`BAYER_RAM=1` (default) uses four initialized aligned 32-bit DRAM bias
+rows (16 bytes). This avoids mapped-flash L8UI exceptions per PANEL
+pixel. `PDM_HOT_CACHE=1` enables the optional 32-entry, 256-byte
+DRAM word lookup cache, which produced identical bits over 1,966,080
+host encoded samples but was slightly slower, so defaults to zero.
+`HOT_AUDIO_POLL=1`/2 are optional code-placement selectors (audio-next
+only/both poll functions); ST benchmarks here use level 0.
+
+Matched 3–18 s and 135–144 s scene windows, 160 MHz ESPemu, 146 seconds
+each, optimized compact native progressive build:
+
+| Variant | Opening FPS | Everyone FPS |
+|---|---:|---:|
+| Original packed-strip/fast-span build | 25.845 | 38.144 |
+| Bayer rows in RAM | 27.925 | 43.482 |
+| Bayer + PDM cache | 27.674 | 43.168 |
+
+Bayer default: +8.0% opening and +14.0% ensemble throughput with
+unchanged BSS and IRAM usage, 16 extra initialized DRAM bytes.
+All runs report zero gaps and native fallback. Host Bayer 16 rank /
+12,288 channel quantization and TFT bus checks passed.
 
 
 ## Extended canvas: integer 2× staging
@@ -270,3 +404,7 @@ spare section 25,856 B. Full-width extended ILI firmware compiles and
 passes a 20-second emulator smoke test. Host ASan/UBSan full-show
 checksums remain exact: stage `75f54d22` with both 256/512-byte lines,
 extended `553041a8`, native cover `a1948330` (8,890 +54 checks each).
+
+### Integrated renderer selection
+
+The ST renderer and optimized ILI renderer are selected at compile time; shared arithmetic and drawing helpers remain common. ST commands stay unchanged. The ILI stage/extended modes use the optimized transport and `INTERLACE=1` for stage fields. For the earlier runtime `i` toggle on the standard/cover ILI renderer, set `ILI_LEGACY_FIELDS=1` (also implied by `ILI_INTERLACE=1`). Stage and extended modes cannot use the legacy transport.

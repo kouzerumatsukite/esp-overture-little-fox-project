@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 emu="${1:?pass esp8266emu executable}"
 cc="${XTENSA_CC:-xtensa-lx106-elf-gcc}"
 tmp=$(mktemp -d);trap 'rm -rf "$tmp"' EXIT
-flags=(-O2 -std=gnu11 -mlongcalls -mtext-section-literals -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -Iplayer -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DFLASH_MHZ=80)
+flags=(-O2 -std=gnu11 -mlongcalls -mtext-section-literals -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -Iplayer -DTLFS_BATCH_READ_PROBE=1 -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DFLASH_MHZ=80)
 "$cc" "${flags[@]}" -c player/boot.c -o "$tmp/boot.o"
 "$cc" "${flags[@]}" -c workshop/test/batched-read-chip.c -o "$tmp/test.o"
 sed 's/^  \.irom0\.text/  .spare (NOLOAD) : ALIGN(4) { *(.spare) } >iram : bss\n&/' player/player.ld > "$tmp/test.ld"
