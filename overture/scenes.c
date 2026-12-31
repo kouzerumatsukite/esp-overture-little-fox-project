@@ -14,6 +14,12 @@
 #if DOUBLE_ART || ST_RGBA
 #include "detail.h"
 #endif
+// The greys of an OLED need a look after every row, or its planes come late. A TFT keeps its picture and can wait.
+#if TFT
+#define ROW_POLL(j) ((j) & 1)
+#else
+#define ROW_POLL(j) 1
+#endif
 #if DOUBLE_ART
 uint32_t detail_phase;
 static int transition_active;
@@ -395,7 +401,7 @@ static void blit(DemoPixel *px, const Art *a, uint32_t frame, int32_t x, int32_t
         const int32_t k = least(ii >> 16, w - 1); const uint32_t c = dot_of(&row, mirror ? w - 1 - k : k);
         if (c > 15u) art_dab(&px[j * W + i], c, light);
       }
-      if (j & 1) demo_poll();
+      if (ROW_POLL(j)) demo_poll();
     }
     HI(hi_done()); return;
   }
@@ -409,7 +415,7 @@ static void blit(DemoPixel *px, const Art *a, uint32_t frame, int32_t x, int32_t
       const uint32_t c = row_byte(&row,mirror ? row.wide - 1u - u : u);
       if (c > 15u) art_dab(&px[(y + j) * W + x + i], c, light);
     }
-    if (j & 1) demo_poll();
+    if (ROW_POLL(j)) demo_poll();
   }
   HI(hi_done());
 }
@@ -453,7 +459,7 @@ static void piece(DemoPixel *px, const Part *p, const uint32_t *shades, int32_t 
         const int32_t k = least(ii >> 16, w - 1); const uint32_t c = part_pixel(p, (uint32_t)(r * w + (mirror ? w - 1 - k : k)), low, high, shades!=0);
         if (c > 15u) dab(&px[j * W + i],c,light);
       }
-      if (j & 1) demo_poll();
+      if (ROW_POLL(j)) demo_poll();
     }
     HI(hi_done()); return;
   }
@@ -463,7 +469,7 @@ static void piece(DemoPixel *px, const Part *p, const uint32_t *shades, int32_t 
       const uint32_t c = part_pixel(p, line + (uint32_t)(mirror ? w - 1 - i : i), low, high, shades!=0);
       if (c > 15u) dab(&px[(y + j) * W + x + i],c,light);
     }
-    if (j & 1) demo_poll();
+    if (ROW_POLL(j)) demo_poll();
   }
   HI(hi_done());
 }
@@ -1885,7 +1891,7 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
     x = left + 7; edge = left + wide - 5;                // the words stay inside while it grows
     Row row = {0};
     for (int32_t j = 0; j < 16; ++j) for (int32_t k = 0; k < wide; ++k) {
-      if (!k) { row = row_of(ART(frame_text), which, j); if (j & 1) demo_poll(); }
+      if (!k) { row = row_of(ART(frame_text), which, j); if (ROW_POLL(j)) demo_poll(); }
       const uint32_t from = (uint32_t)(k < wide / 2 ? k : W - wide + k);
       if ((say->pages & 2u) && from > 114 && from < 124 && j > 2 && j < 14) continue;
       if ((dot_of(&row, (int32_t)from) & 15u) > 7u) rows[j][(left + k) >> 5] |= 0x80000000u >> ((left + k) & 31);
