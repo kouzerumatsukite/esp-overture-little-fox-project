@@ -81,11 +81,16 @@ jobs:
               f.write(gzip.compress(buf.getvalue().encode(), 9, mtime=0))
           EOF
       - name: Tool revisions
+        env:
+          XTENSA_URL: ${{ needs.tools.outputs.xtensa_url }}
+          ESPEMU_REF: ${{ needs.tools.outputs.espemu_ref }}
         run: |
           python - "${{ matrix.screen }}" <<'EOF'
           import json, os, subprocess, sys
           from importlib.metadata import version
           run = lambda *a: subprocess.run(a, capture_output=True, text=True).stdout.strip().splitlines()[0]
+          assert os.environ['XTENSA_URL'].startswith('https://'), 'missing quick toolchain provenance'
+          assert len(os.environ['ESPEMU_REF']) == 40, 'missing emulator provenance'
           tools = {'xtensa_gcc': run('xtensa-lx106-elf-gcc', '--version'), 'xtensa_toolchain_url': os.environ['XTENSA_URL'],
                    'esptool': version('esptool'), 'node': run('node', '--version'), 'python': run('python', '--version'),
                    'numpy': version('numpy'), 'opencv': version('opencv-python-headless'), 'cairocffi': version('cairocffi'),

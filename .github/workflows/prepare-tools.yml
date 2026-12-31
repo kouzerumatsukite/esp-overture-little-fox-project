@@ -3,6 +3,13 @@
 name: Prepare TLFS build tools
 on:
   workflow_call:
+    outputs:
+      espemu_ref:
+        description: Exact ESPemu revision used by the shared archive.
+        value: ${{ jobs.prepare.outputs.espemu_ref }}
+      xtensa_url:
+        description: Quick toolchain source URL from the verified archive.
+        value: ${{ jobs.prepare.outputs.xtensa_url }}
     inputs:
       profile:
         type: string
@@ -18,11 +25,16 @@ on:
         default: plain
 permissions:
   contents: read
+env:
+  ESPEMU_REF: dfd88cf4e295c3f012d30606e703bec1ffb7e976
 jobs:
   prepare:
     name: Prepare shared tools (${{ inputs.profile }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      espemu_ref: ${{ steps.revisions.outputs.espemu_ref }}
+      xtensa_url: ${{ steps.revisions.outputs.xtensa_url }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -40,10 +52,19 @@ jobs:
         name: Install toolchain and Python packages once
         run: workshop/ci/prepare-tools.sh "${{ inputs.profile }}" "$RUNNER_TEMP/tlfs-tools.tar.gz"
       - name: Verify shared archive
+        id: revisions
+        env:
+          PROFILE: ${{ inputs.profile }}
         run: |
           cd "$RUNNER_TEMP"
           sha256sum -c tlfs-tools.tar.gz.sha256
           ls -lh tlfs-tools.tar.gz
+          echo "espemu_ref=$ESPEMU_REF" >> "$GITHUB_OUTPUT"
+          if [[ "$PROFILE" == quick ]]; then
+            url=$(tar -xOf tlfs-tools.tar.gz ./package-versions.txt | sed -n '1p')
+            [[ "$url" == https://* ]]
+            echo "xtensa_url=$url" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/cache/save@v4
         if: steps.tools-cache.outputs.cache-hit != 'true'
         with:
@@ -93,12 +114,12 @@ jobs:
           path: |
             ${{ runner.temp }}/tlfs-espemu.tar.gz
             ${{ runner.temp }}/tlfs-espemu.tar.gz.sha256
-          key: tlfs-espemu-v1-ubuntu24.04-${{ runner.arch }}-dfd88cf4e295c3f012d30606e703bec1ffb7e976-${{ inputs.emulator }}-${{ hashFiles('workshop/test/espemu-panel.patch') }}
+          key: tlfs-espemu-v1-ubuntu24.04-${{ runner.arch }}-${{ env.ESPEMU_REF }}-${{ inputs.emulator }}-${{ hashFiles('workshop/test/espemu-panel.patch') }}
       - uses: actions/checkout@v5
         if: inputs.emulator != 'none' && steps.emu-cache.outputs.cache-hit != 'true'
         with:
           repository: kouzerumatsukite/espemu
-          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
+          ref: ${{ env.ESPEMU_REF }}
           path: espemu
       - name: Compile the emulator once
         if: inputs.emulator != 'none' && steps.emu-cache.outputs.cache-hit != 'true'
