@@ -6,7 +6,7 @@
 
 **Start with the windmill at 00:08.** It gives the bridge a sense of movement before the chase takes over. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
 
-If you plan to compare firmware performance, record the v3 measurements in section 4 before editing.
+For new character artwork, start with the asset inventory and hiding kit in section 6. If you plan to compare firmware performance, record the v3 measurements in section 4 before editing.
 
 Times run from the start of the show. In Studio’s **Scene** tab, select the scene named on the task and subtract its start time. For example, 00:28.75 is 4.75 seconds into `alibi`. Check a box once the change passes its replay check.
 
@@ -58,6 +58,31 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
 
 - [ ] **Swap the hiding places** · `alternate ending` · 00:56+
   Storyboard a bonus shot of CutieDot hiding with her cyan halo peeking over the bush. Kouzy spots it and quietly points. Try it as a separate cut so the 56-second version and music stay intact.
+
+### 6. Produce reusable character assets
+
+These are proposed additions from a visual review of the 59-second v3 ST7735 firmware recording. The ranges below use the 56-second Studio cut, not the recording clock. Existing poses, rigs and effects may already cover part of each request: inventory them first and draw only the missing beats. This pass supplies reusable artwork for the acting and scenery passes above; it does not replace their replay checks.
+
+- [ ] **A0 · Audit and plan the cutouts** · `all scenes` · 00:00–00:56
+  P0 — Compare the current art, rigs and seven scenes against v3. Mark each requested pose as reuse, edit, new or unnecessary, with its source path and scene. Preserve the existing palettes, proportions, scarf, glasses and halo of both foxes; keep editable source sheets and existing import conventions. Do not duplicate a finished pose or create a second background set for this pass.
+- [ ] **A1 · Kouzy's sneaky hiding kit** · `peek` · 00:00–00:08
+  P1 — Target 8–12 useful poses/cutouts across ear-only peek, eyes-only peek, ear twitch, peering higher, compressing/crouching, ducking out of sight and guilty reappearance. Add a separate bush foreground mask where needed, so ears/eyes can be layered naturally; reuse the original meadow and bush artwork. Verify that the peek is legible even with no dialogue at 128×48 and on grayscale OLED.
+- [ ] **A2 · Walking bush and chase kit** · `tiptoe` · 00:08–00:16
+  P1 — Add only missing beats for tiny tiptoeing paws under the bush, stop-and-freeze, startled acceleration, bush lift/release, stumble/recovery and CutieDot's surprised reaction. Keep the bush and character separable, with consistent foot and bush anchors. Check the bridge pan, foot contacts and the flying bush at 00:12.5; avoid visible feet sliding or a discontinuity when the disguise comes off.
+- [ ] **A3 · Loose glasses interaction kit** · `slip` · 00:16–00:24
+  P1 — Extend the existing Loose glasses rig rather than replacing it. Target 6–8 useful states: glasses absent, squint/search, reaching, catching, holding, fitting and adjusting, plus a relieved blink/glint if needed. Use a separate prop and stable paw/face anchors; never render a second pair during the handoff. Check the catch at 00:18.25 and the restored face at the end of the scene.
+- [ ] **A4 · Sneeze and reaction kit** · `alibi` · 00:24–00:32
+  P1 — Reuse the existing sneeze poses; fill gaps with nose twitch, squint, inhale/head lift, forward sneeze, recoil and embarrassed recovery. Add CutieDot's delayed flinch/blink and concerned recovery as needed. Keep puff/halo wobble separate from the artwork and retain the firefly's path. The gag should read with sound muted at 00:29–00:30.
+- [ ] **A5 · Sunset duet micro-acting kit** · `cheeks` · 00:32–00:40
+  P2 — Build on the existing back/side sitting duet: tail sways, looking toward one another, relaxed ear motion, shoulder-lean anticipation and settled cheek/shoulder contact. Maintain the shoreline silhouette, shared baseline, halo separation and scarf colors. Keep the firefly independent; verify the exchanged glance at 00:36.5 and lean at 00:38.5 without a pose pop.
+- [ ] **A6 · Telltale tail kit** · `tail` · 00:40–00:48
+  P1 — Separate exposed tail poses from the hidden body/bush where practical: gentle wag, suddenly still, quick tuck, guilty pop-up and CutieDot's pointing/discovery reaction. Preserve the firefly-to-tail reveal order and leave room for the existing large TAIL! caption. Check the reveal near 00:45 with dialogue muted; recognizably fluffy silhouettes matter more than small details.
+- [ ] **A7 · High-five, hug and bow kit** · `encore` · 00:48–00:56
+  P1 — Target 8–12 useful paired poses or reusable rig steps across approach, raised paws, high-five contact and recoil, open-arm anticipation, embrace/squeeze, release, bow and recovery. Retain the existing high-five, hug and closing bow as key poses. Establish a common ground/contact anchor so paws meet, feet do not slide, and tails/scarves do not intersect unexpectedly. Check 00:49.75, 00:51.5 and the credits.
+- [ ] **A8 · Reusable effects and asset acceptance** · `all scenes` · 00:00–00:56
+  P2 — Prefer existing effects and add only missing short transparent cutouts/loops for leaf shake/fall, footstep dust, sneeze puff, glasses glint, high-five sparkle, halo wobble, and optional hearts or tail motion accents. Keep effects and props independently reusable; do not bake dialogue or backgrounds into actor sprites. Import into Studio using the existing asset/rig pipeline, document frame order, intended cadence, bounds and anchor points; compare nearest and selected optional filtering at 128×48, plus the three panel targets. Attach before/after scene samples and asset/package byte deltas; run the playback/performance checks in section 4, distinguish emulator from physical board results, and fix any export, clipping, timing or audio regression before marking done.
+
+Priority: P0 inventory first; P1 story-critical assets next (A1/A2 and A6 make one hiding family; A3/A4 and A7 can be delivered independently); P2 subtle acting and reusable polish afterward. Frame-count targets are estimates, not quotas. Keep the existing seven-scene story, music, cut timing and character identity unchanged. The asset PRs should be small, independently reviewable batches.
 
 ## Current baseline
 
