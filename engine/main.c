@@ -179,6 +179,9 @@ static void sound(void) {                               // a quarter of a block 
   busy_sound += took >> 10;
   if (took > worst_sound) worst_sound = took;
 }
+#if HOT_AUDIO_POLL >= 2
+HOT
+#endif
 void demo_poll(void) {                                  // the panel first; sound has seven blocks of time
 #if TFT                                                 // a TFT can wait: it keeps its picture by itself
 #if defined(FRAME_PROFILE) || TFT_MONITOR

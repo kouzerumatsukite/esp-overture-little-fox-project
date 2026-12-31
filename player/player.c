@@ -275,6 +275,7 @@ HOT void player_tick(Player *p) {
   }
 }
 
+#include "fast-div.h"
 // ---- Voices (the same band-limited PWM as PwmRenderer in dist/audio-buffer.mjs) ---------------
 
 #if SIDES == 1
@@ -282,7 +283,7 @@ HOT void player_tick(Player *p) {
 static HOT uint32_t height(const Voice *v, int32_t unit) {
   const uint32_t amp = (uint32_t)unit * v->volume;
   if (!v->side) return amp;
-  return (amp >> 9) * (256u + (uint32_t)(127 - (v->side < 0 ? -v->side : v->side)) * 256u / 127u);
+  return (amp >> 9) * (256u + pan_fraction((unsigned)(127 - (v->side < 0 ? -v->side : v->side))));
 }
 #else
 #define height(v, unit) ((uint32_t)(unit) * (v)->volume)
@@ -402,7 +403,7 @@ HOT void player_add(Player *p, int32_t mix[SIDES][AUDIO_BLOCK], uint32_t count) 
       if (!v->side || !v->macro) continue;
       for (uint32_t k = 0; k < n; ++k) one[k] = 0;
       render_voice(v, one, n, v->unit);
-      const int32_t near = 127 - (v->side < 0 ? -v->side : v->side), part = near * 256 / 127;   // of 256
+      const int32_t near = 127 - (v->side < 0 ? -v->side : v->side), part = (int32_t)pan_fraction((unsigned)near);   // of 256
       int32_t *full = v->side < 0 ? left : right, *less = v->side < 0 ? right : left;
       for (uint32_t k = 0; k < n; ++k) { full[k] += one[k]; less[k] += (one[k] >> 8) * part; }
     }

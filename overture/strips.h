@@ -69,8 +69,8 @@ static unsigned plan_byte(unsigned at,int saved) {
 // Screen-space captions and actors instead fit the entire 128-dot width.
 static int world_x(int x) { return st_full ? ST_VIEW_X+(6*x+3)/16 : x; }
 static int world_y(int y) { return st_full ? (6*y+3)/16 : y; }
-static int project_y(int y) { return st_full ? (8*y+1)/3 : y; }
-static int camera_center(void) { return st_full ? (64-ST_VIEW_X)*8/3 : 64; }
+static int project_y(int y) { return st_full ? div3_signed(8*y+1) : y; }
+static int camera_center(void) { return st_full ? div3_signed((64-ST_VIEW_X)*8) : 64; }
 #else
 static int world_x(int x) { return x/5+ILI_VIEW_X; }
 static int world_y(int y) { return y/5; }
@@ -127,9 +127,21 @@ static uint8_t *record_map(int kind, int light) {
   d.w=maps++;
   append_draw(&d,0);
   uint8_t *m=plane(d.w);
-  for (unsigned i=0;i<W*H;++i) {
-    m[i]=0;
-    if (!(i&511)) demo_poll();
+  // Mist assigns every byte; no need to clear it first. Other maps
+  // keep a packed byte representation, cleared via aligned word stores.
+  if(kind!=MIST_MAP) {
+    _Static_assert((W*H)%512==0,"whole map blocks");
+    if(!((uintptr_t)m&3u)) {
+      uint8_t *aligned=__builtin_assume_aligned(m,4);
+      const uint32_t zero=0;
+      for(unsigned i=0;i<W*H;i+=512) {
+        demo_poll();
+        for(unsigned j=0;j<512;j+=4)
+          __builtin_memcpy(aligned+i+j,&zero,4);
+      }
+    } else {
+      for(unsigned i=0;i<W*H;++i){m[i]=0;if(!(i&511))demo_poll();}
+    }
   }
   if (kind==ADD_MAP) lights=m;
   return m;
@@ -162,7 +174,7 @@ static void record_add(int x,int y,int v) {
 static int edge_x(int x) {
 #if ST_STRIPS
   if (!st_full) return x;
-  return screen_overlay ? (5*x+1)/4 : least(160,most(0,(8*(x-ST_VIEW_X)+1)/3));
+  return screen_overlay ? (5*x+1)/4 : least(160,most(0,div3_signed(8*(x-ST_VIEW_X)+1)));
 #elif CAMERA_STRIPS
   return screen_overlay ? (5*x)/2 : least(STRIP_WIDTH,most(0,5*(x-ILI_VIEW_X)));
 #else
@@ -196,10 +208,24 @@ static void record_image(FilterImage *a, int dx, int dy, int dw, int dh, int lig
   const int m=!st_full ? 1 : screen_overlay ? 4 : 3;
   const int view=st_full && !screen_overlay ? ST_VIEW_X : 0;
   const int origin=screen_overlay ? screen_overlay-1 : 0;
-  q.du=((int64_t)a->w*16777216*m+n*dw-1)/(n*dw);
-  q.dv=((int64_t)a->h*16777216*m+n*dh-1)/(n*dh);
-  q.u=(int64_t)((2*d.l+1)*128*m+(view*256-dx)*n)*a->w*65536/(n*dw);
-  q.v=(int64_t)((2*(d.t-origin)+1)*128*m-dy*n)*a->h*65536/(n*dh);
+#if ST_FAST_SPANS
+  if (!st_full && dw==a->w*256) {
+    q.du=65536; q.u=((2*d.l+1)*128-dx)*256;
+  } else
+#endif
+  {
+    q.du=((int64_t)a->w*16777216*m+n*dw-1)/(n*dw);
+    q.u=(int64_t)((2*d.l+1)*128*m+(view*256-dx)*n)*a->w*65536/(n*dw);
+  }
+#if ST_FAST_SPANS
+  if (!st_full && dh==a->h*256) {
+    q.dv=65536; q.v=((2*(d.t-origin)+1)*128-dy)*256;
+  } else
+#endif
+  {
+    q.dv=((int64_t)a->h*16777216*m+n*dh-1)/(n*dh);
+    q.v=(int64_t)((2*(d.t-origin)+1)*128*m-dy*n)*a->h*65536/(n*dh);
+  }
 #elif CAMERA_STRIPS
   if(screen_overlay){
     q.du=((int64_t)a->w*67108864+5LL*dw-1)/(5LL*dw);
@@ -248,6 +274,97 @@ static inline uint32_t shade(uint32_t old,uint32_t c,int light,int white,int opa
 #endif
   return rgb888_paint(old,c,light,white,opacity);
 }
+#ifndef ST_WORD_SPANS
+#define ST_WORD_SPANS 2
+#endif
+#if ST_WORD_SPANS && ST_PALETTE == 3 && ST_STRIPS && ST_FAST_SPANS
+static inline void word_span_pixel(DemoPixel *out,const Draw *d,uint32_t c) {
+  if(c>>24)*out=shade(*out,c,d->v,d->h,d->w);
+}
+// Clip before reaching here. A cropped row may begin at any byte in a
+// word, and mirrored rows walk in the opposite direction. Only consume
+// a group when all four indices are inside the already-clipped span.
+static __attribute__((noinline)) void paint_word_span(DemoPixel *out,const Draw *d,const Row *row,
+    int x,int end,unsigned at,int sign) {
+  if(x>=end)return;
+  const uint32_t *pal=row->palette;
+  if(!pal || !row->data) {
+    unsigned i=at;
+    for(;x<end;++x,i+=sign) {
+      if(!(x&63))demo_poll();
+      word_span_pixel(out+x,d,row_byte(row,i));
+    }
+    return;
+  }
+  at+=row->at;
+  const unsigned alignment=sign<0?3u:0u;
+  demo_poll();
+  for(;x<end && (at&3u)!=alignment;++x,at+=sign)
+    word_span_pixel(out+x,d,pal[byte_at(row->data,at)]);
+  // One aligned source load per four indices; constant shifts. Avoid
+  // per-pixel variable shift/address arithmetic, including in reverse.
+  if(x>=end)return;
+#if ST_WORD_SPANS>=3
+  // Compact kernel: shade code emitted once rather than duplicated
+  // four times per direction, with the common unlit path hoisted.
+  const unsigned direct=d->v==256 && d->w==256 && !d->h;
+  const unsigned zero_clear=!(pal[0]>>24);
+  if(sign>0) {
+    const uint32_t *source=row->data+(at>>2);
+    for(;x+3<end;x+=4,at+=4,++source) {
+      if((unsigned)(x&63)+4>=64u)demo_poll();
+      uint32_t w=*source;
+      if(!w && zero_clear)continue;
+      #pragma GCC unroll 1
+      for(unsigned k=0;k<4;++k,w>>=8) {
+        uint32_t c=pal[w&255u];
+        if(direct && c>=0xff000000u)out[x+k]=c&0xffffffu;
+        else word_span_pixel(out+x+k,d,c);
+      }
+    }
+  } else {
+    for(;x+3<end;x+=4,at-=4) {
+      if((unsigned)(x&63)+4>=64u)demo_poll();
+      uint32_t w=row->data[at>>2];
+      if(!w && zero_clear)continue;
+      #pragma GCC unroll 1
+      for(unsigned k=0;k<4;++k,w<<=8) {
+        uint32_t c=pal[w>>24];
+        if(direct && c>=0xff000000u)out[x+k]=c&0xffffffu;
+        else word_span_pixel(out+x+k,d,c);
+      }
+    }
+  }
+#else
+  if(sign>0) {
+    const uint32_t *source=row->data+(at>>2);
+    for(;x+3<end;x+=4,at+=4,++source) {
+      if((unsigned)(x&63)+4>=64u)demo_poll();
+      const uint32_t w=*source;
+      if(!w && !(pal[0]>>24))continue;
+      word_span_pixel(out+x,d,pal[w&255u]);
+      word_span_pixel(out+x+1,d,pal[(w>>8)&255u]);
+      word_span_pixel(out+x+2,d,pal[(w>>16)&255u]);
+      word_span_pixel(out+x+3,d,pal[w>>24]);
+    }
+  } else {
+    for(;x+3<end;x+=4,at-=4) {
+      if((unsigned)(x&63)+4>=64u)demo_poll();
+      // Derive pointer from unsigned offset instead of forming a
+      // pointer before the object after a final mirrored group.
+      const uint32_t w=row->data[at>>2];
+      if(!w && !(pal[0]>>24))continue;
+      word_span_pixel(out+x,d,pal[w>>24]);
+      word_span_pixel(out+x+1,d,pal[(w>>16)&255u]);
+      word_span_pixel(out+x+2,d,pal[(w>>8)&255u]);
+      word_span_pixel(out+x+3,d,pal[w&255u]);
+    }
+  }
+#endif
+  for(;x<end;++x,at+=sign)
+    word_span_pixel(out+x,d,pal[byte_at(row->data,at)]);
+}
+#endif
 static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0, int y1, int step) {
   FilterImage a = {0};
   __builtin_memcpy(&a, q->source, sizeof q->source);
@@ -277,6 +394,94 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
     return;
   }
 #elif ST_PALETTE == 3
+#if ST_FAST_SPANS && ST_STRIPS
+  // Exact one-source-pixel steps: clip against cropped row bounds once,
+  // including mirrored rows. Avoid a bounds check on every transparent edge.
+  if(!filter_mode && !st_full && q->du==65536 && (a.art || (ST_WORD_SPANS && a.part)) && !a.wrap && !a.alive) {
+    const int u0=q->u>>16, sign=a.mirror?-1:1;
+    for(int y=y0;y<y1;y+=step,v+=step*q->dv,px+=W) {
+      const int j=v>>16;
+      if(j<a.min_y || (unsigned)j>=(unsigned)a.h)continue;
+      Row row;
+#if ST_WORD_SPANS
+      if(a.part) {
+        row=(Row){PART_DATA(a.part),(unsigned)j*a.w+(a.her&&a.part->her?(unsigned)a.w*a.h:0u),
+          (unsigned)a.w,0,a.her&&a.part->her?a.part->her:a.part->palette};
+        // Part bytes use the same palette selection as part_pixel().
+      } else
+#endif
+      row=row_of(a.art,a.frame,j);
+      if(!row.wide)continue;
+      const int left=a.mirror?a.w-row.from-(int)row.wide:row.from;
+      const int lo=most(d->l, d->l+most(left,0)-u0);
+      const int hi=least(d->r,d->l+least(left+(int)row.wide,a.w)-u0);
+      int index=u0+lo-d->l-left;
+      if(a.mirror)index=(int)row.wide-1-index;
+#if ST_WORD_SPANS
+      paint_word_span(px,d,&row,lo,hi,(unsigned)index,sign);
+#else
+      for(int x=lo;x<hi;++x,index+=sign) {
+        if(!(x&63))demo_poll();
+        const uint32_t c=row_byte(&row,index);
+        if(c>>24)px[x]=shade(px[x],c,d->v,d->h,d->w);
+      }
+#endif
+    }
+    return;
+  }
+  // Resolve source row, body bob and tail displacement once per row,
+  // rather than redoing animation math and the row cache lookup per pixel.
+  if(!filter_mode && !st_full && a.art && (a.alive||a.mirror) && !a.wrap) {
+    for(int y=y0;y<y1;y+=step,v+=step*q->dv,px+=W) {
+      int j=v>>16,lean=0;
+      if(j<a.min_y || (unsigned)j>=(unsigned)a.h)continue;
+      if(a.alive) {
+        const int k=j-1;
+        j=k+(k<8?a.halo:k<27?a.head:k<33?a.chest:0);
+        if(k>24) lean=a.swing*(a.h-1-k)/((a.h-1-24)*12000);
+        if(j<0)continue;
+      }
+      const Row row=row_of(a.art,a.frame,j);
+      if(!row.wide)continue;
+      int u=q->u;
+      for(int x=d->l;x<d->r;++x,u+=q->du) {
+        if(!(x&31))demo_poll();
+        int i=u>>16;
+        if((unsigned)i>=(unsigned)a.w)continue;
+        if(a.mirror)i=a.w-1-i;
+        if(a.alive&&i<14)i-=lean;
+        const uint32_t c=dot_of(&row,i);
+        if(c>>24)px[x]=shade(px[x],c,d->v,d->h,d->w);
+      }
+    }
+    return;
+  }
+#if ST_WORD_SPANS>=2
+  // Exact-scale repeating crops take the same word walker as sprites.
+  // Split at tile boundaries, then clip once to the nonempty row.
+  if(!filter_mode && !st_full && q->du==65536 && a.art && a.wrap>0
+     && !a.alive && !a.mirror && a.origin>=0 && a.origin<a.wrap) {
+    const int u0=q->u>>16;
+    const int l=most(d->l,d->l-u0),r=least(d->r,d->l+a.w-u0);
+    if(l>=r)return;
+    const int initial=(int)((unsigned)(u0+l-d->l+a.origin)%(unsigned)a.wrap);
+    for(int y=y0;y<y1;y+=step,v+=step*q->dv,px+=W) {
+      const int j=v>>16;
+      if(j<a.min_y || (unsigned)j>=(unsigned)a.h)continue;
+      const Row row=row_of(a.art,a.frame,j);
+      if(!row.wide)continue;
+      int x=l,src=initial;
+      while(x<r) {
+        const int n=least(r-x,a.wrap-src);
+        const int lo=most(0,row.from-src),hi=least(n,row.from+(int)row.wide-src);
+        if(lo<hi)paint_word_span(px,d,&row,x+lo,x+hi,(unsigned)(src+lo-row.from),1);
+        x+=n;src=0;
+      }
+    }
+    return;
+  }
+#endif
+#endif
   // Resolve each cropped row once. At full size several adjacent panel
   // pixels can use the same source row and palette.
   if (!filter_mode && a.art && !a.alive && !a.mirror) {
@@ -416,6 +621,20 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #endif
       if (d.kind>=GROUND_MAP) {
         const uint8_t *src=saved ? 0 : plane(d.w)+W*j;
+#if ST_FAST_SPANS && ST_STRIPS
+        if(!st_full && scale==256) {
+          for(int i=0;i<W;++i) {
+            if(!(i&15))demo_poll();
+            const unsigned value=saved?saved_byte(saved_used+d.w*W*H+W*j+i):src[i];
+            if(!value)continue;
+            if(d.kind==MIST_MAP)out[i]=PIX_MIX_GRAY(out[i],165,value,256);
+            else if(d.kind==LAMP_MAP)out[i]=PIX_SCALE(out[i],256-value);
+            else if(d.kind==ADD_MAP)out[i]=PIX_ADD(out[i],value);
+            else out[i]=shade(out[i],color_texel(value,ART(ground)->palette),d.v,0,256);
+          }
+          continue;
+        }
+#endif
         for (int i=0;i<W;++i) {
           if (!(i&15)) demo_poll();
 #if CAMERA_STRIPS

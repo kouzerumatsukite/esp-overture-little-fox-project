@@ -33,7 +33,7 @@ void hi_zoom(int32_t size); void hi_done(void); void hi_keep(uint32_t which); vo
 #define HI(...) do {} while (0)
 #endif
 // ---- Little helpers --------------------------------------------------------------------------
-static inline int32_t sn(uint32_t a) { a &= 1023u; return (int16_t)(sine_words[a >> 1] >> ((a & 1u) * 16u)); }   // 1024 = once around, +-16384
+static inline int32_t sn(uint32_t a) { return (int32_t)sine_words[a & 1023u]; }   // 1024 = once around, +-16384
 static inline int32_t cs(uint32_t a) { return sn(a + 256u); }
 static inline uint32_t byte_at(const uint32_t *words, uint32_t i) { return words[i >> 2] >> ((i & 3u) * 8u) & 255u; }
 static inline int32_t clip(int32_t v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
