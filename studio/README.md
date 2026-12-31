@@ -34,7 +34,7 @@ In **Scene**, choose a scene and scrub the timeline to see how the actions fit t
 | Start | Scene | What to try |
 | --- | --- | --- |
 | 0 s | `peek` | Move the bush to see how Kouzy ducks out of sight. |
-| 8 s | `tiptoe` | Follow **Walking disguise** as the bush crosses the bridge on two feet and flies off. |
+| 8 s | `tiptoe` | Follow **Walking disguise**: [the bush](rigs/walking-bush.rig.json) bobs with Kouzy's steps, then tumbles into the river. |
 | 16 s | `slip` | In [Kouzy catches his glasses](rigs/kouzy-catches-glasses.rig.json), select **Loose glasses** to change their flight. |
 | 24 s | `alibi` | Scrub to 4.75 seconds. The [firefly](rigs/golden-firefly.rig.json) has its own path between the foxes’ noses. Move it independently of [the sneeze](rigs/firefly-sneeze.rig.json). |
 | 32 s | `cheeks` | In [Watching the bay](rigs/firefly-bay.rig.json), the foxes turn one at a time before they look at each other. |
