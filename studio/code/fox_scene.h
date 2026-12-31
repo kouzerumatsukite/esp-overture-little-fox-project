@@ -176,9 +176,10 @@ static inline void fox_draw(const FoxPlayer *p, uint32_t now, FoxDraw draw, void
   const int32_t cx = (int32_t)((int64_t)s->w * 32768 / s->zoom), cy = (int32_t)((int64_t)s->h * 32768 / s->zoom);     // the middle, in 1/256 dot
   if (s->follow >= 0) {
     const FoxItem *f = s->item + s->follow; const FoxNow_ q = fox_calm_(p, f, t, now); c.x += q.x - cx;
-    if (s->follow_up) { int32_t y = q.y; if (f->on >= 0) { int64_t sum = 0; for (int i = -4; i < 5; i++) sum += fox_floor_(p, f, q.x + i * 7 * 256, t, now, 0, 0, &lean); y = (int32_t)(sum / 9); } c.y += y - 2 * cy + 2560; }
+    if (s->follow_up) { int32_t y = q.y; if (f->on >= 0) { int64_t sum = 0; for (int i = -4; i < 5; i++) { sum += fox_floor_(p, f, q.x + i * 7 * 256, t, now, 0, 0, &lean); if (i & 1) FOX_POLL(); } y = (int32_t)(sum / 9); } c.y += y - 2 * cy + 2560; }
   }
   for (uint8_t i = 0; i < s->items; i++) {
+    if (i & 1) FOX_POLL();                                  // hidden items take their time too
     const FoxItem *it = s->item + i; FoxNow_ q; if (!fox_now_(p, it, t, now, &q) || q.o <= 0) continue;
     if (it->on >= 0) { q.y += fox_floor_(p, it, q.x, t, now, it->glide, q.mirror, &lean); if (it->leans) q.r += lean; }
     // Its distance is 1 / depth: depth 1 is where the foxes are, 0 is so far away (or goes with the camera) that nothing moves it. `left`: how

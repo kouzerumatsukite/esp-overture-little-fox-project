@@ -90,13 +90,37 @@ void audio_encode(uint32_t *out, int32_t mix[SIDES][AUDIO_BLOCK]) {   // left go
 static const uint32_t words_in_flash[] FLASH = {
 #include "pdm_words.h"
 };
-static uint32_t words[PDM_S0 * PDM_S1 * ACROSS];       // flash is too slow to jump around in
+#if COLOR_ART
+// Reserve DRAM for the RGB888 canvas and the packed TFT transfer buffer.
+// The same PDM entries remain accessible as aligned mapped words.
+#define words words_in_flash
+#else
+static uint32_t words[PDM_S0 * PDM_S1 * ACROSS];
+#endif
+
+#ifndef PDM_HOT_CACHE
+#define PDM_HOT_CACHE 0
+#endif
+#if COLOR_ART && PDM_HOT_CACHE
+// Tiny direct-mapped word cache survives the hardware flash-cache flush.
+// A zero tag is invalid; all valid addresses use table index + 1.
+static uint32_t pdm_tags[32],pdm_values[32];
+static inline uint32_t pdm_word(const uint32_t *p) {
+  const unsigned index=(unsigned)(p-words_in_flash),slot=(index^(index>>5))&31u;
+  if(pdm_tags[slot]!=index+1u){pdm_values[slot]=*p;pdm_tags[slot]=index+1u;}
+  return pdm_values[slot];
+}
+#else
+static inline uint32_t pdm_word(const uint32_t *p){return *p;}
+#endif
 
 void audio_encode_start(void) {
 #if QUAD
   audio_encode_pause(QUAD_DIV);
 #endif
+#if !COLOR_ART
   for (uint32_t i = 0; i < sizeof words / 4u; ++i) words[i] = words_in_flash[i];
+#endif
 }
 
 #define ONE_WORD { \
@@ -112,7 +136,7 @@ void audio_encode_start(void) {
     int32_t k = (z + (1 << (ONE + STEPS - 1))) >> (ONE + STEPS); \
     IN_TABLE(k, -ACROSS / 2, ACROSS / 2 - 1); \
     z -= k * (1 << (ONE + STEPS)); \
-    *out++ = middle[(s0 * PDM_S1 + s1 - (33 * s0 >> 1)) * ACROSS + k] ^ (uint32_t)flip; \
+    *out++ = pdm_word(middle+(s0 * PDM_S1 + s1 - (33 * s0 >> 1)) * ACROSS + k) ^ (uint32_t)flip; \
     d = (d ^ flip) - flip; e = (e ^ flip) - flip; z = (z ^ flip) - flip;
 #if QUAD
 // After every fourth word both pins of a pair are level: from the last bit on, for PAUSE bits (in

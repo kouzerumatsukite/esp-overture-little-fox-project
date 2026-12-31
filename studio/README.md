@@ -23,6 +23,18 @@ For the Overture movie, **Antialias** (2×2 coverage) and **Bilinear** are now a
 - Import also takes single rigs (`.rig.json`), maps (`.map.json`), `world.txt` and pictures. Those are added to what is open. One undo takes any import back.
 - [`projects/`](projects) and [`rigs/`](rigs) are listed in the Open window. To share something, export it and [upload it here](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/upload/main/studio/projects).
 
+## Watch Peek!
+
+Choose **Open → peek** in Studio, then press **Play** in **Show**. In [Peek! • The Telltale Tail](projects/peek.tlfs.json), Kouzy tries to hide from CutieDot. The seven scenes follow the seven sections of [Peek! (Kouzy’s Theme)](https://github.com/kouzerumatsukite/esp32-macro-tracker/blob/5f189b6/dist/kouzy-theme.mjs), composed and programmed by Claude for ESP32 Macro Tracker. The project includes the tracker song and uses six rows per beat.
+
+To see how the tail gives Kouzy away, open **Scene**, choose **tail** and scrub the timeline. The tail has its own keys behind the bush.
+
+## Pose the foxes
+
+In **Open**, choose **Kouzy peeks**, **Kouzy adjusts glasses**, **Kouzy blushes**, **CutieDot waves**, **CutieDot sends love** or **CutieDot giggles**. Each rig loops for two seconds at 16 fps. The files include their own cutouts from the front and pose sheets in `sheets/`.
+
+In **Rig**, turn the head to move the halo with it, or select the halo to change its tilt independently. Select the left and right paws separately in the blush and giggle rigs. In **Scene**, put two rigs on the same timeline and offset one by four frames to make one fox react a quarter second later.
+
 ## Preview a jump
 
 Under **Open**, choose **cutiedot jumps**, **cutiedot walks uphill** or **cutiedot walks downhill**. You can also import the matching file from `rigs/`. All three reuse the built-in CutieDot parts. The jump plays once at 15 frames per second. The two eight-frame walks loop at 9 and 11 frames per second on slopes that rise or fall one dot every two dots across.
