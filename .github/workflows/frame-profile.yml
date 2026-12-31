@@ -2,14 +2,14 @@ name: ESP8266 frame CPU profile
 on:
   pull_request:
     branches: [main]
-    paths: ['engine/main.c','engine/tft.c','engine/filter.h','overture/scenes.c','studio/code/fox_art.h','build.sh','workshop/test/frame-profile.py','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**','.github/workflows/frame-profile.yml']
+    paths: ['engine/main.c','engine/tft.c','engine/filter.h','overture/scenes.c','studio/code/fox_art.h','build.sh','workshop/test/frame-profile.py','workshop/test/filter-profile-compare.py','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**','.github/workflows/frame-profile.yml']
   workflow_dispatch:
     inputs:
       sampling:
         description: "Artwork and panel sampling to profile"
         type: choice
-        default: nearest
-        options: [nearest, bilinear, aa, both, tft_filter, all]
+        default: compare
+        options: [compare, nearest, bilinear, aa, both, tft_filter, all]
 permissions:
   contents: read
 jobs:
@@ -20,11 +20,13 @@ jobs:
       emulator: plain
   profile:
     needs: tools
-    name: Frame profile (${{ matrix.screen }}, ${{ inputs.sampling || 'nearest' }})
+    name: Frame profile (${{ matrix.screen }}, ${{ matrix.sampling }})
     strategy:
       fail-fast: false
+      max-parallel: 6
       matrix:
         screen: [ssd1306, ili9341, st7735]
+        sampling: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.sampling == 'compare') && '["nearest","bilinear","aa","both"]' || format('["{0}"]', inputs.sampling)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -40,7 +42,7 @@ jobs:
           emulator: "true"
       - name: Build
         env:
-          SAMPLING: ${{ inputs.sampling || 'nearest' }}
+          SAMPLING: ${{ matrix.sampling }}
         run: |
           case "$SAMPLING" in
             nearest) ;;
@@ -66,19 +68,46 @@ jobs:
           if [ "$screen" = ssd1306 ]; then
             panel=(--ssd1306-out oled.ppm --ssd1306-sda 13 --ssd1306-scl 12)
           else
-            size=160x128
-            [ "$screen" != ili9341 ] || size=320x240
+            size=128x160
+            [ "$screen" != ili9341 ] || size=240x320
             panel=(--tft-controller "$screen" --st7735-cs 15 --st7735-dc 5 --st7735-size "$size" --st7735-out tft.ppm)
           fi
-          espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds 182 --uart-log uart.txt "${panel[@]}" > /dev/null 2> emulator.log
           duration=$(sed -nE 's/^#define DEMO_MS ([0-9]+)u.*/\1/p' build/overture/song.h)
           test -n "$duration"
+          seconds=$(( (duration+999)/1000 + 4 ))
+          espemu/build/esp8266emu --flash flash.bin --no-stdin --speed 0 --max-seconds "$seconds" --uart-log uart.txt "${panel[@]}" > /dev/null 2> emulator.log
+          if grep -F 'CRASH ' uart.txt emulator.log; then exit 1; fi
           python workshop/test/frame-profile.py uart.txt profile "$duration" "$screen"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: esp8266-frame-profile-${{ matrix.screen }}-${{ inputs.sampling || 'nearest' }}
+          name: esp8266-frame-profile-${{ matrix.screen }}-${{ matrix.sampling }}
           path: |
             profile/
             uart.txt
             emulator.log
+            *.ppm
+
+  compare:
+    name: Compare sampling modes
+    needs: [tools, profile]
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.sampling == 'compare')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: esp8266-frame-profile-*
+          path: samples
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/restore-tlfs-tools
+      - name: Generate side-by-side comparison
+        run: python workshop/test/filter-profile-compare.py samples comparison
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: esp8266-sampling-comparison
+          path: comparison/
+          if-no-files-found: error
