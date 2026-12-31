@@ -1,0 +1,212 @@
+name: Compiled true-color movie prototype
+on:
+  pull_request:
+    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/renderer-choice.h','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','overture/strips.h','workshop/test/strip-check.c','workshop/test/fullscreen-check.c','workshop/test/extended-preview.c','workshop/test/stage-panel-check.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py','workshop/test/memory-hot-check.sh','workshop/test/fast-div-check.c','workshop/test/word-color-check.c','workshop/test/mod-word-check.c','workshop/test/ram-bayer-check.c','workshop/test/pdm-hot-check.c','player/fast-div.h','player/audio.c','player/player.c','player/boot.c','player/board.h','workshop/test/pair-span-check.c','workshop/test/pair-span-check.sh','workshop/test/word-span-check.c','workshop/test/word-span-check.sh']
+  workflow_dispatch:
+    inputs:
+      full_show:
+        description: Capture 182 seconds instead of the 24-second opening
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  tools:
+    uses: ./.github/workflows/prepare-tools.yml
+    with:
+      profile: apt
+      emulator: panel
+      media: true
+  common-checks:
+    name: Common color and transport checks (once)
+    needs: tools
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/restore-tlfs-tools
+      - run: |
+          PYTHONPATH="overture:$PYTHONPATH" python workshop/test/color-asset-check.py
+          PYTHONPATH="overture:$PYTHONPATH" python workshop/test/palette-check.py
+          PYTHONPATH="overture:$PYTHONPATH" python workshop/test/double-palette-check.py
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/color-filter
+          /tmp/color-filter
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DST_RGBA=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/rgba-filter
+          /tmp/rgba-filter
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DST_PALETTE=1 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/palette-filter
+          /tmp/palette-filter
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DST_PALETTE=2 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/a2-filter
+          /tmp/a2-filter
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Istudio/code -DCOLOR_ART=1 -DST_PALETTE=3 -DBILINEAR=1 -DAA=2 workshop/test/color-filter.c -o /tmp/rgba-palette-filter
+          /tmp/rgba-palette-filter
+          for panel in 1 2; do
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=$panel -DDOUBLE_ART=$((2-panel)) -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 workshop/test/tft-color-check.c engine/tft.c -o /tmp/color-panel
+            /tmp/color-panel
+          done
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/fullscreen-panel
+          /tmp/fullscreen-panel
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 -DILI_LEGACY_FIELDS=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/legacy-field-panel
+          /tmp/legacy-field-panel
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 -DILI_EXTENDED=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/extended-panel
+          /tmp/extended-panel
+          for interlace in 0 1; do
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 -DILI_STAGE=1 -DINTERLACE=$interlace workshop/test/stage-panel-check.c engine/tft.c -o /tmp/stage-panel
+            /tmp/stage-panel
+          done
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer workshop/test/detail-check.c -o /tmp/detail-check
+          /tmp/detail-check
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DST_RGBA=1 workshop/test/detail-check.c -o /tmp/mapped-check
+          /tmp/mapped-check
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DDOUBLE_ART=1 workshop/test/detail-check.c -o /tmp/resident-check
+          /tmp/resident-check
+  color:
+    needs: tools
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [pc, st7735, st7735-rgba, st7735-palette, st7735-a2, st7735-compact, ili9341, ili9341-fullscreen, ili9341-extended, ili9341-stage, ili9341-stage-interlace]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/restore-tlfs-tools
+        with:
+          emulator: "true"
+          media: "true"
+      - name: Check media encoder
+        run: ffmpeg -version
+      - name: Build and render
+        run: |
+          mkdir -p media
+          target="${{ matrix.target }}"
+          out=build/color
+          if [ "$target" = st7735 ]; then out=build/palette-rgba; fi
+          if [ "$target" = st7735-compact ]; then
+            export ST_PALETTE=0
+            target=st7735
+          fi
+          if [ "$target" = st7735-a2 ]; then
+            export ST_PALETTE=2
+            target=st7735
+            out=build/palette-a2
+          fi
+          if [ "$target" = st7735-palette ]; then
+            export ST_PALETTE=1
+            target=st7735
+            out=build/palette
+          fi
+          if [ "$target" = st7735-rgba ]; then
+            export ST_RGBA=1
+            target=st7735
+            out=build/rgba
+          fi
+          if [ "$target" = ili9341 ]; then out=build/double; fi
+          if [ "$target" = ili9341-fullscreen ]; then
+            export ILI_FULLSCREEN=1
+            target=ili9341
+            out=build/fullscreen
+          fi
+          if [ "$target" = ili9341-extended ]; then
+            export ILI_EXTENDED=1 ILI_FULLSCREEN=1
+            target=ili9341
+            out=build/extended
+          fi
+          if [ "$target" = ili9341-stage ] || [ "$target" = ili9341-stage-interlace ]; then
+            export ILI_STAGE=1 ILI_FULLSCREEN=1
+            out=build/stage
+            if [ "$target" = ili9341-stage-interlace ]; then export INTERLACE=1; out=build/stage-interlace; fi
+            target=ili9341
+          fi
+          if [ "$target" = pc ]; then
+            PC=1 COLOR_ART=1 ./build.sh | tee media/build.log
+            build/color/overture/host color.raw audio.raw 0 20 30
+            python - <<'PY'
+          import numpy as np
+          from pathlib import Path
+          raw=np.fromfile('color.raw','<u2').reshape(-1,6272)
+          assert len(raw)>0
+          p=raw[:,:6144]; r=(p>>11)*255./31; g=((p>>5)&63)*255./63; b=(p&31)*255./31
+          assert any(np.unique(frame).size > 256 for frame in p)
+          assert ((np.maximum(np.maximum(r,g),b)-np.minimum(np.minimum(r,g),b))>90).mean()>.01
+          for n,i in enumerate([0,len(p)//2,len(p)-1]):
+              c=np.stack([r[i],g[i],b[i]],axis=1).astype(np.uint8).tobytes()
+              Path(f'media/color-{n}.ppm').write_bytes(b'P6\n128 48\n255\n'+c)
+          PY
+          else
+            COLOR_ART=1 TFT_MONITOR=1 TFT="$target" FRAME_PROFILE=1 ./build.sh | tee media/build.log
+            if [ "$out" = build/palette-rgba ]; then
+              workshop/test/memory-hot-check.sh | tee media/hot-arithmetic.txt
+              for mode in 1 2 3; do
+                ST_WORD_SPANS="$mode" workshop/test/word-span-check.sh "$out/overture" | tee "media/word-span-$mode.txt"
+              done
+            fi
+            if [ "$out" = build/palette-rgba ]; then
+              art="$out/overture"
+              gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DSERIAL_CONTROL=1 -DTFT=2 -DCOLOR_ART=1 -DST_PALETTE=3 \
+                -Ioverture -Iengine -Iplayer -I"$art" -Istudio/code workshop/test/fullscreen-check.c engine/{sync,sounds,show}.c \
+                overture/scenes.c "$art"/{art,songs,story,studio,cues}.c player/{player,font}.c -o /tmp/st-check
+              for full in 0 1; do
+                ASAN_OPTIONS=detect_leaks=0 /tmp/st-check "$full" | tee "media/st-replay-$full.txt"
+              done
+            fi
+            if [ "$out" = build/stage-interlace ]; then
+              workshop/test/memory-hot-check.sh | tee media/hot-arithmetic.txt
+              workshop/test/pair-span-check.sh "$out/overture" | tee media/pair-span.txt
+            fi
+            if [ "$target" = ili9341 ]; then
+              gcc -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections -DST_PALETTE=3 -DDOUBLE_ART=1 -DCOLOR_ART=1 \
+                -DILI_FULLSCREEN="${ILI_FULLSCREEN:-0}" -DILI_EXTENDED="${ILI_EXTENDED:-0}" -DILI_STAGE="${ILI_STAGE:-0}" -DINTERLACE="${INTERLACE:-0}" -Ioverture -Iengine -Iplayer -I"$out/overture" -Istudio/code workshop/test/strip-check.c "$out/overture/tables.c" -o /tmp/strip-check
+              /tmp/strip-check
+              if [ "${ILI_FULLSCREEN:-0}" = 1 ]; then
+                art="$out/overture"
+                gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DSERIAL_CONTROL=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DST_PALETTE=3 -DILI_FULLSCREEN=1 -DILI_EXTENDED="${ILI_EXTENDED:-0}" -DILI_STAGE="${ILI_STAGE:-0}" -DINTERLACE="${INTERLACE:-0}" -Ioverture -Iengine -Iplayer -I"$art" -Istudio/code workshop/test/fullscreen-check.c engine/{sync,sounds,show}.c overture/scenes.c "$art"/{art,songs,story,studio,cues}.c player/{player,font}.c -o /tmp/fullscreen-check
+                ASAN_OPTIONS=detect_leaks=0 /tmp/fullscreen-check "$art/double.bin" | tee media/native-fullshow.txt
+              fi
+            fi
+            python -c "from pathlib import Path; import sys; b=Path(sys.argv[1]).read_bytes(); assert len(b)<=4194304; Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))" "$out/overture-demo-$target.bin"
+            if [ "$target" = st7735 ]; then size=128x160; flip=(--tft-flip y); else size=240x320; flip=(); fi
+            cp "$out/overture-demo-$target.bin" media/
+            seconds=${{ inputs.full_show && 182 || 24 }}
+            run_panel() {
+              espemu/build/esp8266emu --quiet --flash flash.bin --no-stdin --speed 0 \
+                --tft-controller "$target" --st7735-cs 15 --st7735-dc 5 \
+                --st7735-size "$size" "${flip[@]}" "$@"
+            }
+            run_panel --max-seconds "$seconds" --uart-log media/uart.txt --i2s-out panel.i2s --st7735-out media/panel.ppm > media/emu.log 2>&1
+            grep -F 'TFT CPU ' media/uart.txt
+            if [ "${ILI_FULLSCREEN:-0}" = 1 ]; then
+              grep -E 'native=[1-9][0-9]* fallback=0' media/uart.txt
+              if grep -E 'fallback=[1-9][0-9]*' media/uart.txt; then exit 1; fi
+            fi
+            python workshop/test/panel-video.py "$target" "$seconds"
+            run_panel --max-seconds 12 --script workshop/test/control-input.txt --uart-log media/controls.txt > media/controls.log 2>&1
+            for state in 'AA=0 bilinear=0 pause=0' 'AA=0 bilinear=1 pause=1' 'AA=1 bilinear=1 pause=1' 'AA=0 bilinear=0 pause=1' 'pause=0 restart' 'dither=0' 'dither=1' 'Speaker restored'; do
+              grep -F "$state" media/controls.txt
+            done
+            if [ "$target" = st7735 ]; then
+              grep -F 'full=1 interlace=1' media/controls.txt
+              grep -F 'full=0 interlace=1' media/controls.txt
+            fi
+            if [ "$target" = ili9341 ] || [ "$target" = st7735 ]; then
+              grep -F 'strips=0' media/controls.txt
+              grep -F 'strips=1' media/controls.txt
+            fi
+            if grep -F 'CRASH ' media/*.txt media/*.log; then exit 1; fi
+          fi
+          cp "$out/overture/color-assets.json" media/
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: color-prototype-${{ matrix.target }}
+          path: media/

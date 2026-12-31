@@ -2,7 +2,7 @@ name: ESP8266 frame CPU profile
 on:
   pull_request:
     branches: [main]
-    paths: ['engine/main.c','engine/tft.c','engine/filter.h','overture/scenes.c','studio/code/fox_art.h','build.sh','workshop/test/frame-profile.py','workshop/test/filter-profile-compare.py','.github/workflows/frame-profile.yml']
+    paths: ['engine/main.c','engine/tft.c','engine/filter.h','overture/scenes.c','studio/code/fox_art.h','build.sh','workshop/test/frame-profile.py','workshop/test/filter-profile-compare.py','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**','.github/workflows/frame-profile.yml']
   workflow_dispatch:
     inputs:
       sampling:
@@ -13,7 +13,13 @@ on:
 permissions:
   contents: read
 jobs:
+  tools:
+    uses: ./.github/workflows/prepare-tools.yml
+    with:
+      profile: quick
+      emulator: plain
   profile:
+    needs: tools
     name: Frame profile (${{ matrix.screen }}, ${{ matrix.sampling }})
     strategy:
       fail-fast: false
@@ -28,20 +34,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
         with:
-          repository: kouzerumatsukite/espemu
-          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
-          path: espemu
-      - name: Install tools
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install numpy opencv-python-headless cairocffi matplotlib esptool
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-          curl -fsSL https://github.com/earlephilhower/esp-quick-toolchain/releases/download/3.2.0-gcc10.3/x86_64-linux-gnu.xtensa-lx106-elf-c791b74.230224.tar.gz -o /tmp/xtensa.tar.gz
-          mkdir -p "$RUNNER_TEMP/xtensa"
-          tar xf /tmp/xtensa.tar.gz -C "$RUNNER_TEMP/xtensa"
-          dirname "$(find "$RUNNER_TEMP/xtensa" -name xtensa-lx106-elf-gcc -type f | head -1)" >> "$GITHUB_PATH"
+          python-version: '3.12'
+      - uses: ./.github/actions/restore-tlfs-tools
+        with:
+          emulator: "true"
       - name: Build
         env:
           SAMPLING: ${{ matrix.sampling }}
@@ -55,7 +53,6 @@ jobs:
             all) export BILINEAR=1 AA=2 TFT_FILTER=1 ;;
             *) exit 2 ;;
           esac
-          make -C espemu -j2
           screen="${{ matrix.screen }}"
           if [ "$screen" = ssd1306 ]; then
             FRAME_PROFILE=1 GREY_BITS=3 ./build.sh
@@ -93,7 +90,7 @@ jobs:
 
   compare:
     name: Compare sampling modes
-    needs: profile
+    needs: [tools, profile]
     if: always() && (github.event_name != 'workflow_dispatch' || inputs.sampling == 'compare')
     runs-on: ubuntu-24.04
     steps:
@@ -105,7 +102,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: pip install numpy matplotlib
+      - uses: ./.github/actions/restore-tlfs-tools
       - name: Generate side-by-side comparison
         run: python workshop/test/filter-profile-compare.py samples comparison
       - uses: actions/upload-artifact@v4
