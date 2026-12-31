@@ -1,6 +1,9 @@
 name: Restore shared TLFS tools
 description: Restore checked tool and emulator artifacts from the current workflow run.
 inputs:
+  media:
+    description: Restore the shared portable FFmpeg encoder.
+    default: 'false'
   content:
     description: Restore verified generated monochrome show content.
     default: 'false'
@@ -53,3 +56,19 @@ runs:
         mkdir -p "$RUNNER_TEMP/tlfs-content"
         tar -xzf tlfs-content.tar.gz -C "$RUNNER_TEMP/tlfs-content"
         echo "TLFS_PREPARED_CONTENT=$RUNNER_TEMP/tlfs-content" >> "$GITHUB_ENV"
+
+    - uses: actions/download-artifact@v5
+      if: inputs.media == 'true'
+      with:
+        name: tlfs-media
+        path: ${{ runner.temp }}/tlfs-tool-download
+    - name: Restore shared media encoder
+      shell: bash
+      if: inputs.media == 'true'
+      run: |
+        cd "$RUNNER_TEMP/tlfs-tool-download"
+        sha256sum -c tlfs-media.tar.gz.sha256
+        mkdir -p "$RUNNER_TEMP/tlfs-media"
+        tar -xzf tlfs-media.tar.gz -C "$RUNNER_TEMP/tlfs-media"
+        "$RUNNER_TEMP/tlfs-media/bin/ffmpeg" -version
+        echo "$RUNNER_TEMP/tlfs-media/bin" >> "$GITHUB_PATH"

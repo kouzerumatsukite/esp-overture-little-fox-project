@@ -7,6 +7,9 @@ on:
       profile:
         type: string
         default: apt
+      media:
+        type: boolean
+        default: false
       content:
         type: boolean
         default: false
@@ -130,6 +133,40 @@ jobs:
           path: |
             ${{ runner.temp }}/tlfs-espemu.tar.gz
             ${{ runner.temp }}/tlfs-espemu.tar.gz.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 2
+
+      - uses: actions/cache/restore@v4
+        if: inputs.media
+        id: media-cache
+        with:
+          path: |
+            ${{ runner.temp }}/tlfs-media.tar.gz
+            ${{ runner.temp }}/tlfs-media.tar.gz.sha256
+          key: tlfs-media-v1-ubuntu24.04-${{ runner.arch }}-${{ hashFiles('workshop/ci/prepare-media.sh') }}
+      - name: Prepare portable media encoder once
+        if: inputs.media && steps.media-cache.outputs.cache-hit != 'true'
+        run: workshop/ci/prepare-media.sh "$RUNNER_TEMP/tlfs-media.tar.gz"
+      - name: Verify shared media archive
+        if: inputs.media
+        run: |
+          cd "$RUNNER_TEMP"
+          sha256sum -c tlfs-media.tar.gz.sha256
+      - uses: actions/cache/save@v4
+        if: inputs.media && steps.media-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ runner.temp }}/tlfs-media.tar.gz
+            ${{ runner.temp }}/tlfs-media.tar.gz.sha256
+          key: ${{ steps.media-cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v6
+        if: inputs.media
+        with:
+          name: tlfs-media
+          path: |
+            ${{ runner.temp }}/tlfs-media.tar.gz
+            ${{ runner.temp }}/tlfs-media.tar.gz.sha256
           compression-level: 0
           if-no-files-found: error
           retention-days: 2

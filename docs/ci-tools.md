@@ -12,6 +12,10 @@ baseline/profile continue to use their pinned GCC 10.3 quick-toolchain; the
 normal builds continue to use distro LX106 GCC. The panel emulator retains
 the existing patch, and is never mixed with the unpatched emulator. The
 compiled emulator is cached separately by exact upstream SHA, patch and mode.
+The color workflow additionally caches a standalone FFmpeg encoder (the
+complete imageio-ffmpeg wheel payload), with a setup smoke test for PDM
+resampling and H.264/AAC encoding. Runners do not depend on preinstalled
+FFmpeg; the encoder is a CI tool only, not part of the firmware.
 
 - The Build workflow has **six two-variant chip jobs** instead of twelve
   single-variant jobs. Both variants run concurrently in distinct output

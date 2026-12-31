@@ -16,6 +16,7 @@ jobs:
     with:
       profile: apt
       emulator: panel
+      media: true
   common-checks:
     name: Common color and transport checks (once)
     needs: tools
@@ -82,8 +83,9 @@ jobs:
       - uses: ./.github/actions/restore-tlfs-tools
         with:
           emulator: "true"
+          media: "true"
       - name: Check media encoder
-        run: ffmpeg -version | head -1
+        run: ffmpeg -version
       - name: Build and render
         run: |
           mkdir -p media
