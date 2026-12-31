@@ -4,7 +4,7 @@
 
 [Replay scenes and keep review notes](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/roadmap/) or [open the scene editor](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/studio/#scene).
 
-**Next: small reactions, beginning with the ear twitch at 00:02.5.** The windmill, the waterfall and the bay move already. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
+**Next: the relieved blink after the catch at 00:18.25, then the chase into `slip`.** The scenery moves already, and the foxes react. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
 
 For new character artwork, start with the asset inventory and hiding kit in section 6. If you plan to compare firmware performance, record the v3 measurements in section 4 before editing.
 
@@ -21,16 +21,16 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
 
 ### 2. Give the foxes small reactions
 
-- [ ] **Let the ears give Kouzy away** · `peek` · 00:00–00:08
-  Try a single ear twitch as CutieDot calls at 00:02.5. Stagger their blinks. Kouzy still disappears behind the bush on “Just a bush.”
+- [x] **Let the ears give Kouzy away** · `peek` · 00:00–00:08
+  Try a single ear twitch as CutieDot calls at 00:02.5. Stagger their blinks. Kouzy still disappears behind the bush on “Just a bush.” Done: the **Kouzy ears in the bush** rig. Ears and halo stay out of the bush from 00:03.5 to 00:04.4, and one ear twitches at 00:04.
 - [ ] **Sell the catch** · `slip` · 00:16–00:24
   Add a brief relieved blink or ear lift after the catch at 00:18.25. Scrub [Loose glasses](../studio/rigs/kouzy-catches-glasses.rig.json) through the handoff. There should be one pair of glasses throughout, with both paws meeting it.
-- [ ] **Anticipate the sneeze** · `alibi` · 00:24–00:32
-  Let Kouzy squint just before “CHOO!” and have CutieDot react a few frames later. Check the [two poses](../sheets/peek-duets.png) at 00:29–00:30. The firefly stays visible as it leaves and the recoil follows the sneeze.
-- [ ] **Follow the telltale tail** · `tail` · 00:40–00:48
-  Turn CutieDot’s gaze toward the firefly before the 00:45 reveal. Play it muted. The viewer should be able to follow the light to the tail before Kouzy pops up.
-- [ ] **Settle after the high-five** · `encore` · 00:48–00:56
-  Try a small delayed scarf or ear bounce on landing. Check paw contact near 00:49.75, the hug at 00:51.5 and the bow under the closing credit. Keep the paws together at impact and both feet planted for the bow.
+- [x] **Anticipate the sneeze** · `alibi` · 00:24–00:32
+  Let Kouzy squint just before “CHOO!” and have CutieDot react a few frames later. Check the [two poses](../sheets/peek-duets.png) at 00:29–00:30. The firefly stays visible as it leaves and the recoil follows the sneeze. Done: Kouzy squints for the last third of a second, and CutieDot jumps an eighth of a second after “CHOO!”.
+- [x] **Follow the telltale tail** · `tail` · 00:40–00:48
+  Turn CutieDot’s gaze toward the firefly before the 00:45 reveal. Play it muted. The viewer should be able to follow the light to the tail before Kouzy pops up. Done: in the **CutieDot follows the light** rig she looks up at the firefly, leans in and points on “TAIL!”. When Kouzy pops up, she giggles behind her paw.
+- [x] **Settle after the high-five** · `encore` · 00:48–00:56
+  Try a small delayed scarf or ear bounce on landing. Check paw contact near 00:49.75, the hug at 00:51.5 and the bow under the closing credit. Keep the paws together at impact and both feet planted for the bow. Done: both land laughing, with a small second hop. Heads, scarf ends and halos follow a moment after the body.
 
 ### 3. Connect the scenes and sound
 

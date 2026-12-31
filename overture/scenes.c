@@ -654,7 +654,17 @@ static void script(DemoPixel *px, int32_t b) {            // the effects of the 
     if (kind == SHOOTING_FX) { x -= part * 56 >> 8; y += part * 18 >> 8; }
     if (kind == RAIN_FX) y += part * 16 >> 8;
     const int32_t zoom = kind == BURST_FX || kind == RING_FX ? 110 + part * 2 : least(120 + part * 4, 256);
-    stretch(px, ART(effects), (uint32_t)kind, x, y + (((20 * zoom >> 8) - 20) / 2), zoom, zoom, out);
+    // Less light is a dark spot on a bright sky, so in colour they fade away. The Studio's big picture is in colour as well.
+#if COLOR_ART
+    const int32_t clear = 1;
+#elif defined(LIVE)
+    const int32_t clear = hi_on != 0;
+#else
+    const int32_t clear = 0;
+#endif
+    if (clear) veil = out;
+    stretch(px, ART(effects), (uint32_t)kind, x, y + (((20 * zoom >> 8) - 20) / 2), zoom, zoom, clear ? 256 : out);
+    veil = 256;
   }
 }
 
