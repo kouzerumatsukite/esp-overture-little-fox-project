@@ -3,7 +3,9 @@
 const el = id => document.getElementById(id);
 const v = el('v');
 const storageKey = 'peek-polish-v3-reviews';
-const groups = ['Scenery', 'Acting', 'Cuts & sound', 'Checks', 'Bonus'];
+// Append new tasks/groups to preserve the numeric IDs in existing saved reviews.
+const groups = ['Scenery', 'Acting', 'Cuts & sound', 'Checks', 'Bonus', 'Assets'];
+const bonusGroup = 4;
 const names = [];
 const tasks = [];
 let current, range, base, edits = {};
@@ -11,7 +13,12 @@ let current, range, base, edits = {};
 // Each moment also identifies a row of the thumbnail strip. Keep these tied to
 // the v3 cut. Descriptions and playback ranges come from the project checklist.
 const moments = [10.8, 28.75, 38.7, 4.88, 18.5, 29.7, 44.95, 49.85, 14.65,
-  31.1, 11.4, 29.72, 27.7, 45.0, 52.36, 55.42, 54.85];
+  31.1, 11.4, 29.72, 27.7, 45.0, 52.36, 55.42, 54.85,
+  // A0–A8: scene-local review moments in the same 56-second cut.
+  4.88, 4.88, 10.8, 18.5, 29.7, 38.7, 44.95, 49.85, 52.36];
+// The existing thumbnail strip remains 17 rows; new tasks reuse relevant stills.
+const thumbRows = [...Array.from({length: 17}, (_, i) => i), 3, 3, 0, 4, 5, 2, 6, 7, 15];
+const thumbCount = 17;
 
 function parse(markdown) {
   base = markdown.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\x60/g, '');
@@ -29,8 +36,8 @@ function parse(markdown) {
       tasks.at(-1).desc = line.trim();
     }
   }
-  if (tasks.length !== moments.length || names.length !== groups.length ||
-      tasks.some(t => !t.desc || (t.group !== 4 && !t.spans.length))) {
+  if (tasks.length !== moments.length || tasks.length !== thumbRows.length || names.length !== groups.length ||
+      tasks.some(t => !t.desc || (t.group !== bonusGroup && !t.spans.length))) {
     throw Error('Check the scene ranges and thumbnail list for this cut.');
   }
 }
@@ -64,7 +71,7 @@ function exportNotes() {
 }
 
 function progress() {
-  const core = tasks.filter(t => t.group !== 4);
+  const core = tasks.filter(t => t.group !== bonusGroup);
   const n = core.filter(t => edits[t.id].done).length;
   el('count').textContent = n + ' / ' + core.length + ' done';
   el('track').replaceChildren(...core.map((t, i) => {
@@ -123,7 +130,7 @@ function card(t) {
   item.classList.toggle('done', edits[t.id].done);
   item.innerHTML = '<div class="row"><button class="open"><span class="thumb"></span>' +
     '<span class="txt"><small></small><b></b></span></button><label><input type="checkbox"></label></div>';
-  item.querySelector('.thumb').style.setProperty('--slice', 100 * t.id / (moments.length - 1) + '%');
+  item.querySelector('.thumb').style.setProperty('--slice', 100 * thumbRows[t.id] / (thumbCount - 1) + '%');
   item.querySelector('small').textContent = t.time;
   item.querySelector('b').textContent = t.title;
   const box = item.querySelector('input');
@@ -216,12 +223,12 @@ async function init() {
   });
   el('next').onclick = () => {
     const queue = tasks.slice(current + 1).concat(tasks.slice(0, current + 1));
-    const next = queue.find(t => t.group !== 4 && !edits[t.id].done);
+    const next = queue.find(t => t.group !== bonusGroup && !edits[t.id].done);
     if (next) select(next);
   };
   el('save').onclick = exportNotes;
   el('save').disabled = false;
-  select(tasks.find(t => t.group !== 4 && !edits[t.id].done) || tasks[0], false);
+  select(tasks.find(t => t.group !== bonusGroup && !edits[t.id].done) || tasks[0], false);
   el('problem').hidden = true;
   loadPreview().catch(() => {
     el('err').textContent = 'Preview unavailable. You can still use the checklist.';
