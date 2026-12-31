@@ -93,7 +93,7 @@ The local v3 cut has seven eight-second scenes. The bridge chase, glasses catch,
 | Evidence | Local v3 result |
 | --- | --- |
 | Studio | 13 sampled frames matched after export and reimport across all seven scenes. |
-| Preview | 56 seconds, 480×240, 16 fps with AAC audio. This is the video export rate. |
+| Preview | 56 seconds, 640×320, 30 fps with AAC audio, filmed again in Studio's full art after A2. This is the video export rate. |
 | Renderer | Full show rendered on the color host at 128×48 plus captions. |
 | ST7735 | Compiled color image of 975,544 bytes, about 953 KiB. |
 | Still open | OLED and ILI9341 playback, firmware profiling, physical panel checks and the follow-up PR. |
