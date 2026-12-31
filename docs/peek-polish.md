@@ -4,7 +4,7 @@
 
 [Replay scenes and keep review notes](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/roadmap/) or [open the scene editor](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/studio/#scene).
 
-**Start with the windmill at 00:08.** It gives the bridge a sense of movement before the chase takes over. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
+**Next in the scenery: the waterfall at 00:24.** The windmill at 00:08 turns already. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
 
 For new character artwork, start with the asset inventory and hiding kit in section 6. If you plan to compare firmware performance, record the v3 measurements in section 4 before editing.
 
@@ -12,8 +12,8 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
 
 ### 1. Bring the scenery to life
 
-- [ ] **Turn the windmill** · `tiptoe` · 00:08–00:16
-  Separate the sails from the [bridge panorama](../sheets/peek-places.png) and fill in the roof behind them. Rotate slowly around the hub. Watch the pan at 00:10 and the flying bush at 00:12.5. The axle stays fixed to the tower and the original sails never show through.
+- [x] **Turn the windmill** · `tiptoe` · 00:08–00:16
+  Separate the sails from the [bridge panorama](../sheets/peek-places.png) and fill in the roof behind them. Rotate slowly around the hub. Watch the pan at 00:10 and the flying bush at 00:12.5. The axle stays fixed to the tower and the original sails never show through. Done: **Windmill sails** is its own picture and turns three quarters of a circle in the scene.
 - [ ] **Animate the waterfall** · `alibi` · 00:24–00:32
   Try a short loop of falling highlights and foam confined to the pool. At 00:28.75, the firefly should still be the brightest moving point between the noses. At 00:29.5 the sneeze should draw the eye.
 - [ ] **Let the bay shimmer** · `cheeks` · 00:32–00:40
