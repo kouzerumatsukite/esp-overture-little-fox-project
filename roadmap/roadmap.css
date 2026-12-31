@@ -43,3 +43,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .badge{color:var(--sun)}#baseline a{font-weight:600}
 #problem{padding:15px}
 @media(max-width:360px){.badge{letter-spacing:0;font-size:11px}}
+
+/* Six passes: keep the Assets tab available on compact screens. */
+nav{flex-wrap:wrap}
+@media(max-width:500px){nav button{flex:1 1 30%}}
