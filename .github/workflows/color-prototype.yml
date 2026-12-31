@@ -1,7 +1,7 @@
 name: Compiled true-color movie prototype
 on:
   pull_request:
-    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','overture/strips.h','workshop/test/strip-check.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
+    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','overture/strips.h','workshop/test/strip-check.c','workshop/test/fullscreen-check.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py']
   workflow_dispatch:
     inputs:
       full_show:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [pc, st7735, st7735-rgba, st7735-palette, st7735-a2, st7735-compact, ili9341]
+        target: [pc, st7735, st7735-rgba, st7735-palette, st7735-a2, st7735-compact, ili9341, ili9341-fullscreen]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -53,6 +53,8 @@ jobs:
             gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=$panel -DDOUBLE_ART=$((2-panel)) -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 workshop/test/tft-color-check.c engine/tft.c -o /tmp/color-panel
             /tmp/color-panel
           done
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/fullscreen-panel
+          /tmp/fullscreen-panel
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer workshop/test/detail-check.c -o /tmp/detail-check
           /tmp/detail-check
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DST_RGBA=1 workshop/test/detail-check.c -o /tmp/mapped-check
@@ -85,6 +87,11 @@ jobs:
             out=build/rgba
           fi
           if [ "$target" = ili9341 ]; then out=build/double; fi
+          if [ "$target" = ili9341-fullscreen ]; then
+            export ILI_FULLSCREEN=1
+            target=ili9341
+            out=build/fullscreen
+          fi
           if [ "$target" = pc ]; then
             PC=1 COLOR_ART=1 ./build.sh | tee media/build.log
             build/color/overture/host color.raw audio.raw 0 20 30
@@ -106,8 +113,13 @@ jobs:
             COLOR_ART=1 TFT_MONITOR=1 TFT="$target" FRAME_PROFILE=1 ./build.sh | tee media/build.log
             if [ "$target" = ili9341 ]; then
               gcc -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections -DST_PALETTE=3 -DDOUBLE_ART=1 -DCOLOR_ART=1 \
-                -Ioverture -Iengine -Iplayer -I"$out/overture" -Istudio/code workshop/test/strip-check.c -o /tmp/strip-check
+                -DILI_FULLSCREEN="${ILI_FULLSCREEN:-0}" -Ioverture -Iengine -Iplayer -I"$out/overture" -Istudio/code workshop/test/strip-check.c "$out/overture/tables.c" -o /tmp/strip-check
               /tmp/strip-check
+              if [ "${ILI_FULLSCREEN:-0}" = 1 ]; then
+                art="$out/overture"
+                gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DSERIAL_CONTROL=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DST_PALETTE=3 -DILI_FULLSCREEN=1 -Ioverture -Iengine -Iplayer -I"$art" -Istudio/code workshop/test/fullscreen-check.c engine/{sync,sounds,show}.c overture/scenes.c "$art"/{art,songs,story,studio,cues}.c player/{player,font}.c -o /tmp/fullscreen-check
+                ASAN_OPTIONS=detect_leaks=0 /tmp/fullscreen-check "$art/double.bin" | tee media/native-fullshow.txt
+              fi
             fi
             python -c "from pathlib import Path; import sys; b=Path(sys.argv[1]).read_bytes(); assert len(b)<=4194304; Path('flash.bin').write_bytes(b.ljust(4194304,b'\xff'))" "$out/overture-demo-$target.bin"
             if [ "$target" = st7735 ]; then size=128x160; flip=(--tft-flip y); else size=240x320; flip=(); fi
@@ -120,6 +132,10 @@ jobs:
             }
             run_panel --max-seconds "$seconds" --uart-log media/uart.txt --i2s-out panel.i2s --st7735-out media/panel.ppm > media/emu.log 2>&1
             grep -F 'TFT CPU ' media/uart.txt
+            if [ "${ILI_FULLSCREEN:-0}" = 1 ]; then
+              grep -E 'native=[1-9][0-9]* fallback=0' media/uart.txt
+              if grep -E 'fallback=[1-9][0-9]*' media/uart.txt; then exit 1; fi
+            fi
             python workshop/test/panel-video.py "$target" "$seconds"
             run_panel --max-seconds 12 --script workshop/test/control-input.txt --uart-log media/controls.txt > media/controls.log 2>&1
             for state in 'AA=0 bilinear=0 pause=0' 'AA=0 bilinear=1 pause=1' 'AA=1 bilinear=1 pause=1' 'AA=0 bilinear=0 pause=1' 'pause=0 restart' 'dither=0' 'dither=1' 'Speaker restored'; do

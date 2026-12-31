@@ -82,3 +82,33 @@ The tested Xtensa build uses 2,573,056 bytes for the bank and 3,064,576 bytes fo
 The **Compiled true-color movie prototype** workflow applies a capture hook to its pinned espemu checkout only. It records the emulated panel at 30 samples per guest second, including repeated frames and partial transfers. Each MP4 includes mono 48 kHz AAC decoded from the same run’s I2S speaker stream. The capture preserves the delay before firmware starts the transmitter. This represents the digital speaker signal before amplification and physical speaker effects. Download the MP4 and UART trace from each color-prototype artifact. Pull requests capture 24 seconds. Select **full_show** on manual dispatch for 182 seconds. Video scaling uses nearest neighbors for inspection.
 
 The TFT monitor defaults on for compiled color. Set `TFT_MONITOR=0` to hide it or `TFT_MONITOR=1` to enable it on a standard TFT build. The display needs eight logical rows of free top margin. About every 2.75 seconds, FPS reports submitted pictures per second, DRAW counts rendering CPU cycles excluding nested sound and panel work, and TFT counts polling, copying, blocked submission and monitor service as a percentage of elapsed cycles. These are elapsed CPU shares, including waits. They do not measure SPI utilization. UART also reports sound and gaps. Heavy filtering can reduce playback to a few frames per second. The monitor is part of the firmware, so it also appears in captures.
+
+## Experimental native full-panel ILI9341 camera
+
+Build with `COLOR_ART=1 ILI_FULLSCREEN=1 TFT=ili9341 ./build.sh` (separate
+`build/fullscreen/` output). This renders 320×240 at the panel-pixel centers,
+with a single GRAM window and consecutive four-row RGB strips. The two 4-row
+strips reuse the former eight-row scratch region; the separate transition plan
+borrows the existing aligned-word transition arena, and the external sprite
+cache is disabled while that arena is borrowed. No full-panel framebuffer is
+allocated. The initial camera is a 5:1 aspect-preserving cover of the 128×48
+OLED-authored scene, not a vertical stretch. It sees 64×48 authored pixels;
+`ILI_VIEW_X=0..64` shifts this viewport, default 32. This is a **reframing
+prototype**, not newly directed 4:3 artwork or a promise that every element of a
+wide shot survives the crop. Screen-space logo, titles, portraits and the overlaid
+caption retain their designed proportions and width. Original 2× indexed
+textures are sampled directly; there is no 256×96 composited frame to enlarge.
+
+Curtains reproject the scene's recorded commands and sample both curtain sheets
+at panel coordinates. Transitions replay two scene plans, then merge at the
+strip pixel positions; procedural masks retain their authored grid. Native
+bilinear and AA sample texture footprints, not a completed framebuffer. The
+legacy compatibility path is still available for unsupported future plans or
+when switched off with serial `s`; it fills the same cover viewport. Normal
+full-screen playback reports cumulative `native=` and `fallback=` counts over
+UART. The full-show host test requires all 8,890 frames to have a valid native
+plan and all 76,800 pixels to be initialized, plus sampled filter checks. The
+full-screen build is opt-in and independently testable. The art bank begins at
+0x80000, leaving room for the additional renderer code (the old double build
+retains 0x78000). It uses the same format and flash-overlap precautions. Do **not** flash
+it over an existing LittleFS library; real-board validation is still required.

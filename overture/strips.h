@@ -13,7 +13,7 @@ typedef struct {
   unsigned char source[offsetof(FilterImage, tag)]; // exclude transient row and flash caches
 } Texture;
 static unsigned char *commands;
-enum { LIST_BYTES = (W*H - 320*STRIP_ROWS)*sizeof(DemoPixel) };
+enum { LIST_BYTES = (W*H - 320*STRIP_STORAGE_ROWS)*sizeof(DemoPixel) };
 static unsigned used, maps, available, batch;
 static uint8_t *masks, *lights;
 static uint8_t *plane(unsigned i) {
@@ -21,6 +21,59 @@ static uint8_t *plane(unsigned i) {
 }
 
 static int recording, rejected;
+#if ILI_FULLSCREEN
+// The existing 24 KiB transition arena is IRAM on LX106: read and write
+// snapshots as aligned words only, never as RGB scanlines or byte arrays.
+static unsigned saved_used, new_end, saved_kind;
+static unsigned theatre_end, saved_theatre_end;
+static int theatre_scale, saved_theatre_scale;
+// Screen-space titles and portraits preserve the authored horizontal layout.
+static int screen_overlay; // 0 scene; otherwise 1 + panel Y origin
+static int saved_progress;
+static void reset_recording(void) {
+  available=LIST_BYTES; lights=0; maps=used=batch=0; theatre_end=0; theatre_scale=256;
+}
+static int save_transition_plan(unsigned kind, int p) {
+  if (rejected || !used || used+maps*W*H>sizeof old) return 0;
+  detail_clear();
+  volatile uint32_t *dest=old;
+  for (unsigned i=0;i<used;i+=4) {
+    uint32_t q; __builtin_memcpy(&q,commands+i,4); *dest++=q;
+    if(!(i&255))demo_poll();
+  }
+  for (unsigned m=0;m<maps;++m) for (unsigned i=0;i<W*H;i+=4) {
+    uint32_t q; __builtin_memcpy(&q,plane(m)+i,4); *dest++=q;
+    if(!(i&255))demo_poll();
+  }
+  saved_used=used; saved_kind=kind; saved_progress=p;
+  saved_theatre_end=theatre_end; saved_theatre_scale=theatre_scale;
+  reset_recording();
+  return 1;
+}
+static void plan_read(void *dst,unsigned at,unsigned bytes,int saved) {
+  if (!saved) { __builtin_memcpy(dst,commands+at,bytes); return; }
+  const volatile uint32_t *source=old+at/4;
+  for (unsigned i=0;i<bytes;i+=4) {uint32_t q=*source++;__builtin_memcpy((uint8_t*)dst+i,&q,4);}
+}
+static unsigned saved_byte(unsigned at) {
+  const volatile uint32_t *words=old;
+  return (words[at>>2]>>(8*(at&3)))&255u;
+}
+static unsigned plan_byte(unsigned at,int saved) {
+  return saved ? saved_byte(at) : commands[at];
+}
+static int theatre_x(int x,int scale) {
+  const int center=(64-ILI_VIEW_X)*5;
+  return center+(x-center)*scale/256;
+}
+static int theatre_y(int y,int scale) { return STRIP_HEIGHT+(y-STRIP_HEIGHT)*scale/256; }
+static int theatre_source_y(int y,int scale) { return STRIP_HEIGHT+(y-STRIP_HEIGHT)*256/scale; }
+static void record_theatre(int scale) {
+  if (theatre_end) {demo_fallback();return;}
+  theatre_end=used; theatre_scale=scale;
+  lights=0;batch=0;
+}
+#endif
 int demo_recording(void) { return recording; }
 void demo_fallback(void) { rejected = 1; }
 #define REQUIRE_CANVAS() do { if (recording) { demo_fallback(); return; } } while (0)
@@ -32,7 +85,13 @@ static void append_draw(const Draw *d, const Texture *image) {
     demo_fallback();
     return;
   }
+#if ILI_FULLSCREEN
+  Draw encoded=*d;
+  if(screen_overlay)encoded.kind|=screen_overlay<<8;
+  __builtin_memcpy(commands+used,&encoded,sizeof encoded);
+#else
   __builtin_memcpy(commands+used, d, sizeof *d);
+#endif
   used += sizeof *d;
   if (image) {
     __builtin_memcpy(commands+used, image, sizeof *image);
@@ -49,7 +108,7 @@ static uint8_t *record_map(int kind, int light) {
     if (used+sizeof(Draw)+W*H>available) { demo_fallback(); return 0; }
     available-=W*H;
   }
-  Draw d={kind,0,0,320,120,light,0,0,0};
+  Draw d={kind,0,0,320,STRIP_HEIGHT,light,0,0,0};
   d.w=maps++;
   append_draw(&d,0);
   uint8_t *m=plane(d.w);
@@ -67,7 +126,7 @@ static void record_add(int x,int y,int v) {
   if (!lights && maps>=2) {
     if (rejected) return;
     if (!batch) {
-      Draw d={POINTS,0,0,320,120,0,0,0,0};
+      Draw d={POINTS,0,0,320,STRIP_HEIGHT,0,0,0,0};
       append_draw(&d,0);
       if (rejected) return;
       batch=used;
@@ -85,32 +144,64 @@ static void record_add(int x,int y,int v) {
   if (m) m[y*W+x]=least(255,m[y*W+x]+v);
 }
 // First panel pixel whose center falls inside this authored edge.
-static int edge(int x) { return (5*x)/2; }
+static int edge_x(int x) {
+#if ILI_FULLSCREEN
+  return screen_overlay ? (5*x)/2 : least(320,most(0,5*(x-ILI_VIEW_X)));
+#else
+  return (5*x)/2;
+#endif
+}
+static int edge_y(int y) {
+#if ILI_FULLSCREEN
+  return screen_overlay ? (5*y)/2+screen_overlay-1 : 5*y;
+#else
+  return (5*y)/2;
+#endif
+}
 static void rectangle(int kind, int l, int t, int r, int b, int v, int w, int h) {
-  Draw d = {kind, edge(most(0,l)), edge(most(0,t)), edge(least(W,r)), edge(least(H,b)), v,w,h,t};
+  Draw d = {kind, edge_x(most(0,l)), edge_y(most(0,t)), edge_x(least(W,r)), edge_y(least(H,b)), v,w,h,t};
   if (d.l < d.r && d.t < d.b) append_draw(&d, 0);
 }
 void demo_box(int l,int t,int r,int b,uint32_t color) { rectangle(SOLID,l,t,r,b,color,0,0); }
 void demo_background(uint32_t color) { rectangle(SOLID,0,0,W,H,color,0,0); }
 static void record_image(FilterImage *a, int dx, int dy, int dw, int dh, int light, int opacity,
                          int white, int l, int r, int t, int b) {
-  Draw d = {IMAGE,edge(l),edge(t),edge(r),edge(b),light,opacity,white,0};
+  Draw d = {IMAGE,edge_x(l),edge_y(t),edge_x(r),edge_y(b),light,opacity,white,0};
+  if (d.l>=d.r || d.t>=d.b) return;
   // Q16 steps in the doubled texture, at 2.5 panel pixels per authored dot.
   Texture q;
+#if ILI_FULLSCREEN
+  if(screen_overlay){
+    q.du=((int64_t)a->w*67108864+5LL*dw-1)/(5LL*dw);
+    q.dv=((int64_t)a->h*67108864+5LL*dh-1)/(5LL*dh);
+    q.u=((int64_t)((2*d.l+1)*512-10*dx)*a->w*65536)/(5LL*dw);
+    q.v=((int64_t)((2*(d.t-screen_overlay+1)+1)*512-10*dy)*a->h*65536)/(5LL*dh);
+  } else {
+  q.du = ((int64_t)a->w * 33554432 + 5LL*dw-1) / (5LL*dw);
+  q.dv = ((int64_t)a->h * 33554432 + 5LL*dh-1) / (5LL*dh);
+  q.u = ((int64_t)((2*d.l+1+10*ILI_VIEW_X)*256-10*dx)*a->w*65536)/(5LL*dw);
+  q.v = ((int64_t)((2*d.t+1)*256-10*dy)*a->h*65536)/(5LL*dh);
+  }
+#else
   q.du = ((int64_t)a->w * 67108864 + 5LL*dw-1) / (5LL*dw);
   q.dv = ((int64_t)a->h * 67108864 + 5LL*dh-1) / (5LL*dh);
   q.u = ((int64_t)((2*d.l+1)*512-10*dx)*a->w*65536)/(5LL*dw);
   q.v = ((int64_t)((2*d.t+1)*512-10*dy)*a->h*65536)/(5LL*dh);
+#endif
   __builtin_memcpy(q.source, a, sizeof q.source);
   append_draw(&d, &q);
 }
 int demo_plan(DemoPixel *px, const Sync *s, uint8_t *scratch) {
-  if (filter_mode) return 0;
-  commands = (unsigned char *)(px + 320*STRIP_ROWS);
+  if (filter_mode && !ILI_FULLSCREEN) return 0;
+  commands = (unsigned char *)(px + 320*STRIP_STORAGE_ROWS);
   available=LIST_BYTES;
   masks=scratch;
   lights=0;
   maps=used=rejected=batch=0;
+#if ILI_FULLSCREEN
+  saved_kind=saved_used=new_end=saved_theatre_end=0;
+  theatre_end=0; theatre_scale=saved_theatre_scale=256;screen_overlay=0;
+#endif
   recording = 1;
   demo_picture(px, s);
   recording = 0;
@@ -130,7 +221,7 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
   for (int i=0; i<4; ++i) a.tag[i]=-1;
   int v = q->v + (y0-d->t)*q->dv;
   // Normal indexed sprites share a source row and palette across the span.
-  if (a.indices && !a.wrap && !a.alive && !a.mirror) {
+  if (!filter_mode && a.indices && !a.wrap && !a.alive && !a.mirror) {
     const uint32_t *pal=a.part ? (a.her && a.part->her ? a.part->her : a.part->palette) : a.art->detail_palette;
     const unsigned area=a.width*a.height;
     for (int y=y0; y<y1; ++y,v+=q->dv,px+=320) {
@@ -152,24 +243,63 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
     int u=q->u;
     for (int x=d->l; x<d->r; ++x, u+=q->du) {
       if (!(x&31)) demo_poll();
+#if ILI_FULLSCREEN
+      if (filter_mode) {
+        // Sample the original texture at the panel-pixel footprint, never
+        // filter a scaled intermediate canvas. AA integrates four taps.
+        FilterSum sum={0};
+        unsigned samples=filter_mode&FILTER_AA ? 4u : 1u;
+        if (samples==4) {
+          const int ox=q->du/4, oy=q->dv/4;
+          filtered_sample(&a,&sum,u-ox,v-oy,d->v,d->h,filter_mode);
+          filtered_sample(&a,&sum,u+ox,v-oy,d->v,d->h,filter_mode);
+          filtered_sample(&a,&sum,u-ox,v+oy,d->v,d->h,filter_mode);
+          filtered_sample(&a,&sum,u+ox,v+oy,d->v,d->h,filter_mode);
+        } else filtered_sample(&a,&sum,u,v,d->v,d->h,filter_mode);
+        if (sum.coverage) px[x]=filter_finish(sum,px[x],(unsigned)d->w,samples);
+        continue;
+      }
+#endif
       uint32_t c=sampled_dot(&a,u>>16,v>>16);
       if (c>>24) px[x]=shade(px[x],c,d->v,d->h,d->w);
     }
   }
 }
-void demo_strip(DemoPixel *px, int first) {
-  for (unsigned at=0; at<used;) {
+static void render_commands(DemoPixel *px,int first,int count,unsigned start,unsigned limit,int saved) {
+  for (unsigned at=start;at<limit;) {
     Draw d;
+#if ILI_FULLSCREEN
+    const int scale=at<(saved?saved_theatre_end:theatre_end) ? (saved?saved_theatre_scale:theatre_scale) : 256;
+#endif
+#if ILI_FULLSCREEN
+    plan_read(&d,at,sizeof d,saved);
+#else
+    (void)saved;
     __builtin_memcpy(&d, commands+at, sizeof d);
+#endif
     at += sizeof d;
-    const int y0=most(first,d.t), y1=least(first+STRIP_ROWS,d.b);
+#if ILI_FULLSCREEN
+    const int orig_l=d.l,orig_t=d.t,screen=d.kind>>8;
+    d.kind&=255;
+    if (scale!=256) {d.l=theatre_x(d.l,scale);d.r=theatre_x(d.r,scale);d.t=theatre_y(d.t,scale);d.b=theatre_y(d.b,scale);}
+#endif
+    const int y0=most(first,d.t), y1=least(first+count,d.b);
     if (d.kind==POINTS) {
       const unsigned end=at+d.v;
       for (;at<end;at+=4) {
+#if ILI_FULLSCREEN
+        const int i=plan_byte(at,saved),j=plan_byte(at+1,saved),light=plan_byte(at+2,saved);
+#else
         const int i=commands[at], j=commands[at+1], light=commands[at+2];
+#endif
         if (!(at&255)) demo_poll();
-        for (int y=most(first,edge(j)); y<least(y1,edge(j+1)); ++y)
-          for (int x=edge(i); x<edge(i+1); ++x) {
+#if ILI_FULLSCREEN
+        for (int y=most(first,theatre_y(edge_y(j),scale)); y<least(y1,theatre_y(edge_y(j+1),scale)); ++y)
+          for (int x=theatre_x(edge_x(i),scale);x<theatre_x(edge_x(i+1),scale);++x) {
+#else
+        for (int y=most(first,edge_y(j)); y<least(y1,edge_y(j+1)); ++y)
+          for (int x=edge_x(i); x<edge_x(i+1); ++x) {
+#endif
             DemoPixel *p=px+320*(y-first)+x;
             *p=PIX_ADD(*p,light);
           }
@@ -179,7 +309,18 @@ void demo_strip(DemoPixel *px, int first) {
     if (d.kind==IMAGE) {
       if (y0<y1) {
         Texture q;
+#if ILI_FULLSCREEN
+        plan_read(&q,at,sizeof q,saved);
+        if (scale!=256) {
+          const int cx=(64-ILI_VIEW_X)*5, cy=STRIP_HEIGHT;
+          q.u+=(int64_t)((2*d.l+1-2*cx)*256-(2*orig_l+1-2*cx)*scale)*q.du/(2*scale);
+          q.v+=(int64_t)((2*d.t+1-2*cy)*256-(2*orig_t+1-2*cy)*scale)*q.dv/(2*scale);
+          q.du=(int64_t)q.du*256/scale;
+          q.dv=(int64_t)q.dv*256/scale;
+        }
+#else
         __builtin_memcpy(&q,commands+at,sizeof q);
+#endif
         paint_texture(px+320*(y0-first),&d,&q,y0,y1);
       }
       at += sizeof(Texture);
@@ -188,14 +329,26 @@ void demo_strip(DemoPixel *px, int first) {
     for (int y=y0; y<y1; ++y) {
       demo_poll();
       DemoPixel *out=px+320*(y-first);
+#if ILI_FULLSCREEN
+      const int j=screen ? ((y-screen+1)*2+1)/5 : most(0,least(H-1,theatre_source_y(y,scale)/5));
+#else
       const int j=(y*2+1)/5;
+#endif
       if (d.kind>=GROUND_MAP) {
-        const uint8_t *src=plane(d.w)+W*j;
+        const uint8_t *src=saved ? 0 : plane(d.w)+W*j;
         for (int i=0;i<W;++i) {
           if (!(i&15)) demo_poll();
+#if ILI_FULLSCREEN
+          const unsigned value=saved ? saved_byte(saved_used+d.w*W*H+W*j+i) : src[i];
+#else
           const unsigned value=src[i];
+#endif
           if (!value) continue;
-          for (int x=edge(i); x<edge(i+1); ++x) {
+#if ILI_FULLSCREEN
+          for (int x=theatre_x(edge_x(i),scale);x<theatre_x(edge_x(i+1),scale);++x) {
+#else
+          for (int x=edge_x(i); x<edge_x(i+1); ++x) {
+#endif
             if (d.kind==MIST_MAP) out[x]=PIX_MIX_GRAY(out[x],165,value,256);
             else if (d.kind==LAMP_MAP) out[x]=PIX_SCALE(out[x],256-value);
             else if (d.kind==ADD_MAP) out[x]=PIX_ADD(out[x],value);
@@ -220,6 +373,58 @@ void demo_strip(DemoPixel *px, int first) {
       }
     }
   }
+}
+
+#if ILI_FULLSCREEN
+// Blend in the authored coordinate system, but read both layers from native
+// output rows. No old 128x48 image is ever enlarged for these transitions.
+static uint32_t native_mix(uint32_t a,uint32_t b,int x,int y,unsigned kind,int p) {
+  const int dx=x-64, dy=y-24, round=p*p*78>>16, star=p*p*74>>16, zoom=20+(p*p>>5);
+  int m=256,shine=0;
+  switch(kind) {
+    case TILES: {int in=p*5/8-(x>>4)*9-(y>>4)*9; m=clip((in-size_of((x&15)-8)*2-size_of((y&15)-8)*2)*64);break;}
+    case IRIS: {int in=round*round-dx*dx-dy*dy;m=clip(in*128/(round+1));shine=220-size_of(in)*50/(round+1);break;}
+    case PAW: {int u=32+dx*64/zoom,v=40+dy*64/zoom;int in=u>3&&u<60&&v>3&&v<60 ? byte_at(paw_tile,v*64+u) : 255;m=clip((190-in)*3);shine=in>45&&in<190?160:0;break;}
+    case DISSOLVE: m=clip((p*5/4-(int)(hash(x,y)&255u))*5);break;
+    case MIRRORS: {int in=p*3/2-(int)(hash(x>>3,y>>3)&255u);m=in<0?0:255;shine=in<0?0:180-in*2;break;}
+    case STAR: {int third=1<<20,one=1<<20;for(unsigned k=0;k<5;++k){int in=star*16+((dx*sn(k*1024u/5u+p)+dy*cs(k*1024u/5u+p))>>10);if(in<one){third=one;one=in;}else if(in<third)third=in;}m=clip(third*16);shine=220-size_of(third)*5;break;}
+    case WIPE: m=clip(-x*40);break;
+    default:m=p;break;
+  }
+  uint32_t c=m<255?PIX_MIX(a,b,m,256):b;
+  return shine>0?PIX_ADD(c,shine):c;
+}
+#endif
+void demo_strip(DemoPixel *px,int first) {
+#if ILI_FULLSCREEN
+  if(saved_kind){
+    transition_active=1;
+    if(saved_kind==FALL || saved_kind==RISE){
+      int e=smooth(saved_progress),d=(e*H>>8)*5;
+      for(int j=0;j<STRIP_ROWS;++j){int y=first+j,src,from_old;
+        if(saved_kind==FALL){from_old=y<STRIP_HEIGHT-d;src=from_old?y+d:y-STRIP_HEIGHT+d;}
+        else{from_old=y>=d;src=from_old?y-d:y+STRIP_HEIGHT-d;}
+        DemoPixel *o=px+320*j;
+        for(int x=0;x<320;++x)o[x]=0;
+        render_commands(o,src,1,0,from_old?saved_used:new_end,from_old);
+        if(saved_kind==RISE){int mist=most(0,16-size_of(y/5-d/5))*(128-size_of(e-128))/9;for(int x=0;x<320;++x)o[x]=PIX_MIX_GRAY(o[x],235,mist,256);}
+      }
+    }else{
+      DemoPixel *previous=px+320*STRIP_ROWS;
+      for(unsigned i=0;i<320*STRIP_ROWS;++i)px[i]=previous[i]=0;
+      render_commands(previous,first,STRIP_ROWS,0,saved_used,1);
+      render_commands(px,first,STRIP_ROWS,0,new_end,0);
+      for(int j=0;j<STRIP_ROWS;++j){demo_poll();for(int x=0;x<320;++x){unsigned i=j*320+x;px[i]=native_mix(previous[i],px[i],x/5+ILI_VIEW_X,(first+j)/5,saved_kind,saved_progress);}}
+    }
+    render_commands(px,first,STRIP_ROWS,new_end,used,0);
+    transition_active=0;
+    return;
+  }
+#endif
+#if ILI_FULLSCREEN
+  if(theatre_end)for(unsigned i=0;i<320*STRIP_ROWS;++i)px[i]=0;
+#endif
+  render_commands(px,first,STRIP_ROWS,0,used,0);
 }
 static void record_glow(int x,int y,int r,int power) {
   if (r<=0) return;

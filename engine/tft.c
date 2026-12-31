@@ -115,7 +115,9 @@ static uint32_t shown[W * H / 4u] SPARE;
 static uint32_t top[64] SPARE;  // the picture on its way: the shades, four in a word, and the 16 rows of words
 #if DOUBLE_ART
 _Static_assert(TFT_W==320 && TFT_H==240 && TFT_SCALE==2, "double artwork requires 320x240");
+#if !ILI_FULLSCREEN || TFT_MONITOR
 static uint8_t monitor_columns[128];
+#endif
 #elif !COLOR_ART
 static uint32_t lut[4][128] SPARE;
 #endif                      // shade -> RGB565 with its bytes swapped, two in a word, for every place of the 2 x 2 pattern
@@ -475,10 +477,32 @@ void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(p
 // The synchronous ILI path has no pending DMA or queued transfer.
 uint8_t *tft_masks(void) { return (uint8_t *)shown; }
 
+#if ILI_FULLSCREEN
+// Draw the caption as a transparent panel-pixel overlay, not a letterbox.
+static unsigned caption_at(uint32_t rows[16][4], int x, int y) {
+  if (x<32 || x>=288 || y<204 || y>=236) return 0;
+  unsigned u=(x-32)/2, v=(y-204)/2;
+  return (rows[v][u>>5] >> (31-(u&31))) & 1u;
+}
+static uint16_t fullscreen_overlay(uint16_t c, uint32_t rows[16][4], unsigned x, unsigned y) {
+  if (caption_at(rows,x,y)) return ((words & 255)<<8)|(words>>8);
+  if (caption_at(rows,(int)x-1,(int)y) || caption_at(rows,(int)x+1,(int)y) ||
+      caption_at(rows,(int)x,(int)y-1) || caption_at(rows,(int)x,(int)y+1)) return 0;
+#if TFT_MONITOR
+  if (y>=8 && y<24 && x>=32 && x<288 &&
+      ((monitor_columns[(x-32)/2] >> ((y-8)/2)) & 1)) return 65535;
+#endif
+  return c;
+}
+#endif
+
 // Direct native strip transfer. The caption and monitor only need one
 // refresh per frame. Margins remain black after the initial screen clear.
 void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
   uint32_t fifo[16];
+#if ILI_FULLSCREEN
+  if (!first) window(0,0,320,STRIP_HEIGHT);
+#else
   if (!first) {
     window(0,0,320,80);
     for (unsigned y=0; y<80; ++y) for (unsigned x=0; x<320; x+=32) {
@@ -502,10 +526,15 @@ void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
     }
   }
   window(0,80+first,320,STRIP_ROWS);
+#endif
   for (unsigned y=0; y<STRIP_ROWS; ++y) for (unsigned x=0; x<320; x+=32) {
     for (unsigned k=0; k<32; k+=2) {
       unsigned a=finish_pixel(*px++,x+k,first+y);
       unsigned b=finish_pixel(*px++,x+k+1,first+y);
+#if ILI_FULLSCREEN
+      a=fullscreen_overlay(a,rows,x+k,first+y);
+      b=fullscreen_overlay(b,rows,x+k+1,first+y);
+#endif
       fifo[k>>1]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
     }
     idle();
@@ -514,7 +543,7 @@ void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
     demo_poll();
   }
   idle();
-  if (first+STRIP_ROWS==120) ++tft_shown;
+  if (first+STRIP_ROWS==STRIP_HEIGHT) ++tft_shown;
 }
 
 // Reuse transfer storage for the first phase. No pending asynchronous transfer
@@ -528,13 +557,24 @@ void tft_save_phase(const uint32_t *px, unsigned phase) {
 // The second pass completes the same frozen picture.
 void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase) {
   for (unsigned y=0; y<240; ++y) {
+#if ILI_FULLSCREEN
+    // Compatibility for effects the command planner cannot yet record.
+    // Same cover crop and caption layout, but low-resolution sample phases.
+    unsigned v=(2*y+1)/5;
+#else
     unsigned v = y>=80 && y<200 ? ((y-80)*4+2)/5 : y;
+#endif
     if ((v & 1) != phase) continue;
     window(0,y,320,1);
     for (unsigned x=0; x<320; x+=32) {
       uint8_t bytes[64];
       for (unsigned k=0; k<32; ++k) {
         unsigned col=x+k, c=0;
+#if ILI_FULLSCREEN
+        const unsigned u=2*ILI_VIEW_X+(2*col+1)/5, i=(v>>1)*W+(u>>1);
+        c=(u&1) ? finish_pixel(px[i],u,v) : (shown[i>>1] >> (16*(i&1))) & 65535u;
+        c=fullscreen_overlay(c,rows,col,y);
+#else
         if (y>=80 && y<200) {
           const unsigned u=(col*4+2)/5, i=(v>>1)*W+(u>>1);
           c=(u&1) ? finish_pixel(px[i],u,v) : (shown[i>>1] >> (16*(i&1))) & 65535u;
@@ -544,6 +584,7 @@ void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase) {
         } else if (y>=12 && y<28 && col>=32 && col<288) {
           if ((monitor_columns[(col-32)/2] >> ((y-12)/2)) & 1) c=65535;
         }
+#endif
         bytes[2*k]=c>>8;
         bytes[2*k+1]=c;
       }
