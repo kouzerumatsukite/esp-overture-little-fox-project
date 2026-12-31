@@ -4,7 +4,7 @@
 
 [Replay scenes and keep review notes](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/roadmap/) or [open the scene editor](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/studio/#scene).
 
-**Next in the scenery: the waterfall at 00:24.** The windmill at 00:08 turns already. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
+**Next: small reactions, beginning with the ear twitch at 00:02.5.** The windmill, the waterfall and the bay move already. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
 
 For new character artwork, start with the asset inventory and hiding kit in section 6. If you plan to compare firmware performance, record the v3 measurements in section 4 before editing.
 
@@ -13,11 +13,11 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
 ### 1. Bring the scenery to life
 
 - [x] **Turn the windmill** · `tiptoe` · 00:08–00:16
-  Separate the sails from the [bridge panorama](../sheets/peek-places.png) and fill in the roof behind them. Rotate slowly around the hub. Watch the pan at 00:10 and the flying bush at 00:12.5. The axle stays fixed to the tower and the original sails never show through. Done: **Windmill sails** is its own picture and turns three quarters of a circle in the scene.
-- [ ] **Animate the waterfall** · `alibi` · 00:24–00:32
-  Try a short loop of falling highlights and foam confined to the pool. At 00:28.75, the firefly should still be the brightest moving point between the noses. At 00:29.5 the sneeze should draw the eye.
-- [ ] **Let the bay shimmer** · `cheeks` · 00:32–00:40
-  Offset two or three thin bands of reflected sunset. Keep the horizon and shore still. Watch the exchanged glance at 00:36.5 and the lean at 00:38.5. Neither silhouette should flicker, and the water loop should have no visible jump.
+  Separate the sails from the [bridge panorama](../sheets/peek-places.png) and fill in the roof behind them. Rotate slowly around the hub. Watch the pan at 00:10 and the flying bush at 00:13. The axle stays fixed to the tower and the original sails never show through. Done: **Windmill sails** is its own picture and turns three quarters of a circle in the scene.
+- [x] **Animate the waterfall** · `alibi` · 00:24–00:32
+  Try a short loop of falling highlights and foam confined to the pool. At 00:28.75, the firefly should still be the brightest moving point between the noses. At 00:29.5 the sneeze should draw the eye. Done: the **Waterfall** rig, eight pictures of falling streaks with foam and a wobbling reflection. The firefly stays the brightest moving point.
+- [x] **Let the bay shimmer** · `cheeks` · 00:32–00:40
+  Offset two or three thin bands of reflected sunset. Keep the horizon and shore still. Watch the exchanged glance at 00:36.5 and the lean at 00:38.5. Neither silhouette should flicker, and the water loop should have no visible jump. Done: the **Light on the bay** rig, three sets of ripples that brighten one after the other in a loop of three seconds. Horizon and shore are not touched.
 
 ### 2. Give the foxes small reactions
 
@@ -38,10 +38,10 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
   Try matching Kouzy’s last running step to his first wobble onstage. The iris should clear before the glasses start slipping. Watch twice at normal speed to check for a jump in his position.
 - [ ] **Carry the light across cuts** · `alibi → cheeks → tail` · 00:30–00:42
   Track the firefly through the cuts at 00:32 and 00:40. Match the exit and entry heights and direction, or give it a visible turn. The viewer should find the same light immediately after each transition.
-- [ ] **Time the footsteps** · `tiptoe` · 00:08–00:16
-  Place a few soft taps on visible bridge contacts. Leave CutieDot’s jump silent until landing. Listen with the tracker playing and check for a stray step after the cut.
-- [ ] **Punctuate the sneeze and high-five** · `alibi + encore` · 00:29–00:31, 00:49–00:51
-  Try a short puff at the recoil and a soft clap on paw contact. Compare with effects muted at the same volume. Keep the melody clear and check both cues in the exported MP4 and speaker output.
+- [x] **Time the footsteps** · `tiptoe` · 00:08–00:16
+  Place a few soft taps on visible bridge contacts. Leave CutieDot’s jump silent until landing. Listen with the tracker playing and check for a stray step after the cut. Done: both foxes step once per beat, with **Tip** and **Toe** on each step until CutieDot stops at 00:11.5. The bush pops off on the beat at 00:13, and her landing has the next sound.
+- [x] **Punctuate the sneeze and high-five** · `alibi + encore` · 00:29–00:31, 00:49–00:51
+  Try a short puff at the recoil and a soft clap on paw contact. Compare with effects muted at the same volume. Keep the melody clear and check both cues in the exported MP4 and speaker output. Done: **Achoo** begins just before 00:29.5 and **Clap** falls on the first contact at 00:49.7. Checked by level and timing in the PC build, not yet by ear on a speaker.
 
 ### 4. Check playback and share
 
@@ -68,7 +68,7 @@ These are proposed additions from a visual review of the 59-second v3 ST7735 fir
 - [ ] **A1 · Kouzy's sneaky hiding kit** · `peek` · 00:00–00:08
   P1 — Target 8–12 useful poses/cutouts across ear-only peek, eyes-only peek, ear twitch, peering higher, compressing/crouching, ducking out of sight and guilty reappearance. Add a separate bush foreground mask where needed, so ears/eyes can be layered naturally; reuse the original meadow and bush artwork. Verify that the peek is legible even with no dialogue at 128×48 and on grayscale OLED.
 - [x] **A2 · Walking bush and chase kit** · `tiptoe` · 00:08–00:16
-  P1 — Add only missing beats for tiny tiptoeing paws under the bush, stop-and-freeze, startled acceleration, bush lift/release, stumble/recovery and CutieDot's surprised reaction. Keep the bush and character separable, with consistent foot and bush anchors. Check the bridge pan, foot contacts and the flying bush at 00:12.5; avoid visible feet sliding or a discontinuity when the disguise comes off. Done with five sheets cut into parts: [Kouzy sneaks](../studio/rigs/kouzy-sneaks.rig.json), [is caught](../studio/rigs/kouzy-caught.rig.json), [CutieDot sneaks after him](../studio/rigs/cutiedot-sneaks.rig.json) and [finds out](../studio/rigs/cutiedot-finds-out.rig.json). Compared in color at 128×48; the grayscale OLED still needs a look.
+  P1 — Add only missing beats for tiny tiptoeing paws under the bush, stop-and-freeze, startled acceleration, bush lift/release, stumble/recovery and CutieDot's surprised reaction. Keep the bush and character separable, with consistent foot and bush anchors. Check the bridge pan, foot contacts and the flying bush at 00:13; avoid visible feet sliding or a discontinuity when the disguise comes off. Done with five sheets cut into parts: [Kouzy sneaks](../studio/rigs/kouzy-sneaks.rig.json), [is caught](../studio/rigs/kouzy-caught.rig.json), [CutieDot sneaks after him](../studio/rigs/cutiedot-sneaks.rig.json) and [finds out](../studio/rigs/cutiedot-finds-out.rig.json). Compared in color at 128×48; the grayscale OLED still needs a look.
 - [ ] **A3 · Loose glasses interaction kit** · `slip` · 00:16–00:24
   P1 — Extend the existing Loose glasses rig rather than replacing it. Target 6–8 useful states: glasses absent, squint/search, reaching, catching, holding, fitting and adjusting, plus a relieved blink/glint if needed. Use a separate prop and stable paw/face anchors; never render a second pair during the handoff. Check the catch at 00:18.25 and the restored face at the end of the scene.
 - [ ] **A4 · Sneeze and reaction kit** · `alibi` · 00:24–00:32

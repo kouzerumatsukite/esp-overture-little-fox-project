@@ -24,4 +24,15 @@ export const littleFoxSounds = () => ({schema: 1, name: 'Little fox sounds', noi
   sound('Magic', 72, {tone: i => i * 1.35 + (i % 4 < 2 ? 0 : 28), duty: i => 40 + i, loud: i => .75 * Math.min(1, i / 6) * fall(73, .7)(i)}),
   sound('Oh no', 58, {tone: i => (i < 14 ? 0 : i < 28 ? -8 : -20 - (i - 28) * .5) + 3 * Math.sin(i * .9), duty: () => 90, loud: i => (i < 28 ? fall(18, .6)(i % 14) : fall(31, .9)(i - 28))}),
   sound('Thunder', 230, {noise: i => 110 - i * .16 + (i * 7919 % 13) * 2, duty: () => 200, loud: i => Math.min(1, i / 3) * fall(230, 1.6)(i) * (.75 + .25 * Math.sin(i * .21))}),
+  // ---- the silly ones, for Peek! ----
+  sound('Tip', 11, {tone: i => 48 + (i < 2 ? 14 - i * 7 : 0), duty: () => 70, loud: i => .9 * fall(11, 1.7)(i)}),
+  sound('Toe', 13, {tone: i => 28 + (i < 2 ? 14 - i * 7 : 0), duty: () => 80, loud: i => .9 * fall(13, 1.7)(i)}),
+  sound('Eep', 26, {tone: i => 62 + Math.min(i, 9) * 5 + (i > 9 ? 4 * Math.sin(i * 1.7) : 0), duty: () => 44, loud: i => Math.min(1, .4 + i / 5) * fall(27, .7)(i)}),
+  sound('Hm', 30, {tone: i => (i < 11 ? 4 : 14 + (i - 11) * .9), duty: () => 150, loud: i => .8 * (i < 11 ? fall(13, .8)(i) : fall(20, .8)(i - 11))}),
+  sound('Boing', 70, {tone: i => 18 + 40 * Math.sin(i * .5) * Math.exp(-i / 24) + i * .35, duty: i => 100 + 40 * Math.sin(i * .5), loud: fall(71, 1.1)}),
+  sound('Plonk', 52, {tone: i => 44 - i * 9, noise: i => i < 7 ? 0 : 214 - i * .6, duty: () => 120, loud: i => i < 7 ? 1 : .8 * fall(46, 1.8)(i - 7)}),
+  sound('Giggle', 58, {tone: i => [66, 58, 70, 60, 66, 54, 58][Math.min(6, i / 8 | 0)] + (i % 8 < 4 ? i % 8 * 4 : 12), duty: () => 56, loud: i => i % 8 < 6 ? (.95 - i / 90) * fall(7, .7)(i % 8) : 0}),
+  sound('Achoo', 52, {tone: i => 30 + i * 9, noise: i => i < 6 ? 0 : 236 - (i - 6) * 1.4, duty: () => 90, loud: i => i < 6 ? .5 + i * .08 : fall(47, 1.3)(i - 6)}),
+  sound('Clap', 10, {noise: i => 205 - i * 5, loud: i => i < 2 ? .7 : i < 3 ? .1 : fall(8, 1.5)(i - 3)}),
+  sound('Rustle', 34, {noise: i => 222 + (i * 37 % 29) - 14, loud: i => .55 * Math.abs(Math.sin(i * .8)) * fall(35, .6)(i)}),
 ]});

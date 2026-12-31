@@ -1,6 +1,7 @@
 [
  "projects/little-walk.fox.json",
  "projects/peek.tlfs.json",
+ "rigs/bay-shimmer.rig.json",
  "rigs/bush-flies-off.rig.json",
  "rigs/cutiedot-chases.rig.json",
  "rigs/cutiedot-finds-out.rig.json",
@@ -29,5 +30,6 @@
  "rigs/kouzy-trots.rig.json",
  "rigs/kouzy-wags-and-nods.rig.json",
  "rigs/kouzy-walks-downhill.rig.json",
- "rigs/kouzy-walks-uphill.rig.json"
+ "rigs/kouzy-walks-uphill.rig.json",
+ "rigs/waterfall.rig.json"
 ]

@@ -101,7 +101,7 @@ The story and all scenes count in **beats of the song**: "Rows in a beat" says h
 
 ## Sounds
 
-A second `.esptm` can be a box of sounds: **every macro is a sound**, and its notes are left out. A macro bank of the tracker (`-macros.json`) works, too. [`sounds/little-fox-sounds.esptm`](sounds) is one to begin with: 15 sounds, made by [`../music/little-fox-sounds.mjs`](../music/little-fox-sounds.mjs), and you can open it in the tracker and change them.
+A second `.esptm` can be a box of sounds: **every macro is a sound**, and its notes are left out. A macro bank of the tracker (`-macros.json`) works, too. [`sounds/little-fox-sounds.esptm`](sounds) is one to begin with: 25 sounds, ten of them the silly ones of Peek!, made by [`../music/little-fox-sounds.mjs`](../music/little-fox-sounds.mjs), and you can open it in the tracker and change them.
 
 - In the tab **Scene** they are on the shelf. Tap one and it plays at the gold line; every key of it is one more time. A key has a note (C-4 is as it was made) and a loudness, and "Hold" lets the macro repeat, as in the tracker. Hung on a trigger, it plays whenever that is fired.
 - In the tab **Show** the story has a line for them: `sfx 60 jump C-4 80%`.
