@@ -168,9 +168,8 @@ static void controls(void) {
 }
 #endif
 #endif
-static void sound(void) {                               // a quarter of a block at a time: sixteen voices take a while
+static void sound(uint32_t *out) {                      // a quarter of a block at a time: sixteen voices take a while
   static uint32_t quarter;
-  uint32_t *out = audio_next_buffer();
   if (!out) return;
   const uint32_t from = cycles();
 #if SERIAL_CONTROL
@@ -247,9 +246,11 @@ void demo_poll(void) {                                  // the panel first; soun
 #endif
   // Only audio_next_buffer refreshes DMA progress. A filtered frame may
   // outlast the queue, so service audio even during a busy transfer.
-  sound();
+  sound(audio_next_buffer());
 #else
-  if (!tft_busy() || audio_written() - audio_played() < 5u) sound();
+  // Poll DMA even while the display is busy; the queued count is otherwise stale.
+  uint32_t *out = audio_next_buffer();
+  if (!tft_busy() || audio_written() - audio_played() < 5u) sound(out);
 #endif
 #else
 #ifdef FRAME_PROFILE
@@ -259,7 +260,10 @@ void demo_poll(void) {                                  // the panel first; soun
 #ifdef FRAME_PROFILE
   pd += cycles() - t;
 #endif
-  if (grey_pause() > SOUND_US || audio_written() - audio_played() < 4u) sound();
+  // Refresh completed descriptors before testing the queue depth. A slow
+  // filtered picture can keep the display busy and starve an unpolled ring.
+  uint32_t *out = audio_next_buffer();
+  if (grey_pause() > SOUND_US || audio_written() - audio_played() < 4u) sound(out);
 #endif
 }
 
