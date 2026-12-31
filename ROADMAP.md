@@ -53,7 +53,7 @@ Not everything is data yet: several Overture-specific C layers, walking paths, a
 | R2 | Define and validate the portable movie ABI | Versioned, bounded offset-based tables, stable IDs, required features, independent JS/Python exporter and C reader; corrupt inputs cannot escape a section or crash playback | [ ] |
 | R3 | Make show content truly replaceable | Move art/rigs/maps/word-packed text, world sizes/path, timeline, beats, scenes, camera/trigger flags, songs, bank and cues into the pack; no build-generated movie constants left in standalone build | [ ] |
 | R4 | Bring up read-only LittleFS and the active-pack loader | Reuse tracker mount/reader and Minespclone flash primitives; explicit partition layout, validated placement, working cold boot from a preprovisioned pack; no erase/write by default | [~] host preflight, read-only device and integrated emulator boot; physical validation open |
-| R5 | Implement safe content activation | Dedicated, opted-in managed cache; validate source before erase, verify copied bytes, commit last, recover after interrupted updates; no touch outside approved regions | [ ] |
+| R5 | Implement safe content activation | Dedicated, opted-in managed cache; validate source before erase, verify copied bytes, commit last, recover after interrupted updates; no touch outside approved regions | [~] host and espemu, opt-in with `MOVIE_COPY=1`; real boards open |
 | R6 | Prove standalone device playback | Boot one unchanged firmware per display profile with two distinct movie packages, including new artwork and music; host/emulator parity and physical board tests; no filesystem work in frame/audio loops | [ ] |
 | R7 | TLFS Studio export and board workflow | Export playback package without Xtensa toolchain, show compatibility/size issues, documented LittleFS uploader, preview and select/reload while stopped; USB integration only after safe upload tests | [ ] |
 | R8 | Generalize the demo engine | Reusable effect/layer registry, configurable story behavior and optional full-colour pack path; add new demo examples and capabilities without changing old packages | [ ] |
@@ -186,6 +186,14 @@ The ILI9341 trace also has 1,494 scene timestamp reversals (max 130 ms), kept as
 True full-colour TFT playback, ESP32/SD card backends, arbitrary live scripts from packages, over-the-air updates, editing a playback binary, and uninterrupted hot-swapping of content are not v1 requirements. Measure and choose any larger/streamed pack design separately if the mapped-window limit is reached.
 
 Update this file as each milestone passes, with WITA date/time, commit/PR, test results and known hardware gaps. Until then the roadmap is a proposal rather than a claim of working support.
+
+### Colour movies, slim movies and a player that takes a new folder (1 January 2027 WITA)
+
+- **Colour (C1–C2 of [color-movie.md](docs/color-movie.md), with RGBA palettes instead of the proposed RGB332):** required feature bit 0. The ST7735 strip renderer now runs from a movie, too. Host: Peek! and the Overture, grey and colour, from C and from a movie, are the same picture for picture and sample for sample.
+- **Slim movies:** a movie leaves out the pictures of the engine that its show never uses. Peek! in colour: 919,968 bytes to 300,252; the Overture 799,932 to 745,116, of 782,336.
+- **R5 on the chip, opt-in (`MOVIE_COPY=1`):** `loader/tlfs-device.c` runs `loader/stage-model.c` with ROM erase and program calls that `player/boot.c` limits to the cache slot. The complete checker (`movie_check_source`) reads the folder before anything is erased. Sectors that already hold the right bytes stay. Host: every cut point for a new movie and for a one-byte edit. espemu: empty chip, unchanged start, another show in the folder, one word of the story changed (12 KB rewritten), and power lost in the middle of a copy.
+- **`./movie.sh`** makes the folder, and the player with `--player`: 242 KB for the ST7735 in colour, 212 KB for the SSD1306. The default builds do not change; the grey ones are byte for byte the same.
+- Open: real boards, a picture on the screen while it copies, ILI9341 with double artwork, choosing between several shows, one file per picture, and the export in TLFS Studio.
 
 ### R4 host preflight foundation (29 December 2026 WITA)
 

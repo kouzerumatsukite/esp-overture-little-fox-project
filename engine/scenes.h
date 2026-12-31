@@ -33,7 +33,7 @@ typedef struct {
 #ifndef ST_FAST_SPANS
 #define ST_FAST_SPANS 1
 #endif
-#define ST_STRIPS (COLOR_ART && TFT == 2 && !MOVIE)
+#define ST_STRIPS (COLOR_ART && TFT == 2)
 #define SCENE_STRIPS (DOUBLE_ART || ST_STRIPS)
 #define CAMERA_STRIPS (ILI_FULLSCREEN || ST_STRIPS)
 #if SCENE_STRIPS

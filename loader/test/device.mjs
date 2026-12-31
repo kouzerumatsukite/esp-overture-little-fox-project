@@ -20,8 +20,9 @@ const crcTable = Array.from({length: 256}, (_, n) => { let c = n; for (let k = 0
 const crc32 = (bytes, zeroAt = -8) => { let c = 0xffffffff; bytes.forEach((b, i) => { c = crcTable[(c ^ (i >= zeroAt && i < zeroAt + 4 ? 0 : b)) & 255] ^ (c >>> 8); }); return (c ^ 0xffffffff) >>> 0; };
 const TAGS = [['META', 64, 1], ['ARTS', 24, 0], ['PART', 20, 0], ['ROLE', 16, 0], ['WRLD', 32, 1], ['TIME', 32, 1], ['STRY', 64, 1], ['SCEN', 96, 0], ['PLAY', 32, 0], ['SONG', 8, 0]];
 const tag = s => s.charCodeAt(0) | s.charCodeAt(1) << 8 | s.charCodeAt(2) << 16 | s.charCodeAt(3) << 24;
-function movie(seed, {padding = 0, bump = '', features = [0, 0]} = {}) {
-  const sections = TAGS.map(([name, stride, records], i) => {
+function movie(seed, {padding = 0, bump = '', features = [0, 0], strides = {}} = {}) {
+  const sections = TAGS.map(([name, grey, records], i) => {
+    const stride = strides[name] ?? grey;
     const bytes = new Uint8Array(16 + stride * records + (name === 'ARTS' ? padding : 0));
     const v = new DataView(bytes.buffer);
     v.setUint32(0, 1, true); v.setUint32(4, stride, true); v.setUint32(8, records, true);
@@ -44,8 +45,10 @@ function movie(seed, {padding = 0, bump = '', features = [0, 0]} = {}) {
 const one = put('one.tlfsmovie', movie(1)), two = put('two.tlfsmovie', movie(2));
 const flipped = movie(1); flipped[64 + 10 * 24 + 16 + 10] ^= 1; const damaged = put('damaged.tlfsmovie', flipped);   // a section CRC no longer holds
 const notMovie = put('junk.bin', new Uint8Array(4096).map((_, i) => i * 7)), odd = put('odd.bin', new Uint8Array(6)), empty = put('empty.bin', new Uint8Array(0));
-// Both feature masks must stay zero in draft v1.0 (issue 16), the required and the advisory one.
-const needs = put('needs.tlfsmovie', movie(1, {features: [1, 0]})), offers = put('offers.tlfsmovie', movie(1, {features: [0, 1]}));
+// Unknown feature bits are refused, the required and the advisory ones (issue 16). Bit 0 of the required ones is artwork in
+// colour, whose pictures and parts have longer records: with the records of a grey movie it is refused, too.
+const needs = put('needs.tlfsmovie', movie(1, {features: [2, 0]})), color = put('color.tlfsmovie', movie(1, {features: [1, 0], strides: {ARTS: 28, PART: 28}})),
+  mixed = put('mixed.tlfsmovie', movie(1, {features: [1, 0]})), offers = put('offers.tlfsmovie', movie(1, {features: [0, 1]}));
 const huge = put('huge.tlfsmovie', movie(3, {padding: 790000}));             // a valid movie that is bigger than the slot
 const real = process.env.TLFS_MOVIE;
 
@@ -103,6 +106,8 @@ for (const [what, file, want] of [['damaged', damaged, F.CHECKSUM], ['not a movi
   expect('file ' + what + ', cache stays', run(image('--file', file, '--cache', one, '--unchecked')), {state: S.SOURCE_BAD, file: want, cache: C.OK});
   expect('file ' + what + ', no cache', run(image('--file', file, '--no-cache', '--unchecked')), {state: S.NONE, file: want});
 }
+expect('a movie in colour', run(image('--file', color)), {state: S.READY, file: F.VALID, cache: C.OK});
+expect('colour flag, grey records', run(image('--file', mixed, '--cache', one, '--unchecked')), {state: S.SOURCE_BAD, file: F.DIRECTORY, cache: C.OK});
 expect('damaged movie in the cache', run(image('--file', one, '--cache', damaged, '--unchecked')), {state: S.NONE, file: F.VALID, cache: C.CONTENT, movie_at: 0});
 expect('uncommitted cache', run(image('--file', one, '--uncommitted')), {state: S.NONE, cache: C.UNCOMMITTED});
 // Another geometry is not guessed at: an 8 KiB-block LittleFS (the Arduino core's) does not mount.

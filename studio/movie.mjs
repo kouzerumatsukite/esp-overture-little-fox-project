@@ -10,6 +10,7 @@ export const SECTIONS = [
   ['SCEN', 96, true], ['PLAY', 32, true], ['SONG', 8, true], ['CUES', 12, false],
 ];
 export const tagWord = t => (t.charCodeAt(0) | t.charCodeAt(1) << 8 | t.charCodeAt(2) << 16 | t.charCodeAt(3) << 24) >>> 0;
+export const FEATURE_RGBA = 1;                           // required_features, bit 0: pictures and parts have RGBA8888 palettes, one byte a dot
 export const ROLE_NONE = 0, ROLE_ART = 1, ROLE_PART = 2, ROLE_WORDS = 3;
 
 const TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1; t[n] = c >>> 0; } return t; })();

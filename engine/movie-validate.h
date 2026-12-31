@@ -134,7 +134,12 @@ static int valid_scene(In *m, const Sec *s, uint32_t r, uint32_t arts) {   // r:
   // uint16_t; Overture's logical canvas is uint8_t even on the TFT targets.
   static const uint8_t strides[] = {4, 20, 4, 4, 4, 44, 8, 20, 4};
   for (uint32_t i = 0; i < 9; ++i) if (!inside(s, A[2*i], A[2*i+1], strides[i])) return NO;
-  if (A[18] || A[19] || A[20] > 255u || !A[21] || A[21] > 16u || A[22] > 1u ||
+#if COLOR_ART
+  if (A[18] ? !A[19] || A[19] > 256u || !inside(s, A[18], A[19], 4u) || m->bytes - A[18] < 1024u : A[19]) return NO;   // RGB565, a word each
+#else
+  if (A[18] || A[19]) return NO;
+#endif
+  if (A[20] > 255u || !A[21] || A[21] > 16u || A[22] > 1u ||
       A[5] % 4u || A[9] < F(r, 12)) return NO;
   for (uint32_t i = 0, p = A[2]; i < A[3]; ++i, p += 20u) {
     const uint32_t p1 = F(p, 1), p2 = F(p, 2);
@@ -214,6 +219,11 @@ static int valid_text(In *m, const Sec *s, uint32_t off, uint32_t lo, uint32_t h
 typedef struct { In *m; uint32_t at; } SongIn;          // one ESPTB container, as the tracker's validator reads it
 static int read_song(void *ctx, uint32_t i, uint32_t *out) { SongIn *g = ctx; *out = rd(g->m, g->at + 4u * i); return !g->m->failed; }
 
+#if COLOR_ART
+// 256 words of colours, as many as a byte can choose, whatever the picture needs: no texel can then read outside the movie.
+static int valid_palette(const In *m, const Sec *s, uint32_t off) { return !off || (inside(s, off, 1u, 4u) && m->bytes - off >= 1024u); }
+#endif
+
 // Every check, in the order of the file's meaning. Returns MOVIE_OK and fills L, or a code and leaves L half-made.
 static uint32_t check(In *m, Layout *L) {
   const uint32_t bytes = m->bytes;
@@ -223,7 +233,7 @@ static uint32_t check(In *m, Layout *L) {
   if (h[0] != MOVIE_MAGIC) return BAD(MOVIE_BAD_MAGIC);
   if ((h[1] & 0xFFFFu) != MOVIE_MAJOR || (h[1] >> 16) > MOVIE_MINOR) return BAD(MOVIE_BAD_VERSION);
   if (h[2] != MOVIE_HEADER_BYTES || h[3] != bytes || h[4] != MOVIE_HEADER_BYTES || h[6] != MOVIE_DIR_STRIDE || !h[5] || h[5] > MOVIE_DIR_MAX ||
-      h[7] || h[8] || h[9] != W || h[10] != H || h[12] != 256u || h[14] || h[15]) return BAD(MOVIE_BAD_HEADER);
+      h[7] != MOVIE_FEATURES || h[8] || h[9] != W || h[10] != H || h[12] != 256u || h[14] || h[15]) return BAD(MOVIE_BAD_HEADER);
   if (crc32_in(m, 0, bytes, 52u) != h[13]) return BAD(MOVIE_BAD_CHECKSUM);
   m->sections = h[5];
   uint32_t last = MOVIE_HEADER_BYTES + m->sections * MOVIE_DIR_STRIDE;
@@ -245,7 +255,7 @@ static uint32_t check(In *m, Layout *L) {
     last = at + n;
   }
   uint32_t e;
-  if ((e = find(m, MOVIE_TAG('M','E','T','A'), 64u, &L->meta)) || (e = find(m, MOVIE_TAG('A','R','T','S'), 24u, &L->arts)) || (e = find(m, MOVIE_TAG('P','A','R','T'), 20u, &L->part)) ||
+  if ((e = find(m, MOVIE_TAG('M','E','T','A'), 64u, &L->meta)) || (e = find(m, MOVIE_TAG('A','R','T','S'), sizeof(Art), &L->arts)) || (e = find(m, MOVIE_TAG('P','A','R','T'), sizeof(Part), &L->part)) ||
       (e = find(m, MOVIE_TAG('R','O','L','E'), 16u, &L->role)) || (e = find(m, MOVIE_TAG('W','R','L','D'), 32u, &L->wrld)) || (e = find(m, MOVIE_TAG('T','I','M','E'), 32u, &L->time)) ||
       (e = find(m, MOVIE_TAG('S','T','R','Y'), 64u, &L->stry)) || (e = find(m, MOVIE_TAG('S','C','E','N'), 96u, &L->scen)) || (e = find(m, MOVIE_TAG('P','L','A','Y'), 32u, &L->play)) ||
       (e = find(m, MOVIE_TAG('S','O','N','G'), 8u, &L->song))) return e == MOVIE_MISSING_SECTION ? BAD(e) : e;
@@ -258,10 +268,19 @@ static uint32_t check(In *m, Layout *L) {
   for (uint32_t i = 0; i < arts->count; ++i) {
     const uint32_t a = rec(arts, i), aw = F(a, 3), ah = F(a, 4), frames = F(a, 5), abytes = F(a, 1);
     if (!aw || !ah || !frames || aw > 4096u || ah > 4096u || frames > 4096u || !inside(arts, F(a, 2), frames * 3u, 4u) || !inside(arts, F(a, 0), abytes / 4u + (abytes % 4u != 0), 4u) || !valid_art(m, a)) return BAD(MOVIE_BAD_RECORD);
+#if COLOR_ART
+    if (!valid_palette(m, arts, F(a, 6))) return BAD(MOVIE_BAD_RECORD);
+#endif
   }
   for (uint32_t i = 0; i < part->count; ++i) {
     const uint32_t p = rec(part, i); const int32_t pw = (int32_t)F(p, 3), ph = (int32_t)F(p, 4);
-    if (pw < 0 || ph < 0 || pw > 255 || ph > 255 || !signed_range(F(p, 1), -4096, 4096) || !signed_range(F(p, 2), -4096, 4096) || (pw && ph && !inside(part, F(p, 0), ((uint32_t)(pw * ph) + 3u) / 4u, 4u))) return BAD(MOVIE_BAD_RECORD);
+#if COLOR_ART
+    const uint32_t twice = F(p, 6) ? 2u : 1u;             // his picture, then hers
+    if (!valid_palette(m, part, F(p, 5)) || !valid_palette(m, part, F(p, 6))) return BAD(MOVIE_BAD_RECORD);
+#else
+    const uint32_t twice = 1u;
+#endif
+    if (pw < 0 || ph < 0 || pw > 255 || ph > 255 || !signed_range(F(p, 1), -4096, 4096) || !signed_range(F(p, 2), -4096, 4096) || (pw && ph && !inside(part, F(p, 0), ((uint32_t)(pw * ph) * twice + 3u) / 4u, 4u))) return BAD(MOVIE_BAD_RECORD);
   }
   if (role->count < MOVIE_ROLE_COUNT) return BAD(MOVIE_BAD_ROLE);
   for (uint32_t i = 0; i < role->count; ++i) if (F(rec(role, i), 3)) return BAD(MOVIE_BAD_RECORD);
@@ -352,13 +371,14 @@ static uint32_t check(In *m, Layout *L) {
   for (uint32_t i = 1; i < MOVIE_ROLE_COUNT; ++i) {      // every role that the firmware knows, of the kind it expects
     if (!kinds[i]) continue;
     const uint32_t r = rec(role, i), kind = F(r, 0), index = F(r, 1), count = F(r, 2);
+    if (kind == MOVIE_ROLE_NONE && !index && !count) continue;   // left out: this show never draws it
     if (kind != kinds[i]) return BAD(MOVIE_BAD_ROLE);
     if (kind == MOVIE_ROLE_ART && (index >= arts->count || F(rec(arts, index), 5) < minimum[i])) return BAD(MOVIE_BAD_ROLE);
     if (kind == MOVIE_ROLE_PART && (!count || count < minimum[i] || count > 255u || index >= part->count || count > part->count - index)) return BAD(MOVIE_BAD_ROLE);
     if (kind == MOVIE_ROLE_WORDS && (!count || count < minimum[i] || !inside(role, index, count, 4u))) return BAD(MOVIE_BAD_ROLE);
   }
   // Frames of the picture of a role (validated above as a picture).
-#define ROLE_FRAMES(id) F(rec(arts, F(rec(role, id), 1)), 5)
+#define ROLE_FRAMES(id) (F(rec(role, id), 0) ? F(rec(arts, F(rec(role, id), 1)), 5) : 0u)   // 0 if the movie left it out
   // ---- The world, time and story ----
   uint32_t q[8], t[8], s[16], mt[16];
   for (uint32_t i = 0; i < 8u; ++i) { q[i] = F(rec(wrld, 0), i); t[i] = F(rec(time, 0), i); }
@@ -367,7 +387,7 @@ static uint32_t check(In *m, Layout *L) {
       q[7] != q[0] * 8u || !inside(wrld, q[6], q[7], 4u)) return BAD(MOVIE_BAD_RECORD);
   for (uint32_t i = 0; i < q[5]; ++i) if (F(q[4], i * 3u) >= arts->count) return BAD(MOVIE_BAD_RECORD);
   const uint32_t tiles = ROLE_FRAMES(ROLE_tiles);
-  for (uint32_t i = 0; i < q[3]; ++i) if (pbyte(m, q[2], i) > tiles) return BAD(MOVIE_BAD_RECORD);
+  if (tiles) for (uint32_t i = 0; i < q[3]; ++i) if (pbyte(m, q[2], i) > tiles) return BAD(MOVIE_BAD_RECORD);   // no tiles: a show that never shows the world
   if (t[5] || t[6] || t[7]) return BAD(MOVIE_BAD_RECORD);
   if (!t[0] || t[0] > 60000u || !t[1] || !inside(time, t[2], (t[0] + 2u) / 2u, 4u) || !inside(time, t[3], t[4], 16u)) return BAD(MOVIE_BAD_RECORD);
   for (uint32_t i = 12; i < 16; ++i) if (s[i]) return BAD(MOVIE_BAD_RECORD);

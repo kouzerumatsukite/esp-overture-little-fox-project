@@ -48,9 +48,10 @@ TlfsSourceResult tlfs_source_probe(const TlfsSource *s, uint32_t max_bytes,
   uint32_t count=le(p+20), checksum=le(p+52), crc;
   if (le(p)!=TAG('T','L','F','M') || le(p+4)!=1u || le(p+8)!=HEADER ||
       le(p+12)!=s->bytes || le(p+16)!=HEADER || !count ||
-      count>TLFS_SOURCE_MAX_SECTIONS || le(p+24)!=ENTRY || le(p+28) || le(p+32) ||
+      count>TLFS_SOURCE_MAX_SECTIONS || le(p+24)!=ENTRY || le(p+28)>1u || le(p+32) ||
       le(p+36)!=128u || le(p+40)!=48u || le(p+48)!=256u ||
       le(p+56) || le(p+60)) return TLFS_SOURCE_HEADER;
+  const uint32_t color=le(p+28);               // MOVIE_FEATURE_RGBA: pictures and parts have palettes
   uint32_t last=HEADER+count*ENTRY, seen=0, tags[TLFS_SOURCE_MAX_SECTIONS];
   if (last>s->bytes) return TLFS_SOURCE_DIRECTORY;
   for (uint32_t i=0; i<count; ++i) {
@@ -68,9 +69,10 @@ TlfsSourceResult tlfs_source_probe(const TlfsSource *s, uint32_t max_bytes,
     } else {
       if (flags != (k != 10u)) return TLFS_SOURCE_DIRECTORY; // known required tags, CUES optional
       seen |= 1u<<k;
+      const uint32_t stride=color && (k==1 || k==2) ? 28u : known[k].stride;
       if (!read_exact(s,off,p,PREFIX)) return TLFS_SOURCE_IO;
-      if (le(p)!=1u || le(p+4)!=known[k].stride || le(p+8)!=records ||
-          (records && (le(p+12)!=off+PREFIX || records>(n-PREFIX)/known[k].stride)))
+      if (le(p)!=1u || le(p+4)!=stride || le(p+8)!=records ||
+          (records && (le(p+12)!=off+PREFIX || records>(n-PREFIX)/stride)))
         return TLFS_SOURCE_DIRECTORY;
       if ((k==0 || k==4 || k==5 || k==6) && records!=1u)
         return TLFS_SOURCE_DIRECTORY;

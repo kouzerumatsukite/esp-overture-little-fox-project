@@ -35,7 +35,7 @@ static Sync notes[NOTES], now;                          // now = the block rende
 #if FS_MOVIE
 // LittleFS only borrows this storage before audio/display start. Clear it
 // after unmounting; the renderer then owns exactly the original pixel buffer.
-static union { uint32_t work[(W * H)/4u]; uint8_t pixels[W * H]; } boot_picture;
+static union { uint32_t work[PICTURE_WORDS]; DemoPixel pixels[W * H]; } boot_picture;
 #define px boot_picture.pixels
 #else
 static DemoPixel px[W * H] __attribute__((aligned(4)));

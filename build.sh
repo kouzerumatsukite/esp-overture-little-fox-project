@@ -16,15 +16,15 @@ if [[ ${COLOR_ART:-0} = 1 && ${TFT:-} = st7735 && $ST_RGBA = 0 && ${PC:-0} != 1 
   default_palette=3
 fi
 export ST_PALETTE="${ST_PALETTE:-$default_palette}"
-if [[ $ST_PALETTE != 0 && ( $ST_PALETTE != [123] || $ST_RGBA != 0 || ${TFT:-} != st7735 || ${PC:-0} != 0 ) ]]; then
-  echo "ST_PALETTE=1, 2 or 3 needs a compiled ST7735 build without ST_RGBA" >&2; exit 2
+if [[ $ST_PALETTE != 0 && ( $ST_PALETTE != [123] || $ST_RGBA != 0 || ( ${TFT:-} != st7735 && ! ( ${PC:-0} = 1 && $ST_PALETTE = 3 ) ) ) ]]; then
+  echo "ST_PALETTE=1, 2 or 3 needs a compiled ST7735 build without ST_RGBA (or PC=1 with ST_PALETTE=3)" >&2; exit 2
 fi
 export COLOR_ART="${COLOR_ART:-$((ST_RGBA || ST_PALETTE))}"
 if [[ $ST_PALETTE != 0 && $COLOR_ART != 1 ]]; then echo "ST_PALETTE requires COLOR_ART=1" >&2; exit 2; fi
 if [[ $ST_RGBA = 1 && $COLOR_ART != 1 ]]; then echo "ST_RGBA requires COLOR_ART=1" >&2; exit 2; fi
 [[ "$COLOR_ART" = 0 || "$COLOR_ART" = 1 ]] || { echo "COLOR_ART must be 0 or 1" >&2; exit 2; }
 if [ "$COLOR_ART" = 1 ]; then
-  [[ "${MOVIE:-0}" = 0 ]] || { echo "Color prototype supports compiled content only" >&2; exit 2; }
+  [[ "${MOVIE:-0}" = 0 || $ST_PALETTE = 3 ]] || { echo "A movie in colour needs TFT=st7735, or PC=1 ST_PALETTE=3" >&2; exit 2; }
   [[ "${PC:-0}" = 1 || "${TFT:-}" = st7735 || "${TFT:-}" = ili9341 ]] || { echo "COLOR_ART=1 needs PC=1 or a TFT" >&2; exit 2; }
   export TFT_COLOR=1
 fi
@@ -53,6 +53,8 @@ if [[ $DOUBLE_ART = 1 ]]; then export ART_PALETTE=3; fi
 cache="${CACHE_MOVIE:-0}"
 fs_movie="${FS_MOVIE:-0}"
 [[ "$fs_movie" = 0 || "$fs_movie" = 1 ]] || { echo "FS_MOVIE must be 0 or 1" >&2; exit 2; }
+movie_copy="${MOVIE_COPY:-0}"                              # the player copies a new movie from LittleFS into its cache
+[[ "$movie_copy" = 0 || ( "$movie_copy" = 1 && "$fs_movie" = 1 ) ]] || { echo "MOVIE_COPY=1 needs FS_MOVIE=1" >&2; exit 2; }
 if [ "$fs_movie" = 1 ] && [ "$cache" != 1 ]; then echo "FS_MOVIE=1 needs CACHE_MOVIE=1" >&2; exit 2; fi
 [[ "$cache" = 0 || "$cache" = 1 ]] || { echo "CACHE_MOVIE must be 0 or 1" >&2; exit 2; }
 if [ "$cache" = 1 ]; then
@@ -96,11 +98,12 @@ if [ "$movie" = 1 ]; then                                # the show as content: 
   if [[ -z "$prepared" ]]; then EMPTY_CATALOG=1 node "$here/music/song-to-c.mjs" "$out/player" >/dev/null; fi
   content=("$out/tables.c" "$out/player/songs.c" "$engine/movie.c" "$src/esptb.c")
   if [ "$cache" = 1 ]; then
-    if [[ -z "$prepared" ]]; then node "$here/studio/export-movie.mjs" "$out"; fi
+    if [[ -z "$prepared" ]]; then node "$here/studio/export-movie.mjs" "$out" --any-size; fi   # beside the player, which carries no movie
     content+=("$engine"/{tlfs-source,tlfs-cache,tlfs-boot}.c)
     if [ "$fs_movie" = 1 ]; then content+=("$here"/loader/tlfs-device.c "$here"/loader/littlefs/{lfs,lfs_util}.c); fi
+    if [ "$movie_copy" = 1 ]; then content+=("$here"/loader/stage-model.c); fi
   else
-    if [[ -z "$prepared" ]]; then node "$here/studio/export-movie.mjs" "$out" --c "$out/movie_pack.c"; fi
+    if [[ -z "$prepared" ]]; then node "$here/studio/export-movie.mjs" "$out" --c "$out/movie_pack.c" $([ "${PC:-0}" != 1 ] || echo --any-size); fi
     content=("$out"/{tables,movie_pack}.c "$out/player/songs.c" "$engine/movie.c" "$src/esptb.c")
   fi
 else content=("$out"/{art,songs,story,studio,cues}.c); fi
@@ -134,7 +137,7 @@ hot_audio="${HOT_AUDIO_POLL:-$((stage && art_cache==256))}"
 [[ "$art_cache" != 512 || "$hot_audio" = 0 ]] || { echo "512-byte stage lines leave insufficient IRAM for HOT_AUDIO_POLL" >&2; exit 2; }
 filters=(-DILI_LEGACY_FIELDS="$legacy_fields" -DST_WORD_SPANS="${ST_WORD_SPANS:-2}" -DST_BATCH_STRIPS="${ST_BATCH_STRIPS:-1}" -DST_FAST_SPANS="${ST_FAST_SPANS:-1}" -DST_CLASSIC="${ST_CLASSIC:-0}" -DILI_INTERLACE="${ILI_INTERLACE:-0}" -DST_FULLSCREEN="${ST_FULLSCREEN:-0}" -DST_INTERLACE="${ST_INTERLACE:-0}" -DST_VIEW_X="${ST_VIEW_X:-34}" -DHOT_AUDIO_POLL="$hot_audio" -DART_CACHE_BYTES="$art_cache" -DART_BATCH_READ="${ART_BATCH_READ:-1}" -DBAYER_RAM="${BAYER_RAM:-1}" -DPDM_HOT_CACHE="${PDM_HOT_CACHE:-0}" -DILI_FAST_SPANS="$ili_spans" -DILI_PAIR_SPANS="$ili_pair" -DILI_WRAP_SPANS="$ili_wrap" -DILI_BATCH_STRIPS="$ili_batch" -DILI_STAGE="$stage" -DINTERLACE="$interlace" -DILI_EXTENDED="$extended" -DILI_FULLSCREEN="$fullscreen" -DILI_VIEW_X="${ILI_VIEW_X:-32}" -DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
 if [ "${PC:-0}" = 1 ]; then
-  gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
+  gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -DMOVIE_TRACK -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
   exit
 fi
 cc="${XTENSA_CC:-xtensa-lx106-elf-gcc}"
@@ -149,14 +152,16 @@ esac
 if [ "$cache" = 1 ]; then
   bin="$top/tlfs-player${TFT:+-$TFT}.bin"
   if [ "$fs_movie" = 1 ]; then bin="$top/tlfs-fs-player${TFT:+-$TFT}.bin"; fi
+  if [ "$movie_copy" = 1 ]; then bin="$top/fox-player-${TFT:-ssd1306}.bin"; fi
   # Single candidate boundary comes from the layout header, not the movie.
   cache_end=$(awk '$2=="TLFS_LAYOUT_FW_END"{sub(/u$/,"",$3); print $3}' "$engine/tlfs-layout.h")
   [[ "$cache_end" =~ ^0x[0-9a-fA-F]+$ ]] || exit 2
 fi
 flags=(-O2 -std=gnu11 -Wall -Wextra -mlongcalls -mtext-section-literals -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns
   -ffunction-sections -fdata-sections -I"$demo" -I"$engine" -I"$src" -I"$out" -I"$here/studio/code"
-  -DMOVIE="$movie" -DCACHE_MOVIE="$cache" -DFS_MOVIE="$fs_movie" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
+  -DMOVIE="$movie" -DCACHE_MOVIE="$cache" -DFS_MOVIE="$fs_movie" -DMOVIE_COPY="$movie_copy" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
 if [ "$fs_movie" = 1 ]; then
+  [ "$movie_copy" = 0 ] || flags+=(-DTLFS_DEVICE_PATH='"/show"')     # one folder, one show
   flags+=(-I"$here/loader" -DLFS_READONLY -DLFS_NO_MALLOC -DLFS_NO_DEBUG -DLFS_NO_WARN -DLFS_NO_ERROR -DLFS_NO_ASSERT)
 fi
 objects=()
@@ -187,7 +192,7 @@ fi
 node -e '
 const fs = require("fs"), [a, b, out] = process.argv.slice(1), image = Buffer.alloc(0x10000 + fs.statSync(b).size, 255);
 fs.readFileSync(a).copy(image); fs.readFileSync(b).copy(image, 0x10000); fs.writeFileSync(out, image);
-console.log("\n" + out + "  " + (image.length / 1024).toFixed(0) + " KB" + (process.env.CACHE_MOVIE === "1" ? ", experimental emulator-only firmware" : ", flash it at 0x0"));' "$out/demo-0x00000.bin" "$out/demo-0x10000.bin" "$bin"
+console.log("\n" + out + "  " + (image.length / 1024).toFixed(0) + " KB" + (process.env.CACHE_MOVIE === "1" ? ", experimental, tried in the emulator only" : ", flash it at 0x0"));' "$out/demo-0x00000.bin" "$out/demo-0x10000.bin" "$bin"
 if [[ $DOUBLE_ART = 1 || $ST_RGBA = 1 ]]; then
   bank="$out/double.bin"
   if [[ $ST_RGBA = 1 ]]; then bank="$out/rgba.bin"; fi

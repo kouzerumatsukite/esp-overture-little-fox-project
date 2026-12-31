@@ -65,7 +65,7 @@ typedef struct { const uint32_t *data; uint32_t at, wide; int32_t from;
 #endif
 } Row;
 #if COLOR_ART
-#define ROW_PAL(a) , (a)->palette
+#define ROW_PAL(a) , ART_PAL(a)
 #else
 #define ROW_PAL(a)
 #endif
@@ -163,7 +163,7 @@ static Span seen(int32_t at_, int32_t many, int32_t move, int32_t end) {
 static inline uint32_t part_texel(const Part *p,uint32_t c,uint32_t low,uint32_t high,int her) {
 #if COLOR_ART
   (void)low;(void)high;
-  return color_texel(c,her&&p->her?p->her:p->palette);
+  return color_texel(c,her&&p->her?PART_HER(p):PART_PAL(p));
 #else
   (void)p;(void)her;
   const uint32_t l=c&15u;
@@ -1185,7 +1185,7 @@ static void night_ground(DemoPixel *px, int32_t way_, int32_t y, int32_t light) 
   REQUIRE_CANVAS(); // direct RGBA ground has no byte palette
 #endif
   uint8_t *map=recording ? record_map(GROUND_MAP,light) : 0;
-  if (recording && (!map || !ART(ground)->palette || color_texel(0,ART(ground)->palette))) { demo_fallback(); return; }
+  if (recording && (!map || !ART(ground)->palette || color_texel(0,ART_PAL(ART(ground))))) { demo_fallback(); return; }
 #endif
 #else
 #if DOUBLE_ART && ILI_EXTENDED
@@ -1193,7 +1193,7 @@ static void night_ground(DemoPixel *px, int32_t way_, int32_t y, int32_t light) 
 #endif
 #if DOUBLE_ART
   uint8_t *map=recording ? record_map(GROUND_MAP,light) : 0;
-  if (recording && (!map || ART(ground)->palette[0])) { demo_fallback(); return; }
+  if (recording && (!map || ART_PAL(ART(ground))[0])) { demo_fallback(); return; }
 #endif
 #endif
   HI(hi_clip(0, -99, W, H); hi_group(light); for (int32_t i = eye.left; i < eye.right; ++i) {

@@ -205,6 +205,36 @@ int main(int argc,char **argv) {
   reset(&f,initial); f.cut=ops; f.part=1; f.silent=1;
   assert(tlfs_stage_model(&t,&src,semantic,&gate,&w,&stats)==TLFS_STAGE_VERIFY && classify(&f,&old,&newer,&w)==0);
   printf("R5 host model: %u write/erase cut points x 3, %u flash and %u source read failures, retries, silent failures and zero-write reuse passed\n",ops,reads,source_reads);
+  // One byte of a movie edited: only the sectors that it changes are written (the byte, and the two checksums at the
+  // start), and a cut at any point is repaired by the next start all the same.
+  Mem before=fixture(4,12*SECTOR), after=fixture(4,12*SECTOR);
+  after.p[7*SECTOR+11]^=8;
+  for (unsigned i=0;i<10;++i) {
+    uint8_t *q=after.p+64+24*i;
+    const uint32_t at=(uint32_t)q[8]|(uint32_t)q[9]<<8|(uint32_t)q[10]<<16, n=(uint32_t)q[12]|(uint32_t)q[13]<<8|(uint32_t)q[14]<<16;
+    put(q+20,crc(after.p+at,n,UINT32_MAX));
+  }
+  put(after.p+52,crc(after.p,after.n,52));
+  TlfsSource was={&before,mr,before.n}, edited={&after,mr,after.n};
+  uint8_t *held=malloc(FLASH); assert(held);
+  gate.expected=&before; reset(&f,initial);
+  assert(tlfs_stage_model(&t,&was,semantic,&gate,&w,&stats)==TLFS_STAGE_OK);
+  memcpy(held,f.mem.p,FLASH); gate.expected=&after; reset(&f,held);
+  assert(tlfs_stage_model(&t,&edited,semantic,&gate,&w,&stats)==TLFS_STAGE_OK);
+  assert(stats.erased==3 && stats.kept==(after.n+SECTOR-1)/SECTOR-2 && classify(&f,&before,&after,&w)==2);
+  const unsigned few=f.ops;
+  for (unsigned op=1;op<=few;++op) for (unsigned part=0;part<3;++part) {
+    reset(&f,held); f.cut=op; f.part=part;
+    assert(tlfs_stage_model(&t,&edited,semantic,&gate,&w,&stats)!=TLFS_STAGE_OK);
+    const int state=classify(&f,&before,&after,&w);
+    if (state==1) assert(op==1);
+    if (state==2) assert(op==few && part==2);
+    f.cut=0;
+    assert(tlfs_stage_model(&t,&edited,semantic,&gate,&w,&stats)==(state==2?TLFS_STAGE_REUSED:TLFS_STAGE_OK));
+    assert(classify(&f,&before,&after,&w)==2);
+  }
+  printf("One byte edited: 3 of %u sectors rewritten, %u cut points x 3 passed\n",(after.n+SECTOR-1)/SECTOR+1,few);
+  free(held); free(before.p); free(after.p); gate.expected=&newer;
   // Full slot and first out-of-range byte count; no write to the neighboring
   // reserved region or LittleFS. Exercise the upper address rather than
   // relying only on a small movie.

@@ -6,9 +6,9 @@ name: TLFS device loader (R4)
 on:
   push:
     branches: [main]
-    paths: ['loader/**', 'engine/tlfs-*', 'engine/movie.c', 'engine/movie-validate.h', 'studio/export-movie.mjs', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml', '.github/workflows/prepare-tools.yml', '.github/actions/restore-tlfs-tools/**', 'workshop/ci/**']
+    paths: ['loader/**', 'engine/tlfs-*', 'engine/movie*', 'engine/show.*', 'movie.sh', 'studio/export-movie.mjs', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml', '.github/workflows/prepare-tools.yml', '.github/actions/restore-tlfs-tools/**', 'workshop/ci/**']
   pull_request:
-    paths: ['loader/**', 'engine/tlfs-*', 'engine/movie.c', 'engine/movie-validate.h', 'studio/export-movie.mjs', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml', '.github/workflows/prepare-tools.yml', '.github/actions/restore-tlfs-tools/**', 'workshop/ci/**']
+    paths: ['loader/**', 'engine/tlfs-*', 'engine/movie*', 'engine/show.*', 'movie.sh', 'studio/export-movie.mjs', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml', '.github/workflows/prepare-tools.yml', '.github/actions/restore-tlfs-tools/**', 'workshop/ci/**']
   workflow_dispatch:
 
 permissions:
@@ -52,6 +52,18 @@ jobs:
           build/tlfs-stage-test build/overture/overture.tlfsmovie
           echo "The show as a folder for the chip (bytes per file):"
           node loader/tools/split-movie.mjs build/overture/overture.tlfsmovie "$RUNNER_TEMP/show-folder" && ls -l "$RUNNER_TEMP/show-folder"
+      - name: Movie folders of Peek! and the Overture, in colour and grey (movie.sh)
+        run: |
+          for tft in st7735 ""; do for show in studio/projects/peek.tlfs.json overture/studio/overture.fox.json; do
+            MOVIES_DIR="$PWD/build/movies-${tft:-grey}" TFT=$tft ./movie.sh "$show"; done; done
+          git diff --exit-code -- overture/studio
+      - uses: actions/upload-artifact@v6
+        with:
+          name: movie-folders
+          path: |
+            build/movies-*/*/littlefs.bin
+          if-no-files-found: error
+          retention-days: 7
       - name: Prepare common generated content and read-only flash partitions
         run: |
           gcc -O2 -Iengine -Iloader loader/tools/provision.c engine/tlfs-source.c engine/tlfs-cache.c loader/littlefs/lfs.c loader/littlefs/lfs_util.c -o provision
@@ -105,6 +117,14 @@ jobs:
       - uses: ./.github/actions/restore-tlfs-tools
         with:
           emulator: "true"
+      - uses: actions/download-artifact@v5
+        with:
+          name: movie-folders
+          path: folders
+      - name: The colour player takes a new show from LittleFS, also after a power cut
+        run: |
+          MOVIES_DIR="$PWD/build/movies" ./movie.sh --player
+          node workshop/ci/movie-copy.mjs espemu/build/esp8266emu build/movies/fox-player-st7735.bin folders/movies-st7735/peek/littlefs.bin folders/movies-st7735/overture/littlefs.bin
       - name: Build the probe firmware
         run: |
           loader/build-probe.sh

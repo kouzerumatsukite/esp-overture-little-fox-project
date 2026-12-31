@@ -14,17 +14,16 @@ static void bind(uint32_t which, Now *w) {
 // The records of the movie, as engine/movie.c has checked them. Every field is a word.
 typedef struct { uint32_t w, h, zoom, ms, loops, follow_up; int32_t follow; uint32_t items, items_many, triggers, triggers_many, rigs, rigs_many, grounds, grounds_many,
   cam, cam_many, cues, cues_many, arts, arts_many, hooks, art, spare; } SceneRecord;
-typedef struct { uint32_t key, keys; int32_t what, on, trigger, depth, speed, start, letters, kind, repeats, leans, glides, glide, screen; } ItemRecord;
 typedef struct { uint32_t pixels, pixels_many, pics, pics_many, placed, placed_many, steps, steps_many, rig_from, rig_from_many, tiles, tiles_many, big, big_many,
   words, words_many, ends, ends_many, palette, palette_many; int32_t back, fine, halves; } ArtRecord;
 typedef struct { uint32_t cells, cells_many, kinds, kinds_many; int32_t w, h, layers, wide, up, down, side; } TilesRecord;
 typedef struct { uint32_t scene, fires, fires_many, again, ms; int32_t from, fit; uint32_t spare; } PlayedRecord;
-_Static_assert(sizeof(SceneRecord) == 96 && sizeof(ItemRecord) == 60 && sizeof(ArtRecord) == 92 && sizeof(TilesRecord) == 44 && sizeof(PlayedRecord) == 32, "records of the movie");
+_Static_assert(sizeof(SceneRecord) == 96 && sizeof(FoxItem) == 60 && sizeof(ArtRecord) == 92 && sizeof(TilesRecord) == 44 && sizeof(PlayedRecord) == 32, "records of the movie");
 _Static_assert(sizeof(FoxKey) == 52 && sizeof(FoxArgs) == 52 && sizeof(FoxCue) == 60 && sizeof(Fire) == 60 && sizeof(FoxColumn) == 12 && sizeof(FoxPic) == 20 &&
   sizeof(FoxBig) == 8 && sizeof(FoxWords) == 20, "fox_scene.h with FOX_WIDE: whole words, as in the movie");
 static struct {
   uint32_t which; const uint32_t *arts;
-  FoxScene scene; FoxArt art; FoxItem item[MOVIE_ITEMS]; FoxTrigger trigger[FOX_MAX_TRIGGERS]; FoxRig rig[MOVIE_RIGS]; FoxGround ground[MOVIE_GROUNDS]; FoxTiles tiles[MOVIE_TILES];
+  FoxScene scene; FoxArt art; FoxTrigger trigger[FOX_MAX_TRIGGERS]; FoxRig rig[MOVIE_RIGS]; FoxGround ground[MOVIE_GROUNDS]; FoxTiles tiles[MOVIE_TILES];
 } bound SPARE; // word-only, initialized by show_forget() after a successful movie_open()
 #ifdef __XTENSA__
 _Static_assert(sizeof(bound) % 4 == 0, "IRAM scene cache must be whole words");
@@ -39,11 +38,6 @@ static void bind_scene(uint32_t which) {                  // the pointers of fox
   if (bound.which == which) return;
   const SceneRecord *r = (const SceneRecord *)(const void *)(movie.scenes + which * 24u); FoxScene *s = &bound.scene;
   const ArtRecord *a = AT(ArtRecord, r->art); FoxArt *g = &bound.art;
-  for (uint32_t i = 0; i < r->items_many; ++i) {
-    const ItemRecord *q = AT(ItemRecord, r->items) + i; FoxItem *o = &bound.item[i];
-    o->key = AT(FoxKey, q->key); o->name = 0; o->text = 0; o->what = q->what; o->on = q->on; o->trigger = q->trigger; o->depth = q->depth; o->keys = (fox_u16)q->keys;
-    o->speed = q->speed; o->start = q->start; o->letters = q->letters; o->kind = q->kind; o->repeats = q->repeats; o->leans = q->leans; o->glides = q->glides; o->glide = q->glide; o->screen = q->screen;
-  }
   for (uint32_t i = 0; i < r->triggers_many; ++i) { const uint32_t *q = movie_words(r->triggers) + i * 14u; bound.trigger[i].name = 0; bound.trigger[i].hold = q[0]; words(&bound.trigger[i].is, q + 1, 13u); }
   for (uint32_t i = 0; i < r->rigs_many; ++i) { const uint32_t *q = movie_words(r->rigs) + i * 4u; FoxRig *o = &bound.rig[i]; o->name = 0; o->frames = (fox_u16)q[0]; o->fps = (fox_u16)q[1]; o->loop = (fox_u8)q[2]; o->feet = (fox_u16)q[3]; }
   for (uint32_t i = 0; i < r->grounds_many; ++i) { const uint32_t *q = movie_words(r->grounds) + i * 4u; FoxGround *o = &bound.ground[i]; o->column = AT(FoxColumn, q[0]); o->w = (fox_u16)q[2]; o->bottom = (int32_t)q[3]; }
@@ -56,7 +50,7 @@ static void bind_scene(uint32_t which) {                  // the pointers of fox
   g->back = a->back; g->fine = a->fine; g->halves = a->halves;
   s->w = (fox_u16)r->w; s->h = (fox_u16)r->h; s->zoom = (int32_t)r->zoom; s->ms = r->ms; s->loops = (fox_u8)r->loops; s->items = (fox_u8)r->items_many; s->triggers = (fox_u8)r->triggers_many;
   s->rigs = (fox_u8)r->rigs_many; s->cams = (fox_u8)r->cam_many; s->follow_up = (fox_u8)r->follow_up; s->follow = (fox_i16)r->follow;
-  s->item = bound.item; s->trigger = bound.trigger; s->rig = bound.rig; s->ground = bound.ground; s->cam = AT(FoxKey, r->cam); s->cue = r->cues_many ? AT(FoxCue, r->cues) : 0; s->cues = (fox_u16)r->cues_many;
+  s->item = AT(FoxItem, r->items); s->trigger = bound.trigger; s->rig = bound.rig; s->ground = bound.ground; s->cam = AT(FoxKey, r->cam); s->cue = r->cues_many ? AT(FoxCue, r->cues) : 0; s->cues = (fox_u16)r->cues_many;
   bound.arts = r->arts_many ? movie_words(r->arts) : 0; bound.which = which;
 }
 static void bind(uint32_t which, Now *w) {

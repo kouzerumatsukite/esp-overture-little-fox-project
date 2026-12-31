@@ -3,8 +3,9 @@
 // OUT is the folder of ./build.sh (build/overture): it reads only plain content there, never C. overture/gen.py writes OUT/movie/art.json
 // (pictures, parts, the world, the beats), studio/build.mjs OUT/movie/show.json (story, scenes, cues), music/song-of-show.mjs the songs.
 // The same inputs always give the same bytes. --c writes the movie as a C array too, for a firmware that carries its movie inside.
+// --roles FILE: the numbers of the roles that the show uses (host --roles FILE writes them after it has played it); all other pictures stay out.
 import fs from 'node:fs'; import path from 'node:path';
-import {Section, writeMovie, bytesToWords, halvesToWords, ROLE_ART, ROLE_PART, ROLE_WORDS, NONE} from './movie.mjs';
+import {Section, writeMovie, bytesToWords, halvesToWords, ROLE_ART, ROLE_PART, ROLE_WORDS, FEATURE_RGBA, NONE} from './movie.mjs';
 import {ROLES} from './movie-roles.mjs';
 import {songWords, bankWords} from '../music/esptb.mjs';
 import {readUnpacked, writeUnpacked} from './unpacked-movie.mjs';
@@ -12,9 +13,10 @@ import {readUnpacked, writeUnpacked} from './unpacked-movie.mjs';
 export const LIMITS = {items: 48, rigs: 16, grounds: 8, tiles: 8, triggers: 8, songs: 8, sfx: 3, ms: 3600000, textBytes: 256, keys: 65535, cameraKeys: 255, packBytes: 782336};   // what the player has room for, engine/movie.h
 
 const hex = v => typeof v === 'object' && v && 'hex' in v ? Buffer.from(v.hex, 'hex') : v;
-export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
-  if (art.color_art) throw Error('Color artwork requires the future color TLFM feature; compiled prototype only');
-  const S = {}; for (const [t, n] of [['META', 64], ['ARTS', 24], ['PART', 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12]]) S[t] = new Section(t, n);
+export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anySize} = {}) {
+  const color = art.color_art ?? 0;
+  if (color && color !== 3) throw Error('movie: a movie in colour needs artwork with RGBA palettes (COLOR_ART=1 ST_PALETTE=3)');
+  const S = {}; for (const [t, n] of [['META', 64], ['ARTS', color ? 28 : 24], ['PART', color ? 28 : 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12]]) S[t] = new Section(t, n);
   const fail = m => { throw Error('movie: ' + m); };
   // Limits of the current ESP8266 candidate profile, not arbitrary authoring limits.
   const duration = (n, where, allowZero = false) => {
@@ -87,19 +89,31 @@ export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
     count(p.fires.length, 0, LIMITS.keys, `play record ${i + 1} fires`);
   });
   // ---- Pictures: one record each, in the order of their names; the same bytes are kept once ----
+  // With a list of roles, only what the show uses goes in: those, what its scenes place by name, and what stands in the world if that is seen.
+  const wants = roles && new Set(roles), used = name => { const r = ROLES.find(q => q[1] === name); return !wants || !!r && wants.has(r[0]); };
+  const seen = !wants || used('tiles'), placed = new Set(show.scenes.flatMap(s => s.arts)), worldThings = seen ? art.world.things : [];
+  for (const [, , n] of worldThings) placed.add(n);
+  // 256 colours, whatever the picture needs: the checker then knows that no texel reads outside the movie
+  const palette = (section, p) => p ? section.put([...p, ...Array(256 - p.length).fill(0)]) : 0;
   const artIndex = new Map(), byName = new Map(art.arts.map(a => [a.name, a]));
   for (const a of art.arts) {
+    if (!used(a.name) && !placed.has(a.name)) continue;
     const q = a.same ? byName.get(a.same) : a; if (!q || q.same) fail(`${a.name} is the same as ${a.same}, which is not there`);
-    const data = hex(q.data); artIndex.set(a.name, S.ARTS.record([S.ARTS.put(bytesToWords(data)), data.length, S.ARTS.put(q.boxes), q.w, q.h, q.frames]));
+    const data = hex(q.data); artIndex.set(a.name, S.ARTS.record([S.ARTS.put(bytesToWords(data)), data.length, S.ARTS.put(q.boxes), q.w, q.h, q.frames, ...(color ? [palette(S.ARTS, q.palette)] : [])]));
   }
   const partFirst = new Map();
-  for (const p of art.parts) { partFirst.set(p.name, S.PART.records.length); for (const f of p.frames) S.PART.record(f ? [S.PART.put(bytesToWords(hex(f.data))), f.x, f.y, f.w, f.h] : [0, 0, 0, 0, 0]); }
+  for (const p of art.parts) {
+    if (!used(p.name)) continue;
+    const pals = color ? [palette(S.PART, p.palette), palette(S.PART, p.her)] : [];
+    partFirst.set(p.name, S.PART.records.length); for (const f of p.frames) S.PART.record(f ? [S.PART.put(bytesToWords(hex(f.data))), f.x, f.y, f.w, f.h, ...pals] : [0, 0, 0, 0, 0]);
+  }
   const words = new Map(art.joints.map(j => [j.name, j.words]));
-  // ---- Roles: what the code of the Overture draws by name. Every role of the firmware must be there ----
+  // ---- Roles: what the code of the Overture draws by name. Every role of the firmware must be there, or be left out on purpose ----
   const top = Math.max(...ROLES.map(r => r[0]));
   for (let id = 0; id <= top; id++) {
     const r = ROLES.find(q => q[0] === id); if (!r) { S.ROLE.record([0, 0, 0, 0]); continue; }
     const [, name, kind] = r;
+    if (!used(name)) { S.ROLE.record([0, 0, 0, 0]); continue; }
     if (kind === 'ART') { if (!artIndex.has(name)) fail(`the picture "${name}" is missing`); S.ROLE.record([ROLE_ART, artIndex.get(name), 1]); }
     else if (kind === 'PART') { const p = art.parts.find(q => q.name === name); if (!p) fail(`the parts "${name}" are missing`); S.ROLE.record([ROLE_PART, partFirst.get(name), p.frames.length]); }
     else { const w = words.get(name); if (!w) fail(`"${name}" is missing`); S.ROLE.record([ROLE_WORDS, S.ROLE.put(w), w.length]); }
@@ -107,7 +121,7 @@ export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
   // ---- The world ----
   const wd = art.world, cells = hex(wd.cells), path_ = hex(wd.path);
   if (cells.length !== wd.w * wd.h) fail('the world has the wrong number of cells');
-  const things = wd.things.map(([x, y, n]) => { if (!artIndex.has(n)) fail(`the world has "${n}", a picture that is not there`); return [artIndex.get(n), x, y]; });
+  const things = worldThings.map(([x, y, n]) => { if (!artIndex.has(n)) fail(`the world has "${n}", a picture that is not there`); return [artIndex.get(n), x, y]; });
   S.WRLD.record([wd.w, wd.h, S.WRLD.put(bytesToWords(cells)), cells.length, S.WRLD.put(things.flat()), things.length, S.WRLD.put(bytesToWords(path_)), path_.length / 4]);
   // ---- Time: the beats of the song, and which scene comes when ----
   const st = show.story;
@@ -153,7 +167,7 @@ export function packMovie({art, show, music, songs, bank}, {onBlock} = {}) {
   if (show.sounds.room > LIMITS.sfx) fail(`${show.sounds.room} sounds at once, the player has room for ${LIMITS.sfx}`);
   const title = [...new TextEncoder().encode(music.title)]; if (title.length > 80 || title.some(b => b < 32 || b > 126)) fail('the title must be at most 80 letters of ASCII');
   S.META.record([S.META.put(bytesToWords([...title, 0])), title.length, music.ms, show.sounds.room, show.sounds.room ? songs.length : NONE, S.META.put(art.macro_kinds), art.macro_kinds.length]);
-  return writeMovie(Object.values(S), {durationMs: music.ms, onBlock, maxBytes: LIMITS.packBytes});
+  return writeMovie(Object.values(S), {required: color ? FEATURE_RGBA : 0, durationMs: music.ms, onBlock, maxBytes: anySize ? undefined : LIMITS.packBytes});
 }
 
 export function loadInputs(out) {
@@ -169,20 +183,20 @@ export function movieC(bytes, name = 'movie_pack') {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
   const a = process.argv.slice(2), from = a.shift(), unpacked = from === '--from-unpacked', out = unpacked ? a.shift() : from;
-  const opts = {};
+  const opts = {}, anySize = a.includes('--any-size'); if (anySize) a.splice(a.indexOf('--any-size'), 1);   // only for the PC
   while (a.length) {
     const key = a.shift(), value = a.shift();
-    if (!['--out', '--c', '--unpacked'].includes(key) || !value || value.startsWith('--') || opts[key]) {
+    if (!['--out', '--c', '--unpacked', '--roles'].includes(key) || !value || value.startsWith('--') || opts[key]) {
       console.error('movie: invalid option ' + key); process.exit(2);
     }
     opts[key] = value;
   }
   if (!out || out.startsWith('--') || (unpacked && opts['--unpacked'])) {
-    console.error('node studio/export-movie.mjs OUT [--unpacked DIR] [--out FILE] [--c FILE]\n' +
-      'node studio/export-movie.mjs --from-unpacked DIR [--out FILE] [--c FILE]'); process.exit(2);
+    console.error('node studio/export-movie.mjs OUT [--unpacked DIR] [--out FILE] [--c FILE] [--roles FILE]\n' +
+      'node studio/export-movie.mjs --from-unpacked DIR [--out FILE] [--c FILE] [--roles FILE]'); process.exit(2);
   }
   try {
-    const input = unpacked ? readUnpacked(out) : loadInputs(out), bytes = packMovie(input);
+    const input = unpacked ? readUnpacked(out) : loadInputs(out), bytes = packMovie(input, {anySize, ...(opts['--roles'] ? {roles: fs.readFileSync(opts['--roles'], 'utf8').trim().split(/\s+/).map(Number)} : {})});
     if (opts['--unpacked']) writeUnpacked(opts['--unpacked'], input);
     const file = opts['--out'] || (unpacked ? path.resolve(out) + '.tlfsmovie' : path.join(out, 'overture.tlfsmovie'));
     fs.writeFileSync(file, bytes);

@@ -9,6 +9,11 @@
 #include "layers.h"
 
 MovieView movie;
+const Art movie_no_art FLASH = {.w = 1, .h = 1};           // for a picture that the movie left out
+const uint32_t movie_no_words[16] FLASH = {0};
+#ifdef MOVIE_TRACK
+uint8_t movie_role_used[MOVIE_ROLE_COUNT];
+#endif
 uint32_t movie_world_w, movie_world_h, movie_things, movie_beats, movie_beat_step;
 const uint32_t *world_cells, *world_path, *beat_ms, *letter_widths;
 const Thing *world_things;
