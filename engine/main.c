@@ -4,6 +4,9 @@
 #include "board.h"
 #if TFT
 #include "tft.h"
+#if DOUBLE_ART
+#include "detail.h"
+#endif
 #else
 #include "grey.h"
 #include "oled.h"
@@ -34,21 +37,75 @@ static Sync notes[NOTES], now;                          // now = the block rende
 static union { uint32_t work[(W * H)/4u]; uint8_t pixels[W * H]; } boot_picture;
 #define px boot_picture.pixels
 #else
-static uint8_t px[W * H] __attribute__((aligned(4)));
+static DemoPixel px[W * H] __attribute__((aligned(4)));
 #endif
 static uint32_t rows[16][4], silence = 100, worst_sound, busy_sound;
 
 #define NOTHING 0xFFFFFF00u                             // a row after every song: a dark picture
 static uint32_t block;
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+static uint32_t pa, pd;
+#endif
 #ifdef FRAME_PROFILE
-static uint32_t pa, pd, seq;
+static uint32_t seq;
 #endif                                  // since the show began
 static void start(void) { block = 0; player_start(&player, show_song(0), AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); cues_start(AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_start(&now); }
+#if SERIAL_CONTROL
+#include "filter.h"
+static uint32_t serial_on, pause_requested, paused, restart_requested;
+#if DOUBLE_ART
+static uint32_t strips_enabled = 1;
+#endif
+static uint32_t requested_dither = 1;
+static uint32_t requested_filter = FILTER_DEFAULT;
+static void button(void);
+static void controls(void) {
+  // Queue sampling changes until the next picture. Drain at most one FIFO per turn.
+  for (unsigned i = 0; serial_on && i < 128 && (REG(0x01C) & 255u); ++i) {
+    const char key = (char)REG(0x000);
+    switch (key) {
+#if DOUBLE_ART
+      case 's': strips_enabled ^= 1; break;
+#endif
+      case 'a': requested_filter ^= FILTER_AA; break;
+      case 'b': requested_filter ^= FILTER_LINEAR; break;
+      case 'd': requested_dither ^= 1; break;
+      case 'n': requested_filter = 0; break;
+      case 'p': pause_requested ^= 1; break;
+      case 'r': restart_requested = 1; pause_requested = 0; break;
+      case '?': break;
+      default: continue;
+    }
+    print("AA="); print_number(!!(requested_filter & FILTER_AA),1);
+    print(" bilinear="); print_number(requested_filter & FILTER_LINEAR,1);
+    print(" pause="); print_number(pause_requested,1);
+    if (restart_requested) print(" restart");
+    print(" dither="); print_number(requested_dither,1);
+#if DOUBLE_ART
+    print(" strips="); print_number(strips_enabled,1);
+#endif
+    print("\r\n");
+  }
+}
+#endif
 static void sound(void) {                               // a quarter of a block at a time: sixteen voices take a while
   static uint32_t quarter;
   uint32_t *out = audio_next_buffer();
   if (!out) return;
   const uint32_t from = cycles();
+#if SERIAL_CONTROL
+  if (!quarter) {
+    if (restart_requested) {
+      restart_requested = 0;
+      silence = 0;
+      start();
+    }
+    paused = pause_requested;
+  }
+  if (paused) {
+    for (uint32_t i = 0; i < AUDIO_BLOCK / 4u; ++i) mix[0][quarter * (AUDIO_BLOCK / 4u) + i] = 0;
+  } else
+#endif
   if (silence) {
     for (uint32_t i = 0; i < AUDIO_BLOCK / 4u; ++i) mix[0][quarter * (AUDIO_BLOCK / 4u) + i] = 0;
   } else {
@@ -62,17 +119,23 @@ static void sound(void) {                               // a quarter of a block 
   }
   if (++quarter == 4u) {
     quarter = 0;
-    if (silence) { if (!--silence) start(); else now.row256 = NOTHING; }
-    else {
-      sync_note(&now, &player);
-      if (player.ended && now.ms > DEMO_MS) silence = 200;   // and again
+#if SERIAL_CONTROL
+    if (!paused) {
+#endif
+      if (silence) { if (!--silence) start(); else now.row256 = NOTHING; }
+      else {
+        sync_note(&now, &player);
+        if (player.ended && now.ms > DEMO_MS) silence = 200;
+      }
+#if SERIAL_CONTROL
     }
+#endif
     audio_encode(out, mix);
     notes[audio_written() % NOTES] = now;
     audio_commit();
   }
   const uint32_t took = cycles() - from;
-#ifdef FRAME_PROFILE
+#if defined(FRAME_PROFILE) || TFT_MONITOR
   pa += took;
 #endif
   busy_sound += took >> 10;
@@ -80,14 +143,31 @@ static void sound(void) {                               // a quarter of a block 
 }
 void demo_poll(void) {                                  // the panel first; sound has seven blocks of time
 #if TFT                                                 // a TFT can wait: it keeps its picture by itself
-#ifdef FRAME_PROFILE
+#if defined(FRAME_PROFILE) || TFT_MONITOR
   const uint32_t t = cycles();
 #endif
   tft_poll();
-#ifdef FRAME_PROFILE
+#if defined(FRAME_PROFILE) || TFT_MONITOR
   pd += cycles() - t;
 #endif
+#if COLOR_ART
+  // A filtered picture can outlast a complete button press.
+#if SERIAL_CONTROL
+  static uint32_t last_button;
+  const uint32_t poll_at = cycles();
+  if (poll_at - last_button >= 10000u * CPU_MHZ) {
+    last_button = poll_at;
+    button();
+    controls();
+    uart_pump();
+  }
+#endif
+  // Only audio_next_buffer refreshes DMA progress. A filtered frame may
+  // outlast the queue, so service audio even during a busy transfer.
+  sound();
+#else
   if (!tft_busy() || audio_written() - audio_played() < 5u) sound();
+#endif
 #else
 #ifdef FRAME_PROFILE
   const uint32_t t = cycles();
@@ -105,8 +185,27 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
   const uint32_t pressed = board_button(), at = cycles();
 #if TFT
   if (!pressed && down && armed && at - since > 30000u * CPU_MHZ) {
-    tft_set_look(tft_look + 1u);
-    print("  colours: "); print(tft_look_names[tft_look]); print("\r\n");
+#if SERIAL_CONTROL
+    if (at - since >= 800000u * CPU_MHZ) {
+      serial_on ^= 1;
+      if (serial_on) {
+        REG(0x814) = 1u << 7; // GPIO3 as U0RXD, pull-up
+        for (unsigned i=0; i<128 && (REG(0x01C)&255u); ++i) (void)REG(0x000);
+#if DOUBLE_ART
+        print("s toggles native strips in nearest mode\r\n");
+#endif
+        print("USB 115200: a AA, b bilinear, d dither, n nearest, p pause/resume, r restart, ? status\r\n");
+      } else {
+        REG(0x814) = (REG(0x814) & ~0x130u) | 0x10u;
+        pause_requested = 0;
+        print("Speaker restored\r\n");
+      }
+    } else
+#endif
+    {
+      tft_set_look(tft_look + 1u);
+      print("  colours: "); print(tft_look_names[tft_look]); print("\r\n");
+    }
   }
 #else
   if (!pressed && down && armed && at - since > 30000u * CPU_MHZ) {
@@ -145,6 +244,9 @@ void main_loop(void) {
 #endif
 #if TFT
   print(", a demo for ESP8266 and a colour TFT (" TFT_NAME "), no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = other colours.\r\n");
+#if SERIAL_CONTROL
+  print("Hold FLASH 0.8 s and release to switch speaker / USB controls.\r\n");
+#endif
   tft_start();
   print("TFT: SCK GPIO14 (D5), MOSI GPIO13 (D7), CS GPIO15 (D8), " TFT_PINS "\r\n  colours: ");
   print(tft_look_names[tft_look]); print("\r\n");
@@ -162,34 +264,81 @@ void main_loop(void) {
   audio_start();
 #if TFT
   uint32_t shown = 0, gaps = 0, report = cycles(), slowest = 0, longest = 0;
+#if TFT_MONITOR
+  uint32_t draw_cycles = 0, last_display = pd;
+#endif
   for (;;) {                                            // draw the next picture while the last one is on its way
 #ifdef FRAME_PROFILE
     const uint32_t frame0 = cycles(), af = pa, df = pd;
 #endif
     demo_poll(); uart_pump(); button();
+#if SERIAL_CONTROL
+    controls();
+    filter_mode = requested_filter;
+    tft_dither = requested_dither;
+#endif
     const uint32_t from = cycles();
-#ifdef FRAME_PROFILE
+#if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t a0 = pa, d0 = pd;
 #endif
     Sync s = notes[(audio_played() + 2u) % NOTES];      // it will be seen a moment from now
     board_led(DEMO_LED(s));
+#if DOUBLE_ART
+    demo_scroller(rows, &s);
+    if (strips_enabled && demo_plan(px, &s, tft_masks())) {
+      for (int y = 0; y < 120; y += STRIP_ROWS) {
+        demo_strip(px, y);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        const uint32_t t = cycles(), a = pa, d = pd;
+#endif
+        tft_strip(px, rows, y);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        pd += (cycles()-t) - (pa-a) - (pd-d);
+#endif
+      }
+    } else
+    // Freeze the audio timestamp across the 2x2 sample positions.
+    for (detail_phase=0; detail_phase<4; ++detail_phase) {
+      demo_picture(px, &s);
+      if (!(detail_phase & 1)) tft_save_phase(px, detail_phase >> 1);
+      else {
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        const uint32_t t = cycles(), a = pa, d = pd;
+#endif
+        tft_show_double(px, rows, detail_phase >> 1);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        pd += (cycles()-t) - (pa-a) - (pd-d);
+#endif
+      }
+    }
+#else
     demo_picture(px, &s);
     demo_scroller(rows, &s);
+#endif
     const uint32_t took = cycles() - from;
     if (took > longest) { longest = took; slowest = s.ms / 1000u; }
-#ifdef FRAME_PROFILE
+#if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t render = took - (pa - a0) - (pd - d0);
+#endif
+#if !DOUBLE_ART
+#if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t send0 = cycles(), as = pa, ds = pd;
 #endif
 #if COLOR_ART
-    tft_show_rgb332(px, rows);
+    tft_show_rgb888(px, rows);
 #else
     tft_show(px, rows);
 #endif
-#ifdef FRAME_PROFILE
+#if defined(FRAME_PROFILE) || TFT_MONITOR
     // tft_show waits for the preceding transfer, polling it and feeding sound.
     // Count the remaining blocked/copy/submit time as display, without double-counting.
     pd += (cycles() - send0) - (pa - as) - (pd - ds);
+#endif
+#endif
+#if TFT_MONITOR
+    draw_cycles += render;
+#endif
+#ifdef FRAME_PROFILE
     const uint32_t elapsed = cycles() - frame0;
     if (s.row256 != NOTHING && s.ms <= DEMO_MS) {
       // An uncapped TFT is benchmarked against the same 3-plane OLED budget (33.38675 fps).
@@ -204,8 +353,27 @@ void main_loop(void) {
       print("  "); print_number(now.ms / 1000u, 2); print(" s  pictures "); print_number((tft_shown - shown) * 1000u / ms, 1);
       print("/s, slowest picture "); print_number(longest / CPU_MHZ, 1); print(" us (at "); print_number(slowest, 1);
       print(" s), sound "); print_number(busy_sound / (ms * CPU_MHZ / 100u), 1); print("%, at most "); print_number(worst_sound / CPU_MHZ, 1);
-      print(" us, gaps "); print_number(audio_underruns - gaps, 1); print("\r\n");
+#if TFT_MONITOR
+      const uint32_t unit = ms * (1000u * CPU_MHZ / 100u);
+      const uint32_t draw = (draw_cycles + unit/2) / unit;
+      const uint32_t display = (pd - last_display + unit/2) / unit;
+      const uint32_t fps = (tft_shown - shown) * 1000u / ms;
+      print(" us, draw CPU "); print_number(draw, 1);
+      print("%, TFT CPU "); print_number(display, 1); print("%");
+      last_display = pd;
+      draw_cycles = 0;
+      print(", gaps ");
+#else
+      print(" us, gaps ");
+#endif
+      print_number(audio_underruns - gaps, 1); print("\r\n");
       shown = tft_shown; gaps = audio_underruns; longest = busy_sound = worst_sound = 0; report = cycles();
+#if TFT_MONITOR
+      // Account for the HUD and any pending transfer in the next interval.
+      const uint32_t hud0 = cycles(), audio0 = pa;
+      tft_monitor(fps, draw, display);
+      pd = last_display + (cycles() - hud0) - (pa - audio0);
+#endif
     }
   }
 #else

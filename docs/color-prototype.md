@@ -1,5 +1,84 @@
 # C1/C2 compiled-color prototype — 30 December 2026 WITA
 
-This branch builds a real color version of the compiled Overture using `COLOR_ART=1 TFT=st7735 ./build.sh` (or ili9341). It keeps the 128×48 RGB332 canvas and existing byte-sized picture buffers. Original Studio WebP color is downsampled premultiplied, while existing PNG alpha and dimensions are kept; deterministic A4:index4 palettes add 32 bytes per asset group (alternate palette where available for CutieDot). Missing or dimension-mismatched high-res art explicitly falls back and is listed in color-assets.json. Dialogue art retains its grayscale nibble semantics. Scalar effects and transitions operate channel-wise; generic Studio packed scenes use their existing color palette path with RGB332 composition. Color film lighting is a first approximation, not pixel-exact Studio full art. Quantization at every composition step may cause banding, and the 16-color asset palette and RGB332 canvas are intentional initial quality constraints. 
+Build the compiled Overture with `COLOR_ART=1 TFT=st7735 ./build.sh` or substitute `ili9341`. Both color TFT builds default to RGBA8888 palettes. Use `ST_PALETTE=0 COLOR_ART=1 TFT=st7735 ./build.sh` for the compact RGB565 palette variant. The converter downsamples Studio WebP art with premultiplied alpha and keeps the existing PNG coverage. In the compact variant each A4:index4 texel stores four bits of coverage and a four-bit palette index. Each 16-color palette costs 32 bytes, with an alternate palette for CutieDot where available. The converter lists missing or mismatched source art in color-assets.json. Dialogue retains its grayscale nibble format.
 
-`PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host; PLANES=0 writes 6144 RGB332 bytes plus 256 dialogue bytes per frame. Device binaries are in build/color. The default build is untouched. Artwork bilinear/AA are explicitly refused in color mode until color-aware source sampling is implemented; TFT output bilinear remains optional. This prototype is compiled content only: MOVIE=1 is refused and exporter rejects color art rather than silently publishing incompatible TLFM bytes. Portable color TLFM, validators, OLED decoding, full-show CPU/flash measurements and physical tests remain next. CI uses a host color check and short emulator smoke runs for both TFTs. No results claimed until CI completes.
+The renderer expands palette colors to RGB888 for lighting, filtering, blending and transitions. Each 128×48 canvas takes 24 KiB in aligned 0x00RRGGBB words. The previous scene uses another 24 KiB in instruction RAM. Finished pixels are converted to RGB565 for transfer. To leave room for the canvas and 12 KiB transfer buffer, the color build reads the PDM audio lookup table from mapped flash. Palette size still limits the source colors.
+
+`PC=1 COLOR_ART=1 ./build.sh` produces build/color/overture/host. With PLANES=0 each frame contains 12,288 bytes of little-endian RGB565 followed by 256 bytes of scroller data. Default color binaries are in build/palette-rgba for ST7735 and build/double for ILI9341. The default OLED build retains its byte canvas.
+
+## ST7735 with an RGBA8888 palette
+
+Run `ST_PALETTE=3 TFT=st7735 ./build.sh` for `build/palette-rgba/overture-demo-st7735.bin`. Each texel uses one byte to select a complete color and opacity pair. Each sheet shares up to 256 aligned 0xAARRGGBB entries across its frames. A sheet with transparent holes reserves index 0 for those holes. A fully opaque sheet can use all 256 entries for colors.
+
+The converter preserves exact visible RGBA values when they fit. For larger sheets, it groups colors by their appearance on light and dark backgrounds and dithers between nearby entries. It keeps fully opaque pixels opaque. Different opacities of one color can occupy multiple slots. The firmware expands a single palette entry before lighting, filtering and blending. Serial `d` still controls only the final RGB565 dithering.
+
+The tested image uses 927,904 bytes and fits in mapped flash. CI publishes it as `color-prototype-st7735`. The full four-byte-per-texel build remains available with `ST_RGBA=1`.
+
+## ST7735 with two-bit alpha
+
+Run `ST_PALETTE=2 TFT=st7735 ./build.sh` for `build/palette-a2/overture-demo-st7735.bin`. Each texel uses the top two bits for opacity and the bottom six for one of 64 RGB888 colors per sheet. Index zero is a usable color. Alpha expands to 0, 85, 170 or 255 before blending and filtering. The converter dithers intermediate coverage between adjacent levels on an 8×8 grid anchored to the frame. Exact levels stay uniform. The artwork also uses color dithering, independent of the final RGB565 toggle on serial `d`.
+
+The tested 849,824-byte image fits in mapped flash. CI publishes this variant as `color-prototype-st7735-a2`. For the 255-color variant with binary transparency, use `ST_PALETTE=1`.
+
+## ST7735 with one-byte palette indices
+
+Run `ST_PALETTE=1 TFT=st7735 ./build.sh` for `build/palette/overture-demo-st7735.bin`. This standalone option enables compiled color. Each sheet shares up to 255 opaque RGB888 colors across frames. Index 0 always means transparent, so black can still be opaque. CutieDot variants use separate indices and palettes. Dialogue retains its monochrome encoding.
+
+The converter uses an 8×8 ordered pattern to turn partial coverage into opaque pixels and holes. At half coverage, 32 of 64 pixels show the artwork. For sheets with more than 255 visible colors, it also dithers between nearby palette colors. Both patterns start at each frame's origin before cropping. This keeps identical frames stable. Soft edges can look stippled, especially at low resolution. The firmware still blends layers in RGB888 and converts the result to RGB565.
+
+The artwork dithering is baked in. Serial `d` controls only the final RGB565 dithering. The tested 908,632-byte image fits in mapped flash with no external art bank. CI publishes this variant as `color-prototype-st7735-palette`.
+
+## ST7735 with eight bits per channel
+
+Run `ST_RGBA=1 TFT=st7735 ./build.sh` for `build/rgba/overture-demo-st7735.bin`. This option enables compiled color automatically. Each cropped sprite and background texel occupies one aligned 0xAARRGGBB word. The converter keeps the original small PNG alpha at eight bits and samples RGB from the Studio source with the usual fallback. Identical crops share storage. Dialogue keeps its original monochrome encoding. Both nearest and filtered sampling blend into the opaque RGB888 canvas.
+
+The tested RGBA bank starts at 0x50000 and uses 2,592,640 bytes. The full image uses 2,920,320 bytes. Use a dedicated 4 MiB board and back up flash before writing at offset zero. The RGBA and ILI9341 double-resolution banks together exceed 4 MiB. Keep the compact ST7735 option for smaller images.
+
+The ESP8266 maps the first MiB of flash at 0x40200000. The first 704 KiB of RGBA data (0x50000 through 0xfffff) therefore uses hardware-cached aligned loads. Each word at or above 0x100000 goes through a 512-byte software cache backed by SPIRead. The renderer checks the address per word so a single crop can span the boundary. The generator places frequently read scenery and sprites first. Changing the order requires rebuilding and flashing the matching image because the scene tables contain physical offsets.
+
+## Output dithering
+
+Compiled color TFTs enable 4×4 ordered Bayer dithering after blending and before RGB565 transfer. The matrix stays fixed on the artwork grid, 128×48 on ST7735 and 256×96 in double mode. Scaling repeats the resulting pixels. Text and monitor output stay crisp. The PC reference capture retains direct rounding.
+
+## Runtime controls
+
+Build with `COLOR_ART=1 TFT=ili9341 ./build.sh` or substitute `st7735`. Both boot with speaker output and nearest sampling. After startup, hold FLASH for at least 0.8 seconds and release to select USB serial. Wait for the prompt on UART0 at 115200 8N1. Holding FLASH during reset selects the ROM bootloader instead. GPIO3 is shared with I2S, so the speaker goes silent in control mode. Use an isolated or series-resistor USB adapter and avoid driving GPIO3 while the speaker output is active. Disable terminal DTR/RTS auto-reset if needed.
+
+| Key | Action |
+|---|---|
+| `a` | Toggle 2×2 artwork antialiasing |
+| `b` | Toggle coverage-weighted bilinear artwork sampling |
+| `d` | Toggle Bayer dithering independently of sampling |
+| `n` | Restore nearest sampling and leave dithering unchanged |
+| `s` | Toggle native strips on double ILI9341 (enabled at boot, nearest only) |
+| `p` | Pause or resume the audio-led timeline |
+| `r` | Restart and resume |
+| `?` | Report the current settings |
+
+No newline is needed. Playback commands apply at audio block boundaries. The status reports requested settings. Filter and dithering changes apply at the next picture, which may take several seconds at maximum quality. Hold and release FLASH again to return to the speaker and resume with the chosen filters. Reset restores the build defaults. CI exercises both real pin modes in espemu without lax UART routing.
+
+## Double artwork on ILI9341
+
+The compiled color build writes a 320×240 RGB565 frame. The scene occupies rows 80–199, preserving the authored aspect ratio. The rest of the display holds captions, status and margins.
+
+In nearest mode the renderer freezes the timestamp, records visible draws once and samples the doubled textures directly at 320×120 panel pixel centers. It composites eight RGB888 rows at a time and applies Bayer dithering on the native grid during transfer. The existing 24 KiB canvas holds 10 KiB of pixels and up to 14 KiB of commands and extra effect maps. The old 12 KiB transfer buffer holds two byte maps for effects such as mist. Strips update top to bottom and the panel can show a partial refresh.
+
+Press `s` over serial to compare against the previous renderer. The `strips` status indicates the preference. AA, bilinear filtering, curtain resampling, scene transitions and plans that exceed the buffers automatically use the original four passes before any strip is sent. That path renders four 128×48 sample planes at a single timestamp, interleaves them and fits 256×96 to the same picture region. Sampling and dithering positions differ between paths.
+
+In an 8,890-frame host replay, 7,996 frames used strips and 894 used the fallback. In a 12-second ESP8266 emulator capture at 160 MHz, mean whole-frame time for timestamps 7.0–10.1 seconds decreased from 263 to 207 ms. These measurements cover the opening and do not predict physical panel speed.
+
+The converter reads the original Studio WebP files again and downsamples them directly to twice the small dimensions. It derives independent crop bounds and RGBA8888 palettes for the 2× textures. Each of the 466 cropped frame entries uses one byte per texel. The four sample positions are stored consecutively for sequential reads. Alternate character parts have their own indices and palettes. The renderer uses 2× parts directly and retains standard textures for paths that sample at the original resolution. Dialogue, procedural effects and missing-source artwork such as curtains still use legacy detail. Transitions recompute both scenes per phase. The trade-off is substantial CPU cost. Use `ILI_DOUBLE=0` for the earlier single-plane color build in build/color.
+
+**Flash warning.** The double image is for a dedicated 4 MiB device. Flashing at offset zero replaces any data in the image range, including overlapping filesystem or TLFS data. Back up existing flash first. This compiled build has no filesystem and cannot be combined with MOVIE=1. The build rejects images extending beyond 0x3f8000.
+
+The 2× bank starts at 0x78000. Omitting unused low-resolution copies makes room for 544 KiB of frequently sampled scenery in the first mapped MiB. The packer keeps each crop on one side of the boundary so the renderer can use aligned mapped reads for a whole crop.
+
+For external flash, the first visible draw of a crop up to 6 KiB loads all four planes into the 24 KiB transition buffer. Up to 24 crops can stay resident across draws and frames. The buffer wraps when full and invalidates overlapping crops. The stage effect and transitions discard those entries before overwriting the buffer. During transitions and for larger external crops, sampling falls back to four 128-byte read lines, one per source plane so adjacent pixels do not evict one another. The renderer polls audio between 256-byte loads.
+
+The tested Xtensa build uses 2,573,056 bytes for the bank and 3,064,576 bytes for the complete image. That leaves 1,096,960 bytes before the last 32 KiB. A separate 561,580-byte OLED artwork copy would fit by size alone. The image does not embed an OLED player or select controllers at runtime.
+
+## Recording the TFTs
+
+The **Compiled true-color movie prototype** workflow applies a capture hook to its pinned espemu checkout only. It records the emulated panel at 30 samples per guest second, including repeated frames and partial transfers. Each MP4 includes mono 48 kHz AAC decoded from the same run’s I2S speaker stream. The capture preserves the delay before firmware starts the transmitter. This represents the digital speaker signal before amplification and physical speaker effects. Download the MP4 and UART trace from each color-prototype artifact. Pull requests capture 24 seconds. Select **full_show** on manual dispatch for 182 seconds. Video scaling uses nearest neighbors for inspection.
+
+The TFT monitor defaults on for compiled color. Set `TFT_MONITOR=0` to hide it or `TFT_MONITOR=1` to enable it on a standard TFT build. The display needs eight logical rows of free top margin. About every 2.75 seconds, FPS reports submitted pictures per second, DRAW counts rendering CPU cycles excluding nested sound and panel work, and TFT counts polling, copying, blocked submission and monitor service as a percentage of elapsed cycles. These are elapsed CPU shares, including waits. They do not measure SPI utilization. UART also reports sound and gaps. Heavy filtering can reduce playback to a few frames per second. The monitor is part of the firmware, so it also appears in captures.

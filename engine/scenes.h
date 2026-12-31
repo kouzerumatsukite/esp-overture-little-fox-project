@@ -7,6 +7,12 @@
 #else
 #define SPARE
 #endif
+#if COLOR_ART
+typedef uint32_t DemoPixel; // RGB888 in aligned words
+#else
+typedef uint8_t DemoPixel;
+#endif
+#define PICTURE_WORDS (W * H * sizeof(DemoPixel) / sizeof(uint32_t))
 #define W 128
 #define H 48                      // the blue part of a two-colour panel; the 16 yellow rows above it are the scroller
 enum {HIT_KICK, HIT_SNARE, HIT_BASS, HIT_LEAD, HITS};
@@ -19,9 +25,18 @@ typedef struct {
   uint16_t voice_since[16];       // the same for every voice
   uint8_t voice_loud[16];
 } Sync;                             // one for every 10 ms of sound
-void demo_picture(uint8_t *px, const Sync *s);        // W * H bytes, 0 black to 255 white as the eye sees it
+#if DOUBLE_ART
+#define STRIP_ROWS 8
+int demo_plan(DemoPixel *px, const Sync *s, uint8_t *scratch);
+void demo_strip(DemoPixel *px, int y);
+int demo_recording(void);
+void demo_box(int l,int t,int r,int b,uint32_t color);
+void demo_background(uint32_t color);
+void demo_fallback(void);
+#endif
+void demo_picture(DemoPixel *px, const Sync *s);        // W * H pixels (luma or RGB888)
 void demo_scroller(uint32_t rows[16][4], const Sync *s);
 void demo_poll(void);             // called every now and then while drawing; sound and display need a hand
 typedef struct { int32_t x, y, start, speed, size, turn, visible, mirror, value[4]; } Heard;   // what a trigger was fired with: dots, frames, percent, degrees, and its own arguments
-void demo_hook(uint8_t *px, uint32_t hook, uint32_t age, const Heard *a);   // a trigger of a scene that the code hears, `age` ms after it was fired. Hooks: studio/layers.js
+void demo_hook(DemoPixel *px, uint32_t hook, uint32_t age, const Heard *a);   // a trigger of a scene that the code hears, `age` ms after it was fired. Hooks: studio/layers.js
 extern const uint32_t sine_words[], paw_tile[];

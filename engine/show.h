@@ -8,8 +8,8 @@
 #define FOX_MAX_TRIGGERS 8
 void demo_poll(void);
 #include "fox_scene.h"
-void demo_art(uint8_t *px, const Art *a, const FoxSprite *q);
-void demo_layer(uint8_t *px, const FoxSprite *q);
+void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q);
+void demo_layer(DemoPixel *px, const FoxSprite *q);
 const Art *show_art(int32_t what);                       // a picture of the scene that is drawn now
 #define FOX_DEMO(px, q) do { if ((q)->kind == FOX_ART) demo_art(px, show_art((q)->what), q); else demo_layer(px, q); } while (0)
 #include "fox_art.h"
@@ -18,4 +18,4 @@ typedef struct { uint32_t at, trigger; FoxArgs with; } Fire;
 typedef struct { const FoxScene *scene; const FoxArt *art; const Art *const *arts; const Fire *fires; const int32_t *hooks; uint32_t many, again, ms; int32_t from, fit; } Played;   // again: with every turn of the scene. fit: stretched over so many beats * 256
 extern const Played played[];
 #endif
-void studio_picture(uint8_t *px, const Sync *s, int32_t b, uint32_t which);   // the scene `which` of the show, at beat b * 256
+void studio_picture(DemoPixel *px, const Sync *s, int32_t b, uint32_t which);   // the scene `which` of the show, at beat b * 256

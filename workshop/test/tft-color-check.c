@@ -28,6 +28,65 @@ void tft_wire(const uint8_t *b,uint32_t n,uint32_t data){
     }
   }
 }
+#if COLOR_ART
+static unsigned pattern(unsigned x, unsigned y) {
+  return ((x*137+y*239)*9871u)&0xffffff;
+}
+static void check_picture(unsigned before, int native) {
+  (void)native;
+  static uint32_t px[W*H], rows[16][4];
+#if DOUBLE_ART
+  if (native) {
+    for (unsigned first=0; first<120; first+=STRIP_ROWS) {
+      for (unsigned y=0; y<STRIP_ROWS; ++y) for (unsigned x=0; x<320; ++x)
+        px[y*320+x]=pattern(x,first+y);
+      tft_strip(px,rows,first);
+      assert(tft_shown==before+(first+STRIP_ROWS==120));
+    }
+  } else for (unsigned v=0; v<2; ++v) {
+    for (unsigned u=0; u<2; ++u) {
+      for (unsigned y=0; y<H; ++y) for (unsigned x=0; x<W; ++x)
+        px[y*W+x]=pattern(2*x+u,2*y+v);
+      if (!u) tft_save_phase(px,v);
+      else tft_show_double(px,rows,v);
+    }
+    assert(tft_shown==before+v);
+  }
+#else
+  for (unsigned y=0; y<H; ++y) for (unsigned x=0; x<W; ++x)
+    px[y*W+x]=pattern(x,y);
+  tft_show_rgb888(px,rows);
+  while (tft_busy()) tft_poll();
+#endif
+  assert(tft_shown==before+1);
+  for (unsigned y=0; y<PH; ++y) for (unsigned x=0; x<PW; ++x) {
+    unsigned c=0,u=0,v=0;
+#if DOUBLE_ART
+    if (y>=80 && y<200) { u=native ? x : (2*x+1)*256/640; v=native ? y-80 : (2*(y-80)+1)*96/240; c=pattern(u,v); }
+#else
+    if (x>=16 && x<144 && y>=48 && y<96) { u=x-16; v=y-48; c=pattern(u,v); }
+#endif
+    // Construct Bayer ranks recursively from the 2x2 matrix.
+    const unsigned b2[2][2]={{0,2},{3,1}};
+    unsigned rank=4*b2[v&1][u&1]+b2[(v>>1)&1][(u>>1)&1];
+    double bias=tft_dither ? 1.-(rank+.5)/16 : .5;
+    unsigned r=(c>>16)*31./255+bias,g=((c>>8)&255)*63./255+bias,b=(c&255)*31./255+bias;
+    assert(screen[y][x]==((r<<11)|(g<<5)|b));
+  }
+}
+int main(void) {
+  tft_start();
+  assert(tft_dither==1);
+  check_picture(0,0);
+  tft_dither=0;
+  check_picture(1,0);
+#if DOUBLE_ART
+  check_picture(2,1);
+  tft_dither=1;
+  check_picture(3,1);
+#endif
+}
+#else
 static uint32_t convert(uint32_t c){
   return ((31u*(c>>5)+3u)/7u)<<11 |
          ((63u*((c>>2)&7u)+3u)/7u)<<5 |
@@ -81,3 +140,4 @@ int main(void){
   assert(tft_shown==3&&screen[0][0]!=0);
   printf("TFT %u, filter %u: RGB332 sink, RGB565 expansion, color interpolation and luma mode switch passed\n",TFT,TFT_FILTER);
 }
+#endif

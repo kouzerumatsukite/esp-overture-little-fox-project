@@ -15,6 +15,9 @@
 #include "board.h"
 #if TFT_COLOR
 #include "color332.h"
+#if COLOR_ART
+#include "color888.h"
+#endif
 #endif
 
 #if TFT == TFT_ST7735
@@ -104,10 +107,20 @@ uint32_t tft_shown, tft_look = TFT_LOOK;
 const char *const tft_look_names[TFT_LOOKS] = {"warm light", "yellow and blue, like the OLED", "white"};
 // dark, light, words: 0xRRGGBB. The warm one is the light of the studio's full art
 static const uint32_t looks[TFT_LOOKS][3] FLASH = {{0x0A0314u, 0xFFF0DAu, 0xFFD65Cu}, {0x000000u, 0x85D9FFu, 0xFFD640u}, {0x000000u, 0xFFFFFFu, 0xFFFFFFu}};
-static uint32_t shown[W * H / 4u] SPARE, top[64] SPARE;  // the picture on its way: the shades, four in a word, and the 16 rows of words
-static uint32_t lut[4][128] SPARE;                      // shade -> RGB565 with its bytes swapped, two in a word, for every place of the 2 x 2 pattern
+#if COLOR_ART
+static uint32_t shown[W * H / 2u]; // two finished RGB565 pixels per word
+#else
+static uint32_t shown[W * H / 4u] SPARE;
+#endif
+static uint32_t top[64] SPARE;  // the picture on its way: the shades, four in a word, and the 16 rows of words
+#if DOUBLE_ART
+_Static_assert(TFT_W==320 && TFT_H==240 && TFT_SCALE==2, "double artwork requires 320x240");
+static uint8_t monitor_columns[128];
+#elif !COLOR_ART
+static uint32_t lut[4][128] SPARE;
+#endif                      // shade -> RGB565 with its bytes swapped, two in a word, for every place of the 2 x 2 pattern
 #if TFT_COLOR
-static uint32_t full_color; // the same 6144-byte transfer buffer holds RGB332 or luma
+static uint32_t full_color; // 0 luma, 1 RGB332, 2 RGB565
 #endif
 static uint32_t dark, words, sending, row, dc;          // row: of the panel, from the top of the demo
 static uint32_t clear, left, then;                     // the whole panel goes dark first: after other colours. left: bytes of that, then: a picture follows
@@ -153,6 +166,46 @@ static void window(uint32_t x, uint32_t y, uint32_t w, uint32_t h) {   // then R
   command(0x2A, cols, 4); command(0x2B, rows_, 4); command(0x2C, 0, 0);
 }
 
+#if TFT_MONITOR
+// The compiled show leaves a black border. Update it only at report time,
+// without touching the scrolling text, artwork, or picture counters.
+static void digits(char *p, uint32_t value) {
+  p[0] = value >= 100 ? '0' + value / 100 : ' ';
+  p[1] = value >= 10 ? '0' + value / 10 % 10 : ' ';
+  p[2] = '0' + value % 10;
+}
+void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display) {
+  if (Y0 < 8u * TFT_SCALE) return;
+  char label[] = "FPS000 DRAW000% TFT000%";
+  digits(label+3, fps);
+  digits(label+11, draw);
+  digits(label+19, display);
+  uint8_t columns[128] = {0};
+  uint32_t n = 0;
+  for (unsigned i = 0; label[i]; ++i) {
+    const uint32_t *glyph = title_font[label[i]-32];
+    for (unsigned k = 0; k < (glyph[1] >> 24) && n < sizeof columns; ++k)
+      columns[n++] = glyph[k >> 2] >> (8 * (k & 3));
+  }
+#if DOUBLE_ART
+  for (unsigned i=0; i<128; ++i) monitor_columns[i] = columns[i];
+  return;
+#endif
+  while (sending) demo_poll();
+  window(X0, (Y0 - 8u*TFT_SCALE)/2u, 128u*TFT_SCALE, 8u*TFT_SCALE);
+  for (unsigned y = 0; y < 8u*TFT_SCALE; ++y) {
+    for (unsigned x = 0; x < 128u*TFT_SCALE; x += 32) {
+      uint8_t pixels[64];
+      for (unsigned i = 0; i < 32; ++i)
+        pixels[2*i] = pixels[2*i+1] = (columns[(x+i)/TFT_SCALE] >> (y/TFT_SCALE)) & 1u ? 255 : 0;
+      send(pixels, sizeof pixels);
+    }
+    demo_poll();
+  }
+  idle();
+}
+#endif
+
 // ---- Colours -----------------------------------------------------------------------------------
 // One channel, from dark to light at shade v, in `steps` steps, with `eighths` of a step added before it is cut: 1, 3, 5, 7 for the pattern
 static uint32_t channel(uint32_t from, uint32_t to, uint32_t v, uint32_t steps, uint32_t eighths) {
@@ -168,9 +221,13 @@ static uint32_t colour(uint32_t from, uint32_t to, uint32_t v, uint32_t eighths)
 void tft_set_look(uint32_t look) {
   tft_look = look % TFT_LOOKS;
   const uint32_t from = looks[tft_look][0], to = looks[tft_look][1];
+#if !COLOR_ART
   static const uint32_t rank[4] = {1u, 5u, 7u, 3u};    // eighths for x even/odd, y even, then y odd: the 2 x 2 Bayer pattern
   for (uint32_t t = 0; t < 4u; ++t) for (uint32_t v = 0; v < 256u; v += 2u)
     lut[t][v >> 1] = colour(from, to, v, rank[t]) | colour(from, to, v + 1u, rank[t]) << 16;
+#else
+  (void)to;
+#endif
   dark = colour(from, from, 0, 4u);
   words = colour(looks[tft_look][2], looks[tft_look][2], 0, 4u);
   clear = 1;                                            // the edge around the demo, in the new dark
@@ -218,6 +275,13 @@ static inline uint32_t dot(uint32_t across, uint32_t row_, uint32_t t) {
 #if TFT_COLOR
   if (full_color) {
     if(y<16u) return top[y*4u+(x>>5)]>>(31u-(x&31u))&1u ? words : 0;
+#if COLOR_ART
+    if (full_color == 2) {
+      const unsigned i = (y-16)*W+x;
+      const uint32_t c = (shown[i>>1] >> (16*(i&1))) & 65535u;
+      return ((c&255u)<<8) | (c>>8);
+    }
+#endif
     const uint32_t p=color_dot(across,row_-16u*TFT_SCALE);
     return (p>>8 | (p&255u)<<8)&65535u;
   }
@@ -228,7 +292,12 @@ static inline uint32_t dot(uint32_t across, uint32_t row_, uint32_t t) {
 #else
   const uint32_t v = shade_at(x,y-16u);
 #endif
+#if COLOR_ART
+  static const uint32_t rank[4] = {1,5,7,3};
+  return colour(looks[tft_look][0],looks[tft_look][1],v,rank[t]);
+#else
   return lut[t][v >> 1] >> ((v & 1u) * 16u) & 0xFFFFu;
+#endif
 }
 static void begin(uint32_t picture) {
   if (clear) { clear = 0; window(0, 0, TFT_W, TFT_H); left = TFT_W * TFT_H * 2u; }
@@ -355,6 +424,21 @@ uint32_t tft_field_end(void) {
   return 1;
 }
 #endif
+#if COLOR_ART
+uint32_t tft_dither = 1;
+static inline uint16_t finish_pixel(uint32_t c, unsigned x, unsigned y) {
+  return tft_dither ? rgb888_bayer565(c,x,y) : rgb888_to565(c);
+}
+// Anchor to the completed artwork before panel scaling. Both ILI passes
+// share a 256x96 Bayer grid, including pixels saved for later interleaving.
+static void pack_picture(const uint32_t *src, unsigned step, unsigned phase) {
+  for (unsigned y=0; y<H; ++y) for (unsigned x=0; x<W; x+=2) {
+    const unsigned i = y*W+x, v = step*y+phase;
+    shown[i/2] = finish_pixel(src[i],step*x,v) |
+                 ((uint32_t)finish_pixel(src[i+1],step*(x+1),v) << 16);
+  }
+}
+#endif
 static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t color) {
   while (sending) demo_poll();
 #if TFT_NATIVE
@@ -369,13 +453,107 @@ static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t col
   (void)color;
 #endif
   const uint32_t *from = (const uint32_t *)(const void *)px;   // px is aligned to 4
-  for (uint32_t i = 0; i < W * H / 4u; ++i) shown[i] = from[i];
+#if COLOR_ART
+  if (color == 2) pack_picture(from,1,0);
+  else
+#endif
+  for (unsigned i=0; i<W*H/4; ++i) shown[i]=from[i];
   for (uint32_t i = 0; i < 64u; ++i) top[i] = rows[i >> 2][i & 3u];
   begin(1);
 }
 void tft_show(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(px,rows,0); }
 #if TFT_COLOR
+#if COLOR_ART
+void tft_show_rgb888(const uint32_t *px, uint32_t rows[16][4]) {
+  submit_picture((const uint8_t *)(const void *)px, rows, 2);
+}
+#endif
 void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(px,rows,1); }
+#endif
+
+#if DOUBLE_ART
+// The synchronous ILI path has no pending DMA or queued transfer.
+uint8_t *tft_masks(void) { return (uint8_t *)shown; }
+
+// Direct native strip transfer. The caption and monitor only need one
+// refresh per frame. Margins remain black after the initial screen clear.
+void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned first) {
+  uint32_t fifo[16];
+  if (!first) {
+    window(0,0,320,80);
+    for (unsigned y=0; y<80; ++y) for (unsigned x=0; x<320; x+=32) {
+      uint32_t pair=0;
+      for (unsigned k=0; k<32; ++k) {
+        unsigned col=x+k, c=0;
+        if (y>=40) {
+          unsigned u=col*2/5, v=(y-40)*2/5;
+          if ((rows[v][u>>5] >> (31-(u&31))) & 1) c=((words & 255)<<8)|(words>>8);
+        } else if (y>=12 && y<28 && col>=32 && col<288) {
+          if ((monitor_columns[(col-32)/2] >> ((y-12)/2)) & 1) c=65535;
+        }
+        c=((c&255)<<8)|(c>>8);
+        if (k&1) fifo[k>>1]=pair|(c<<16);
+        else pair=c;
+      }
+      idle();
+      for (int i=0; i<16; ++i) SPI_FIFO[i]=fifo[i];
+      go(64);
+      demo_poll();
+    }
+  }
+  window(0,80+first,320,STRIP_ROWS);
+  for (unsigned y=0; y<STRIP_ROWS; ++y) for (unsigned x=0; x<320; x+=32) {
+    for (unsigned k=0; k<32; k+=2) {
+      unsigned a=finish_pixel(*px++,x+k,first+y);
+      unsigned b=finish_pixel(*px++,x+k+1,first+y);
+      fifo[k>>1]=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
+    }
+    idle();
+    for (int i=0; i<16; ++i) SPI_FIFO[i]=fifo[i];
+    go(64);
+    demo_poll();
+  }
+  idle();
+  if (first+STRIP_ROWS==120) ++tft_shown;
+}
+
+// Reuse transfer storage for the first phase. No pending asynchronous transfer
+// can own it here: the double renderer drains the panel before returning.
+void tft_save_phase(const uint32_t *px, unsigned phase) {
+  pack_picture(px,2,phase);
+}
+
+// Two horizontal phases fit at once. Select the destination rows belonging
+// to this source parity after fitting the 256x96 artwork to 320x120.
+// The second pass completes the same frozen picture.
+void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase) {
+  for (unsigned y=0; y<240; ++y) {
+    unsigned v = y>=80 && y<200 ? ((y-80)*4+2)/5 : y;
+    if ((v & 1) != phase) continue;
+    window(0,y,320,1);
+    for (unsigned x=0; x<320; x+=32) {
+      uint8_t bytes[64];
+      for (unsigned k=0; k<32; ++k) {
+        unsigned col=x+k, c=0;
+        if (y>=80 && y<200) {
+          const unsigned u=(col*4+2)/5, i=(v>>1)*W+(u>>1);
+          c=(u&1) ? finish_pixel(px[i],u,v) : (shown[i>>1] >> (16*(i&1))) & 65535u;
+        } else if (y>=40 && y<80) {
+          unsigned u=col*2/5, v=(y-40)*2/5;
+          if ((rows[v][u>>5] >> (31-(u&31))) & 1) c=((words & 255)<<8)|(words>>8);
+        } else if (y>=12 && y<28 && col>=32 && col<288) {
+          if ((monitor_columns[(col-32)/2] >> ((y-12)/2)) & 1) c=65535;
+        }
+        bytes[2*k]=c>>8;
+        bytes[2*k+1]=c;
+      }
+      send(bytes,64);
+      demo_poll();
+    }
+  }
+  idle();
+  if (phase) ++tft_shown;
+}
 #endif
 
 void tft_start(void) {

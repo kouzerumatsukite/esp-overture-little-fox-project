@@ -13,6 +13,18 @@
 
 #define TFT_ILI9341 1
 #define TFT_ST7735 2
+#ifndef TFT_MONITOR
+#define TFT_MONITOR COLOR_ART
+#endif
+#if TFT_MONITOR
+void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display);
+#endif
+#if DOUBLE_ART
+uint8_t *tft_masks(void);
+void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned y);
+void tft_save_phase(const uint32_t *px, unsigned phase);
+void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase);
+#endif
 #ifndef TFT_NATIVE
 #define TFT_NATIVE 0
 #endif
@@ -80,8 +92,12 @@ void tft_show(const uint8_t *px, uint32_t rows[16][4]); // keeps a copy and send
 void tft_set_look(uint32_t look);
 
 #if TFT_COLOR
-// True-color picture submission, same aligned W*H byte buffer as luma.
+// RGB888 uses W*H aligned 0x00RRGGBB words. Legacy RGB332 uses W*H bytes.
 // This is a display sink, not a decoder for a color movie package.
+#if COLOR_ART
+extern uint32_t tft_dither; // latch once at the start of each picture
+void tft_show_rgb888(const uint32_t *px, uint32_t rows[16][4]);
+#endif
 void tft_show_rgb332(const uint8_t *px, uint32_t rows[16][4]);
 #endif
 
