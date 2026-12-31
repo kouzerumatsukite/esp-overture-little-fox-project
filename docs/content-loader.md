@@ -156,3 +156,7 @@ The harness uses a **test double** for semantic validation (exact known-fixture 
 ### R5 semantic gate and flash coherence (30 December 2026 WITA)
 
 Issue #16 second review: the host staging callback is a test double, not full semantic validation. Do not enable the write adapter until the actual reader's nested validation is separated from mapped pointer binding and exposed via bounded offset reads (including ESPTB subviews). Verify acceptance/rejection parity and injected source I/O failures before the first erase. For physical readback after erase/program, use uncached SPI reads rather than mapped flash; ensure cache restoration/invalidation and confirm mapped bytes before playback. This is a design gate, not implemented hardware support.
+
+### Shared checker for mapped and streamed movies (30 December 2026 WITA)
+
+`movie_check_source(src, scratch, &reads)` runs exactly the checks of `movie_open()` through a bounded `TlfsSource` (256 bytes of caller scratch, no allocation, nothing bound). This is the semantic check that the R5 gate needs before the first erase. Both paths share `engine/movie-validate.h`; `host --check` and `workshop/test/movie-check.mjs` require the same verdict and the same refusing rule from both, and refuse any failed read. Host only so far; the device adapter, R5 wiring and timing on the chip are still open.

@@ -41,6 +41,10 @@ try {
     const r = run(b, name);
     assert.equal(r.status, 1, name + ': ' + r.stderr);
     assert.ok(r.stderr.includes(diagnostic), name + ': ' + r.stderr);
+    // The same verdict, from the same rule, when the movie is read 256 bytes at a time (movie_check_source()).
+    const c = spawnSync(host, ['--check', path.join(root, name + '.tlfsmovie')], {encoding: 'utf8'});
+    assert.equal(c.status, 1, name + ' (read in pieces): ' + c.stdout + c.stderr);
+    assert.ok(c.stdout.includes('mapped: ' + r.stderr.trim().replace(/^movie: /, '')), name + ' (read in pieces): ' + c.stdout);
     tests++;
   }
   const field = (tag, index, value) => b => change(b, tag, s => put(b, s.table, index, value));
@@ -110,6 +114,7 @@ try {
   inputs.show.played[0].fires = [[0, 0, ...args]];
   inputs.music.title = 'A second little movie';
   const fixture = Buffer.from(packMovie(inputs));
+  if (process.env.MOVIE_FIXTURE_OUT) fs.writeFileSync(process.env.MOVIE_FIXTURE_OUT, fixture);   // for movie-check.mjs
   const good = run(fixture, 'nested-good', '0.75');
   assert.equal(good.status, 0, 'nested fixture: ' + good.stderr);
   assert.ok(fs.statSync(path.join(root, 'v')).size > 6400, 'nested fixture produced frames');
@@ -129,5 +134,5 @@ try {
     const rig = word(b, s.table, 7) + 60;
     put(b, word(b, rig), 5, 1);
   }), undefined, fixture);
-  console.log('movie bounds: ' + tests + ' malformed packages refused with recomputed CRCs; second movie with nested rig/map/text/trigger played');
+  console.log('movie bounds: ' + tests + ' malformed packages refused with recomputed CRCs, the same way when read in pieces; second movie with nested rig/map/text/trigger played');
 } finally { fs.rmSync(root, {recursive: true, force: true}); }
