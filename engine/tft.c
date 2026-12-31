@@ -460,7 +460,7 @@ uint32_t tft_field_end(void) {
 #endif
 #if COLOR_ART
 uint32_t tft_dither = 1;
-static inline uint16_t finish_pixel(uint32_t c, unsigned x, unsigned y) {
+static inline uint32_t finish_pixel(uint32_t c, unsigned x, unsigned y) {
   return tft_dither ? rgb888_bayer565(c,x,y) : rgb888_to565(c);
 }
 // Anchor to the completed artwork before panel scaling. Both ILI passes
@@ -597,7 +597,7 @@ void tft_st_begin(unsigned mode,int refresh,uint32_t rows[16][4]) {
   idle();
 }
 
-static inline uint16_t st_pixel(uint32_t rgb,uint32_t rows[16][4],unsigned x,unsigned y) {
+static inline uint32_t st_pixel(uint32_t rgb,uint32_t rows[16][4],unsigned x,unsigned y) {
   if (st_full) {
 #if TFT_MONITOR
     if (y>=2 && y<10 && x>=16 && x<144 && ((monitor_columns[x-16]>>(y-2))&1)) return 65535;
@@ -613,10 +613,33 @@ static inline uint16_t st_pixel(uint32_t rgb,uint32_t rows[16][4],unsigned x,uns
 }
 
 // A canvas fallback still uses the selected camera and field parity.
-void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas) {
+void tft_st_strip(uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas) {
   const unsigned width=STRIP_WIDTH, height=STRIP_HEIGHT;
   const unsigned left=st_full?0:16, top_y=st_full?0:48;
   if (!first && strip_field<0) window(left,top_y,width,height);
+#if ST_BATCH_STRIPS
+  if (!canvas && !st_full && strip_field<0) {
+    // Native compact mode has unused words after the two transition
+    // strips. Keep a whole wire-order strip there, rather than waiting
+    // at each row boundary. The next compositor never touches it.
+    _Static_assert(ST_COMPACT_WORDS+ST_BATCH_WORDS<=STRIP_WORDS,"compact wire strip fits");
+    while(sending) demo_poll();
+    uint32_t *out=px+ST_COMPACT_WORDS;
+    for(unsigned j=0;j<STRIP_ROWS;++j) {
+      const uint32_t *src=px+j*W;
+      const unsigned y=first+j;
+      for(unsigned x=0;x<W;x+=2) {
+        const unsigned a=finish_pixel(src[x],x,y), b=finish_pixel(src[x+1],x+1,y);
+        *out++=((a&255)<<8)|(a>>8)|(b<<24)|((b&0xff00)<<8);
+        if(!(x&31))demo_poll();
+      }
+    }
+    line_read=px+ST_COMPACT_WORDS;
+    line_words=ST_BATCH_WORDS; sending=1; tft_poll();
+    if(first+STRIP_ROWS==height)scan_end();
+    return;
+  }
+#endif
   for (unsigned j=0;j<STRIP_ROWS;++j) {
     unsigned y=strip_first(first)+(j<<(strip_field>=0));
     uint32_t *out=lines[writing];

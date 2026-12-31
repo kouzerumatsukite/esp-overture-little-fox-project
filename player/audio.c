@@ -2,6 +2,7 @@
 // loop asks which buffer the DMA finished last and refills behind it.
 #include "audio.h"
 #include "board.h"
+#include "fast-div.h"
 
 extern void rom_i2c_writeReg_Mask(uint32_t block, uint32_t host_id, uint32_t reg_add, uint32_t msb, uint32_t lsb, uint32_t data);
 
@@ -70,10 +71,16 @@ void audio_start(void) {
 }
 
 // The buffer to fill next, or 0 while everything behind the DMA is still queued.
+#if HOT_AUDIO_POLL
+HOT
+#endif
 uint32_t *audio_next_buffer(void) {
   const uint32_t eof = SLC_RX_EOF_DES & 0xFFFFFu, first = (uint32_t)chain & 0xFFFFFu;
   if (eof >= first && eof < first + sizeof(chain)) {
-    const uint32_t finished = (eof - first) / sizeof(Descriptor);
+    const uint32_t delta=eof-first;
+    // Keep the generic path for non-LX106 host layouts.
+    const uint32_t finished=sizeof(Descriptor)==12 && BUFFERS==8
+      ? dma_descriptor_index12(delta) : delta/sizeof(Descriptor);
     while (last_finished != finished) {
       last_finished = (last_finished + 1u) % BUFFERS;
       chain[last_finished].flags = DMA_OWNS;           // the DMA hands back what it has played

@@ -116,6 +116,27 @@ static void check_picture(unsigned before, int native) {
   }
 }
 #if ST_STRIPS
+static void check_compact_pixels(void) {
+  static uint32_t px[STRIP_WORDS],rows[16][4];
+  for(unsigned dither=0;dither<2;++dither) {
+    tft_dither=dither;
+    tft_st_begin(0,1,rows);
+    unsigned start=pixel_writes,cols=columns;
+    for(unsigned first=0;first<48;first+=8) {
+      for(unsigned y=0;y<8;++y)for(unsigned x=0;x<W;++x)
+        px[y*W+x]=pattern(x,first+y);
+      tft_st_strip(px,rows,first,0);
+      check_pending(px,ST_COMPACT_WORDS,first+8==48);
+    }
+    assert(pixel_writes-start==W*H && columns-cols==1);
+    for(unsigned y=0;y<H;++y)for(unsigned x=0;x<W;++x) {
+      const unsigned rgb=pattern(x,y);
+      const uint16_t expect=dither?rgb888_bayer565(rgb,x,y):rgb888_to565(rgb);
+      assert(screen[48+y][16+x]==expect);
+    }
+  }
+  tft_dither=0;
+}
 static void check_classic(void) {
   static uint32_t px[W*H],rows[16][4];
   const unsigned before=tft_shown, updates=tft_updates;
@@ -145,7 +166,7 @@ static void check_classic(void) {
   assert(tft_shown==before+3 && tft_updates==updates+3);
 }
 static void check_fields(unsigned full) {
-  static uint32_t px[160*STRIP_ROWS],rows[16][4];
+  static uint32_t px[STRIP_WORDS],rows[16][4];
   const unsigned w=full?160:128,h=full?128:48,left=full?0:16,base=full?0:48;
   for (int pass=0;pass<5;++pass) {
     unsigned before=tft_shown;
@@ -156,7 +177,7 @@ static void check_fields(unsigned full) {
     for (unsigned first=0;first<h;first+=strip_span()) {
       for (unsigned i=0;i<w*STRIP_ROWS;++i) px[i]=pass==1?0xff0000:pass==2?0x00ff00:0x0000ff;
       tft_st_strip(px,rows,first,0);
-      check_pending(px,w*STRIP_ROWS,first+strip_span()>=h);
+      check_pending(px,(!full && ST_BATCH_STRIPS && parity<0)?ST_COMPACT_WORDS:w*STRIP_ROWS,first+strip_span()>=h);
     }
     assert(columns-cols==1);
     assert(pixel_writes-start==w*h/(parity<0?1:2));
@@ -208,6 +229,7 @@ int main(void) {
   check_picture(1,0);
 #if ST_STRIPS
   check_fields(0);
+  check_compact_pixels();
   check_fields(1);
   check_classic();
   check_fields(0);

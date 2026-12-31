@@ -183,3 +183,66 @@ full-screen build is opt-in and independently testable. The art bank begins at
 0x80000, leaving room for the additional renderer code (the old double build
 retains 0x78000). It uses the same format and flash-overlap precautions. Do **not** flash
 it over an existing LittleFS library; real-board validation is still required.
+
+### Compact progressive fast path
+
+On compiled ST7735, native compact progressive strips use the 512 spare
+words after two 128×8 RGB888 compositor strips in the existing 2,560-word
+arena as a single 128×8 wire-order RGB565 submission. The preceding strip
+is drained before reusing that packed area, but the next compositor may
+repaint both RGB888 strips while the transfer is live. This keeps one GRAM
+window and avoids synchronizing at every row. Fullscreen, canvas fallback,
+and alternating fields retain the two-line pipeline. No extra static RAM
+or additional framebuffer is required.
+
+The 1× compositor also uses exact Q16 coordinates where a source dimension
+is unscaled, resolves cropped/mirrored sprite spans once per row, hoists
+living-character row and tail displacement out of the per-pixel sampler,
+and applies unscaled procedural masks directly. Filtered and fullscreen
+sampling retain the general path. The compact and fullscreen full-show
+sanitized checksums match the pre-change renderer (8,890 frames and 54
+filter checks each, with sampled parity comparisons). The TFT bus test
+also checks nonuniform RGB565 pixels, both dither modes, and source reuse.
+
+Build-time opt-outs: `ST_BATCH_STRIPS=0` and `ST_FAST_SPANS=0` isolate the
+changes. On the same locally compiled c81368c baseline and ESPemu 160 MHz,
+scene time 2.026–11.940s, 15s guest run, default palette, nearest/dither on:
+
+| Mode | Draw ms | Audio ms | TFT ms | Total ms | Updates/s |
+|---|---:|---:|---:|---:|---:|
+| Classic baseline | 23.439 | 6.005 | 6.056 | 35.515 | 28.157 |
+| Native baseline | 26.343 | 7.077 | 8.309 | 41.745 | 23.955 |
+| Batch only | 26.586 | 6.784 | 6.499 | 39.885 | 25.072 |
+| Fast spans only | 23.116 | 6.540 | 8.282 | 37.951 | 26.350 |
+| Both | 23.060 | 6.255 | 6.594 | 35.921 | 27.839 |
+| Native baseline alternating | 16.881 | 4.541 | 4.937 | 26.374 | 37.917 |
+| Both alternating | 15.176 | 4.322 | 4.900 | 24.411 | 40.966 |
+
+These are mean measured frame or field intervals, not physical panel
+measurements. Normal playback reported zero audio gaps and zero native
+fallbacks. Both builds retained 76,768 bytes BSS and 25,472 bytes spare
+IRAM (local GCC12.2 build); combined firmware adds about 2.8 KiB code.
+
+### Bayer RAM and experimental PDM word cache
+
+`BAYER_RAM=1` (default) uses four initialized aligned 32-bit DRAM bias
+rows (16 bytes). This avoids mapped-flash L8UI exceptions per PANEL
+pixel. `PDM_HOT_CACHE=1` enables the optional 32-entry, 256-byte
+DRAM word lookup cache, which produced identical bits over 1,966,080
+host encoded samples but was slightly slower, so defaults to zero.
+`HOT_AUDIO_POLL=1`/2 are optional code-placement selectors (audio-next
+only/both poll functions); ST benchmarks here use level 0.
+
+Matched 3–18 s and 135–144 s scene windows, 160 MHz ESPemu, 146 seconds
+each, optimized compact native progressive build:
+
+| Variant | Opening FPS | Everyone FPS |
+|---|---:|---:|
+| Original packed-strip/fast-span build | 25.845 | 38.144 |
+| Bayer rows in RAM | 27.925 | 43.482 |
+| Bayer + PDM cache | 27.674 | 43.168 |
+
+Bayer default: +8.0% opening and +14.0% ensemble throughput with
+unchanged BSS and IRAM usage, 16 extra initialized DRAM bytes.
+All runs report zero gaps and native fallback. Host Bayer 16 rank /
+12,288 channel quantization and TFT bus checks passed.

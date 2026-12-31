@@ -25,6 +25,12 @@ typedef struct {
   uint16_t voice_since[16];       // the same for every voice
   uint8_t voice_loud[16];
 } Sync;                             // one for every 10 ms of sound
+#ifndef ST_BATCH_STRIPS
+#define ST_BATCH_STRIPS 1
+#endif
+#ifndef ST_FAST_SPANS
+#define ST_FAST_SPANS 1
+#endif
 #define ST_STRIPS (COLOR_ART && TFT == 2 && !MOVIE)
 #define SCENE_STRIPS (DOUBLE_ART || ST_STRIPS)
 #define CAMERA_STRIPS (ILI_FULLSCREEN || ST_STRIPS)
@@ -41,6 +47,10 @@ extern unsigned st_full;
 #define STRIP_HEIGHT (st_full ? 128 : 48)
 #define STRIP_ROWS 8
 #define STRIP_WORDS (160*STRIP_ROWS*2)
+#define ST_COMPACT_WORDS (W*STRIP_ROWS*2)
+// Compact compositor uses two 128x8 RGB888 strips even in transitions.
+// The remaining 512 words hold one wire-order 128x8 RGB565 strip.
+#define ST_BATCH_WORDS (W*STRIP_ROWS/2)
 #define OVERLAY_CENTER (st_full ? 35 : 1)
 #else
 #define STRIP_WIDTH 320

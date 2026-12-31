@@ -29,7 +29,9 @@ void tft_scan_begin(unsigned mode,int refresh);
 #if ST_STRIPS
 void tft_st_classic(const uint32_t *px,uint32_t rows[16][4]);
 void tft_st_begin(unsigned mode,int refresh,uint32_t rows[16][4]);
-void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas);
+// Compact native mode may borrow the final ST_BATCH_WORDS of STRIP_WORDS.
+// The two RGB888 compositor strips remain immediately reusable.
+void tft_st_strip(uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas);
 #endif
 #if DOUBLE_ART
 void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned y);

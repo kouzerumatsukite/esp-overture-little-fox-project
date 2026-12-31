@@ -19,6 +19,7 @@ void demo_poll(void) {}
 const uint32_t *flash_window(uint32_t at) {assert(!(at&3)&&at<0x100000);return flash+at/4;}
 int flash_read(uint32_t from,void *to,uint32_t n) {assert(!(from&3)&&!(n&3)&&from<=sizeof flash&&n<=sizeof flash-from);memcpy(to,flash+from/4,n);return 0;}
 static uint32_t checksum;
+static uint64_t audio_hash=1469598103934665603ull;
 static void replay(DemoPixel *px,const Sync *s,uint8_t *masks) {
   static unsigned sample;
   const int compare=sample++%97==0 || filter_mode;
@@ -54,12 +55,16 @@ int main(int argc,char **argv) {
   unsigned frames=0,filtered=0;
   for (int block=0;block<DEMO_MS/1000.*100.16;++block) {
     int32_t song=cues_block(block);if(song>=0){player_start(&p,show_song(song),625000,13,100); sync_song();}
-    player_render(&p,mix,AUDIO_BLOCK); sounds_add(mix,AUDIO_BLOCK);sync_note(&s,&p);
+    player_render(&p,mix,AUDIO_BLOCK); sounds_add(mix,AUDIO_BLOCK);
+    for(unsigned i=0;i<SIDES;i++)for(unsigned j=0;j<AUDIO_BLOCK;j++)
+      audio_hash=(audio_hash^(uint32_t)mix[i][j])*1099511628211ull;
+    sync_note(&s,&p);
     if (block&1) continue;
     filter_mode=0;replay(px,&s,(uint8_t*)masks);++frames;
     // Across the complete timeline, sample all four filtering combinations.
     if(block%1000==0)for(unsigned mode=1;mode<4;++mode){filter_mode=mode;replay(px,&s,(uint8_t*)masks);++filtered;}
   }
   assert(frames==8890);
+  printf("Audio mix %016llx\n",(unsigned long long)audio_hash);
   printf("%u native frames, %u native filtered checks; zero fallback; checksum %08x\n",frames,filtered,checksum);
 }
