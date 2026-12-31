@@ -1,3 +1,4 @@
+#include "renderer-choice.h"
 // "Overture for a Small Fox", the title theme of a game that does not exist yet, and now a bit of the game. A small tile
 // engine: the map is world.txt, the pictures art/, story and scenes studio/overture.fox.json. All times are beats of the song, * 256.
 #include "draw.h"
@@ -118,6 +119,14 @@ static inline void art_dab(DemoPixel *o, uint32_t c, int32_t light) {
 static int32_t ceiling, mirror;                        // mirror: looks the other way
 // The camera of a scene. Layers draw as if there was none; when it has moved, their dot x is at x * size + eye.x on the screen, in 1/256 dot.
 // blit(), piece(), alive() and strip() look through it. look() sets it for a distance, demo_layer() takes it away again.
+#if TLFS_FIELD_RENDERER
+#else
+#if DOUBLE_ART && ILI_EXTENDED
+#define EXT_RECORD() demo_recording()
+#else
+#define EXT_RECORD() 0
+#endif
+#endif
 static struct { int32_t size, x, y, on, left, right, seen; } eye = {256, 0, 0, 0, 0, W, 256};   // left, right: what can be seen, in dots of the layer. seen: fades when it is very close
 #define EX(v) ((v) * eye.size + eye.x)
 #define EY(v) ((v) * eye.size + eye.y)
@@ -125,6 +134,12 @@ static void eye_set(int32_t size, int32_t x, int32_t y) {
   if (size < 1) size = 1;
   eye.size = size; eye.x = x; eye.y = y; eye.on = size != 256 || x || y; eye.left = 0; eye.right = W; eye.seen = 256;
   if (eye.on) { eye.left = (x > 0 ? -(x / size) - 1 : -x / size) - 1; eye.right = (W * 256 - x) / size + 1; }
+#if TLFS_FIELD_RENDERER
+#else
+#if DOUBLE_ART && ILI_EXTENDED
+  if (EXT_RECORD()) {eye.left=(EXT_XMIN*256-x)/size-1;eye.right=(EXT_XMAX*256-x)/size+1;}
+#endif
+#endif
 }
 static int32_t look(const FoxSprite *q, int32_t depth) {   // 256 = where the foxes are, 0 = goes with the camera. Returns 0 if the camera has passed it
   const int32_t left = 262144 - q->cam_z * depth; if (left < 26214) return 0;
@@ -242,6 +257,7 @@ static inline void filtered_sample(FilterImage *a, FilterSum *s, int32_t u, int3
     if (f) filter_add(s, sampled_dot(a, x+1, y+1), f*g, light, white);
   }
 }
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS
 #include "strips.h"
 #else
@@ -258,6 +274,21 @@ static inline int filtered_transform(int32_t dx, int32_t dy, int32_t dw, int32_t
 #endif
   return filter_mode && ((dx & 255) || (dy & 255) || dw != w * 256 || dh != h * 256);
 #endif
+#else
+#if DOUBLE_ART
+#include "strips.h"
+#else
+#define REQUIRE_CANVAS() ((void)0)
+#endif
+static inline int filtered_transform(int32_t dx, int32_t dy, int32_t dw, int32_t dh, int32_t w, int32_t h) {
+#if DOUBLE_ART
+  // The four output positions remain distinct even with filtering off.
+  (void)dx; (void)dy; (void)dw; (void)dh; (void)w; (void)h;
+  return 1;
+#else
+  return filter_mode && ((dx & 255) || (dy & 255) || dw != w * 256 || dh != h * 256);
+#endif
+#endif
 }
 static void filtered_image(DemoPixel *px, FilterImage *a, int32_t dx, int32_t dy, int32_t dw, int32_t dh,
                            int32_t light, int32_t opacity, uint32_t white, int32_t clip_l, int32_t clip_r) {
@@ -267,6 +298,7 @@ static void filtered_image(DemoPixel *px, FilterImage *a, int32_t dx, int32_t dy
   // framebuffer, and never read source rows/pixels outside the image.
   const int32_t padx = mode & FILTER_LINEAR ? (dw / a->w + 1) / 2 : 0;
   const int32_t pady = mode & FILTER_LINEAR ? (dh / a->h + 1) / 2 : 0;
+#if TLFS_FIELD_RENDERER
   const int32_t l = most(most((dx - padx) >> 8, 0), clip_l);
   const int32_t r = least(least((dx + dw + padx + 255) >> 8, W), clip_r);
   const int32_t t = most((dy - pady) >> 8, 0), b = least((dy + dh + pady + 255) >> 8, H);
@@ -279,6 +311,27 @@ static void filtered_image(DemoPixel *px, FilterImage *a, int32_t dx, int32_t dy
 #endif
 #if DOUBLE_ART
   prepare_detail(a);
+#endif
+#else
+  int min_x=0,max_x=W,min_y=0,max_y=H;
+#if DOUBLE_ART && ILI_EXTENDED
+  if (EXT_RECORD()) {
+    min_x=EXT_XMIN;max_x=EXT_XMAX;min_y=EXT_YMIN;max_y=EXT_YMAX;
+    if(clip_l==0)clip_l=min_x;
+    if(clip_r==W)clip_r=max_x;
+  }
+#endif
+  const int32_t l = most(most((dx - padx) >> 8, min_x), clip_l);
+  const int32_t r = least(least((dx + dw + padx + 255) >> 8, max_x), clip_r);
+  const int32_t t = most((dy - pady) >> 8, min_y), b = least((dy + dh + pady + 255) >> 8, max_y);
+  if (l >= r || t >= b) return;
+#if DOUBLE_ART
+  if (demo_recording()) {
+    record_image(a, dx, dy, dw, dh, light, opacity, white, l, r, t, b);
+    return;
+  }
+  prepare_detail(a);
+#endif
 #endif
   const int32_t du = (int32_t)((int64_t)a->w * 16777216 / dw), dv = (int32_t)((int64_t)a->h * 16777216 / dh);
 #if DOUBLE_ART
@@ -324,7 +377,11 @@ static void blit(DemoPixel *px, const Art *a, uint32_t frame, int32_t x, int32_t
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h;
   HI(hi_clip(x0, ceiling > 0 ? EY(ceiling) >> 8 : -99, x1, H); hi_image(a, 0, frame, 0, 0, w, h, EX(x) + hi_fx, EY(y) + hi_fy, w * eye.size, h * eye.size, light, veil, (mirror ? 1u : 0u) | (uint32_t)whiten << 16));
   if (filtered_transform(EX(x) + filter_dx, EY(y) + filter_dy, w * eye.size, h * eye.size, w, h)) {
+#if TLFS_FIELD_RENDERER
     FilterImage in = {.art=a, .frame=frame, .w=w, .h=h, .min_y=ceiling > 0 || !eye.on ? most(0, ceiling-y) : 0, .mirror=mirror};
+#else
+    FilterImage in = {.art=a, .frame=frame, .w=w, .h=h, .min_y=ceiling > 0 || (!eye.on && !EXT_RECORD()) ? most(0, ceiling-y) : 0, .mirror=mirror};
+#endif
     filtered_image(px, &in, EX(x)+filter_dx, EY(y)+filter_dy, w*eye.size, h*eye.size, light, veil, (uint32_t)whiten,
                    eye.on ? 0 : x0, eye.on ? W : x1);
     HI(hi_done()); return;
@@ -379,7 +436,11 @@ static void piece(DemoPixel *px, const Part *p, const uint32_t *shades, int32_t 
   const uint32_t low = shades ? shades[0] : 0x76543210u, high = shades ? shades[1] : 0xFEDCBA98u;
   HI(hi_clip(0, ceiling > 0 ? EY(ceiling) >> 8 : -99, W, H); hi_image(p, 1, 0, 0, 0, 0, 0, EX(left), EY(y - p->y), eye.size, 0, light, 256, (mirror ? 1u : 0u) | (shades ? 2u : 0u) | (uint32_t)(uint8_t)(int8_t)(mirror ? -dx : dx) << 8));   // the whole cell: the page knows its size
   if (filtered_transform(EX(x), EY(y), w * eye.size, h * eye.size, w, h)) {
+#if TLFS_FIELD_RENDERER
     FilterImage in = {.part=p, .w=w, .h=h, .min_y=ceiling > 0 || !eye.on ? most(0, ceiling-y) : 0, .mirror=mirror, .low=low, .high=high, .her=shades!=0};
+#else
+    FilterImage in = {.part=p, .w=w, .h=h, .min_y=ceiling > 0 || (!eye.on && !EXT_RECORD()) ? most(0, ceiling-y) : 0, .mirror=mirror, .low=low, .high=high, .her=shades!=0};
+#endif
     filtered_image(px, &in, EX(x), EY(y), w*eye.size, h*eye.size, light, 256, 0, 0, W);
     HI(hi_done()); return;
   }
@@ -440,7 +501,14 @@ static void stretch(DemoPixel *px, const Art *a, uint32_t frame, int32_t mid, in
 }
 // A strip that repeats forever, or only from `begin` to `end` of its own way.
 static void strip(DemoPixel *px, const Art *a, int32_t scroll, int32_t y, int32_t light, int32_t begin, int32_t end) {
+#if TLFS_FIELD_RENDERER
   const int32_t w = (int32_t)a->w, h = (int32_t)a->h, from = most(eye.left, begin - scroll), to = least(eye.right, end - scroll), first = (int32_t)((uint32_t)(scroll + from + w * 64) % (uint32_t)w);
+#else
+  const int32_t w = (int32_t)a->w, h = (int32_t)a->h;
+  const int32_t left=EXT_RECORD() ? (EXT_XMIN*256-eye.x)/eye.size-1 : eye.left;
+  const int32_t right=EXT_RECORD() ? (EXT_XMAX*256-eye.x)/eye.size+1 : eye.right;
+  const int32_t from=most(left,begin-scroll), to=least(right,end-scroll), first = (int32_t)((uint32_t)(scroll + from + w * 64) % (uint32_t)w);
+#endif
   light = light * eye.seen >> 8;
   if (light <= 0 || from >= to) return;
   HI(hi_clip(most(EX(from) >> 8, 0), -99, least(EX(to) >> 8, W), H); for (int32_t x = from - first; x < to; x += w) hi_image(a, 0, 0, 0, 0, w, h, EX(x) + hi_fx, EY(y) + hi_fy, w * eye.size, h * eye.size, light, veil, (uint32_t)whiten << 16));
@@ -482,6 +550,7 @@ static void strip(DemoPixel *px, const Art *a, int32_t scroll, int32_t y, int32_
 static void band(DemoPixel *px, const Art *a, int32_t mid, int32_t bottom, int32_t size, int32_t light) {
   if (size > 253 && size < 259) { strip(px, a, (int32_t)a->w / 2 - (mid >> 8), bottom - (int32_t)a->h, light, ALWAYS); return; }
   const int32_t wide = most((int32_t)a->w * size, 2048); int32_t x = rem_signed_word(mid,(uint32_t)wide); while (x > wide / 2) x -= wide; while (x < -wide / 2) x += wide;
+#if TLFS_FIELD_RENDERER
   for (; x < W * 256 + wide / 2; x += wide) stretch(px, a, 0, x >> 8, bottom, size + 1, size, light);
 }
 static void lamp(DemoPixel *px, int32_t cx, int32_t cy, int32_t r, int32_t dark) {   // dark: what is left of the light outside
@@ -489,15 +558,32 @@ static void lamp(DemoPixel *px, int32_t cx, int32_t cy, int32_t r, int32_t dark)
   uint8_t *map=recording ? record_map(LAMP_MAP,0) : 0;
   if (recording && !map) return;
 #endif
+#else
+  if(EXT_RECORD())while(x>EXT_XMIN*256-wide/2)x-=wide;
+  for (; x < (EXT_RECORD()?EXT_XMAX:W) * 256 + wide / 2; x += wide) stretch(px, a, 0, x >> 8, bottom, size + 1, size, light);
+}
+static void lamp(DemoPixel *px, int32_t cx, int32_t cy, int32_t r, int32_t dark) {   // dark: what is left of the light outside
+#if DOUBLE_ART
+  uint8_t *map=recording ? record_map(LAMP_MAP,0) : 0;
+  if (recording && !map) return;
+#endif
+#endif
   const int32_t rr = r * r, k = 65536 / rr;
   HI(hi_lamp(cx, cy, r, dark));
   for (int32_t y = 0; y < H; ++y) {
     for (int32_t x = 0; x < W; ++x) {
       const int32_t in = rr - (x - cx) * (x - cx) - (y - cy) * (y - cy) * 2, q = in > 0 ? in * k >> 8 : 0;
       const int level=dark + ((256 - dark) * least(q * 2, 256) >> 8);
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS
       if (map) map[y*W+x]=256-level;
       else
+#endif
+#else
+#if DOUBLE_ART
+      if (map) map[y*W+x]=256-level;
+      else
+#endif
 #endif
       px[y * W + x] = (DemoPixel)PIX_SCALE(px[y * W + x],level);
     }
@@ -677,9 +763,16 @@ static void portrait(DemoPixel *px, int32_t b) {
   const int32_t in = arrive(s, b);
   const int32_t left = on_the_left(s, b);
   const int32_t w = 42, x = left ? -w - 2 + (in * (w + 4) >> 8) : W + 2 - (in * (w + 4) >> 8), y = 4;
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS
   if (demo_recording()) rectangle(GRADIENT,x,y,x+w,y+39,24,63,39);
   else
+#endif
+#else
+#if DOUBLE_ART
+  if (demo_recording()) rectangle(GRADIENT,x,y,x+w,y+39,24,63,39);
+  else
+#endif
 #endif
   for (int32_t j = 0; j <= 38; ++j) for (int32_t i = most(0, -x); i < w && x + i < W; ++i) px[(y + j) * W + x + i] = (DemoPixel)PIX_GRAY(24+j);
   HI(hi_box(x, y, x + w, y + 39, 24, 62); hi_done());
@@ -692,9 +785,16 @@ static void portrait(DemoPixel *px, int32_t b) {
   else blit(px, s->who == CUTIEDOT ? ART(cutiedot_faces) : ART(friend_faces), s->face, x, y + nod, 256, x0, x1);
   ceiling = 0;
   blit(px, ART(frame_face), s->who == KOUZY ? 0u : s->who == CUTIEDOT ? 1u : 3u, x - 2, y - 2, 256, 0, W);
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS
   if (demo_recording()) rectangle(SCALE,x0,45,x1,H,64,0,0);
   else
+#endif
+#else
+#if DOUBLE_ART
+  if (demo_recording()) rectangle(SCALE,x0,45,x1,H,64,0,0);
+  else
+#endif
 #endif
   for (int32_t i = x0; i < x1; ++i) for (int32_t j = 45; j < H; ++j) px[j * W + i] = (DemoPixel)PIX_SCALE(px[j * W + i],64);
 }
@@ -856,6 +956,7 @@ static void flute(DemoPixel *px, const Sync *s, int32_t b, int32_t x, int32_t bo
 static void close_up(DemoPixel *px, const Sync *s, int32_t b) {   // the clarinet is small, so there is a second picture of it
   const int32_t in = smooth(least((b - B(170.3)) * 2, (B(173.8) - b) * 2)), left = W + 2 - (in * 48 >> 8);
   if (in <= 0) return;
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS && CAMERA_STRIPS
   const int view_before=screen_overlay;
   if(recording)screen_overlay=OVERLAY_CENTER;
@@ -864,13 +965,29 @@ static void close_up(DemoPixel *px, const Sync *s, int32_t b) {   // the clarine
   if (recording) rectangle(GRADIENT,left,4,left+42,43,20,59,39);
   else
 #endif
+#else
+#if DOUBLE_ART && ILI_FULLSCREEN && !ILI_EXACT
+  const int view_before=screen_overlay;
+  if(recording)screen_overlay=61;
+#endif
+#if DOUBLE_ART
+  if (recording) rectangle(GRADIENT,left,4,left+42,43,20,59,39);
+  else
+#endif
+#endif
   for (int32_t j = 4; j < 43; ++j) for (int32_t i = left; i < least(left + 42, W); ++i) px[j * W + i] = (DemoPixel)PIX_GRAY(16+j);
   HI(hi_box(left, 4, left + 42, 43, 20, 58); hi_done());
   demo_poll();
   blit(px, ART(kouzy_solo), breath(b), left, 4 + (s->voice_since[1] < 130), 256, 0, W);
   blit(px, ART(frame_face), 0, left - 2, 2, 256, 0, W);
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS && CAMERA_STRIPS
   screen_overlay=view_before;
+#endif
+#else
+#if DOUBLE_ART && ILI_FULLSCREEN && !ILI_EXACT
+  screen_overlay=view_before;
+#endif
 #endif
   fly_notes(px, s, 1, left - 4, 24, -4);
 }
@@ -904,6 +1021,7 @@ static void theatre(DemoPixel *px, int32_t open, int32_t near) {
   const int32_t z = 256 + near * 350 / 256, inv = 65536 / z, size_ = least(168 * z >> 8, 256), back = 65536 / size_;
   const int32_t down = 5120 * (z - 256) / z * 606 / 350;  // the row of the curtain that is at the top, * 256
   const uint32_t frame = (uint32_t)least(open * 8 >> 8, 7);
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS && CAMERA_STRIPS
   if(recording){
     // Reproject the already planned stage layers, then draw both curtain
@@ -916,6 +1034,21 @@ static void theatre(DemoPixel *px, int32_t open, int32_t near) {
     filtered_image(px,&a,64*256-z/3,-(down*z>>8),56*z,48*z,256,256,0,0,W);
     return;
   }
+#endif
+#else
+#if DOUBLE_ART && ILI_FULLSCREEN
+  if(recording){
+    // Reproject the already planned stage layers, then draw both curtain
+    // sheets at their actual native output coordinates (as Studio does).
+    record_theatre(size_);
+    rectangle(SOLID,0,0,W,((6*256-down)*z>>16)+1,0,0,0);
+    FilterImage a={.art=ART(stage),.frame=frame,.w=56,.h=48};
+    filtered_image(px,&a,64*256-56*z+z/3,-(down*z>>8),56*z,48*z,256,256,0,0,W);
+    a.mirror=1;
+    filtered_image(px,&a,64*256-z/3,-(down*z>>8),56*z,48*z,256,256,0,0,W);
+    return;
+  }
+#endif
 #endif
   REQUIRE_CANVAS();
   HI(hi_zoom(size_); hi_box(0, 0, W, ((6 * 256 - down) * z >> 16) + 1, 0, 0); hi_clip(0, -99, W, H); hi_image(ART(stage), 0, frame, 0, 0, 56, 48, 64 * 256 - 56 * z + z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 0); hi_image(ART(stage), 0, frame, 0, 0, 56, 48, 64 * 256 - z / 3, -(down * z >> 8), 56 * z, 48 * z, 256, 256, 1));
@@ -968,9 +1101,19 @@ static inline int32_t mist_sample(int32_t x,int32_t y,int32_t deep,int32_t wave,
   return most(0,deep+((sn((uint32_t)(x*9+wave)+t)+sn((uint32_t)(x*5+y*22)-t*2u))>>9))*thick>>8;
 }
 static void mist(DemoPixel *px, const Sync *s, int32_t thick) {
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS
   uint8_t *map=recording ? record_map(MIST_MAP,0) : 0;
   if (recording && !map) return;
+#endif
+#else
+#if DOUBLE_ART && ILI_EXTENDED
+  if (recording) {record_mist_extended(s->ms/20u,thick);return;}
+#endif
+#if DOUBLE_ART
+  uint8_t *map=recording ? record_map(MIST_MAP,0) : 0;
+  if (recording && !map) return;
+#endif
 #endif
   const uint32_t t = s->ms / 20u;
   for (int32_t y = 0; y < H; ++y) {
@@ -993,8 +1136,14 @@ static void mist(DemoPixel *px, const Sync *s, int32_t thick) {
 #endif
     for (int32_t x = 0; x < W; ++x) {
       const int32_t m = mist_sample(x,y,deep,wave,t,thick);
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS
       if (map) { map[y*W+x]=least(m,240); if (!(x&63)) demo_poll(); continue; }
+#endif
+#else
+#if DOUBLE_ART
+      if (map) { map[y*W+x]=least(m,240); if (!(x&63)) demo_poll(); continue; }
+#endif
 #endif
       DemoPixel *o = &px[y * W + x]; *o = (DemoPixel)(
 #if COLOR_ART
@@ -1014,12 +1163,22 @@ static int32_t mound(int32_t x) {                        // how high the ground 
   return ((16384 - cs((uint32_t)(k * 1024 / 88))) * 11 + 16384) >> 15;
 }
 static void night_ground(DemoPixel *px, int32_t way_, int32_t y, int32_t light) {
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS
 #if ST_RGBA
   REQUIRE_CANVAS(); // direct RGBA ground has no byte palette
 #endif
   uint8_t *map=recording ? record_map(GROUND_MAP,light) : 0;
   if (recording && (!map || !ART(ground)->palette || color_texel(0,ART(ground)->palette))) { demo_fallback(); return; }
+#endif
+#else
+#if DOUBLE_ART && ILI_EXTENDED
+  if (recording) {record_ground_extended(way_,y,light);return;}
+#endif
+#if DOUBLE_ART
+  uint8_t *map=recording ? record_map(GROUND_MAP,light) : 0;
+  if (recording && (!map || ART(ground)->palette[0])) { demo_fallback(); return; }
+#endif
 #endif
   HI(hi_clip(0, -99, W, H); hi_group(light); for (int32_t i = eye.left; i < eye.right; ++i) {
     const int32_t x = way_ + i, k = rem_signed_word(x+88*4+8,88u), up = x > 4 && x < 80 ? 0 : (16384 - cs((uint32_t)(k * 1024 / 88))) * 11 / 128;
@@ -1035,12 +1194,22 @@ static void night_ground(DemoPixel *px, int32_t way_, int32_t y, int32_t light) 
       if (i == 64) demo_poll();
       if (deep < 0) continue;
       if (deep != is) { row = row_of(ART(ground), 0, deep); is = deep; }
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS
       if (map) {
         const unsigned offset=across[i]-row.from;
         if (offset<row.wide) map[j*W+i]=byte_at(row.data,row.at+offset);
         continue;
       }
+#endif
+#else
+#if DOUBLE_ART
+      if (map) {
+        const unsigned offset=across[i]-row.from;
+        if (offset<row.wide) map[j*W+i]=byte_at(row.data,row.at+offset);
+        continue;
+      }
+#endif
 #endif
       const uint32_t c = dot_of(&row, across[i]);
       if (c > 15u) dab(&px[j * W + i], c, light);
@@ -1093,13 +1262,20 @@ static void where(void) {
 static void sky_band(DemoPixel *px, const Art *a, int32_t scroll, int32_t height, int32_t light, int32_t alpha) {
   const int32_t w = (int32_t)a->w;
   veil = alpha;
+#if TLFS_FIELD_RENDERER
   for (int32_t x = -(int32_t)wrap_signed_word(scroll,(uint32_t)w); x < W; x += w)
+#else
+  int32_t first=-(int32_t)wrap_signed_word(scroll,(uint32_t)w);
+  if(EXT_RECORD())while(first>EXT_XMIN)first-=w;
+  for (int32_t x=first; x < (EXT_RECORD()?EXT_XMAX:W); x += w)
+#endif
     stretch(px, a, 0, x + w / 2, height, 256, (height * 256 + (int32_t)a->h - 1) / (int32_t)a->h, light);
   veil = 256;
 }
 static void world_sky(DemoPixel *px, const FoxSprite *q) {
   const int32_t dusk = smooth(at.night * 2), stars = smooth(at.night * 2 - 256);
   const Row sky = row_of(ART(hills_day), 0, 0);
+#if TLFS_FIELD_RENDERER
 #if COLOR_ART
   const DemoPixel bg=(DemoPixel)rgb888_paint(0,dot_of(&sky,0)|SAMPLE_OPAQUE,at.day*(256-dusk)>>8,0,256);
 #if SCENE_STRIPS
@@ -1109,6 +1285,18 @@ static void world_sky(DemoPixel *px, const FoxSprite *q) {
   for(uint32_t i=0;i<W*H;++i){px[i]=bg;if(!(i&255u))demo_poll();}
 #else
   fill(px, (uint32_t)((int32_t)(dot_of(&sky, 0) & 15u) * 17 * (at.day * (256 - dusk) >> 8) >> 8));
+#endif
+#else
+#if COLOR_ART
+  const DemoPixel bg=(DemoPixel)rgb888_paint(0,dot_of(&sky,0)|SAMPLE_OPAQUE,at.day*(256-dusk)>>8,0,256);
+#if DOUBLE_ART
+  if (demo_recording()) demo_background(bg);
+  else
+#endif
+  for(uint32_t i=0;i<W*H;++i){px[i]=bg;if(!(i&255u))demo_poll();}
+#else
+  fill(px, (uint32_t)((int32_t)(dot_of(&sky, 0) & 15u) * 17 * (at.day * (256 - dusk) >> 8) >> 8));
+#endif
 #endif
   if (dusk < 256) {
     look(q, 256 / 6);
@@ -1471,10 +1659,18 @@ void demo_layer(DemoPixel *px, const FoxSprite *q) {
 }
 // A picture of art/: its middle and its foot, or again and again to both sides. Its light is how visible it is.
 void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q) {
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS && CAMERA_STRIPS
   const int view_before=screen_overlay;
   // The logo was laid out for the whole wide source picture, not the 4:3 crop.
   if(recording && a==ART(logo))screen_overlay=OVERLAY_CENTER;
+#endif
+#else
+#if DOUBLE_ART && ILI_FULLSCREEN && !ILI_EXACT
+  const int view_before=screen_overlay;
+  // The logo was laid out for the whole wide source picture, not the 4:3 crop.
+  if(recording && a==ART(logo))screen_overlay=61;
+#endif
 #endif
   int32_t x = whole_(q->x), y = whole_(q->y), f = q->frame; const int32_t light = q->visible + (q->visible >> 7), size = q->size;
   if (q->repeats & 2u) f += (beat * q->letters / 100) >> 8;   // so many pictures a beat, on the beat
@@ -1484,12 +1680,16 @@ void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q) {
   if ((q->repeats & 8u) && !sleeper) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
   const uint32_t frame = (uint32_t)f % a->frames;
   whiten = q->white; veil = 256 - (q->transparent + (q->transparent >> 7));
+#if TLFS_FIELD_RENDERER
 #if ST_STRIPS
   const int fractional=filter_mode || recording;
 #else
   const int fractional=filter_mode || DOUBLE_ART;
 #endif
   if (fractional) { filter_dx = q->repeats & 1u ? 0 : q->x & 255; filter_dy = q->y & 255; }
+#else
+  if (filter_mode || DOUBLE_ART) { filter_dx = q->repeats & 1u ? 0 : q->x & 255; filter_dy = q->y & 255; }
+#endif
   mirror = q->mirror;
   HI(hi_fx = q->x & 255; hi_fy = q->y & 255; if (q->repeats & 1u) hi_fx = 0);
   if (q->repeats & 1u) {
@@ -1502,10 +1702,18 @@ void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q) {
   } else if (size == 256) place(px, a, frame, x, y, light);
   else stretch(px, a, frame, x, y, size, size, light);
   whiten = 0; veil = 256; mirror = 0;
+#if TLFS_FIELD_RENDERER
   if (fractional) filter_dx = filter_dy = 0;
   HI(hi_fx = hi_fy = 0);
 #if SCENE_STRIPS && CAMERA_STRIPS
   screen_overlay=view_before;
+#endif
+#else
+  if (filter_mode || DOUBLE_ART) filter_dx = filter_dy = 0;
+  HI(hi_fx = hi_fy = 0);
+#if DOUBLE_ART && ILI_FULLSCREEN && !ILI_EXACT
+  screen_overlay=view_before;
+#endif
 #endif
   demo_poll();
 }
@@ -1541,6 +1749,7 @@ static uint32_t fresh[PICTURE_WORDS] SPARE;
 static uint32_t ahead;          // the new scene as it was drawn last; ahead = its number, 0 = nothing there
 static void copy(uint32_t *to, const uint32_t *from) { for (uint32_t i = 0; i < PICTURE_WORDS; ++i) to[i] = from[i]; }
 static void change_scene(DemoPixel *px, const Sync *s, int32_t b, uint32_t was_, uint32_t part, uint32_t kind, int32_t p) {
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS && CAMERA_STRIPS
   if (recording) {
     scene(px,s,b,was_);
@@ -1550,6 +1759,18 @@ static void change_scene(DemoPixel *px, const Sync *s, int32_t b, uint32_t was_,
     lights=0; batch=0;
     return;
   }
+#endif
+#else
+#if DOUBLE_ART && ILI_FULLSCREEN
+  if (recording) {
+    scene(px,s,b,was_);
+    if (!save_transition_plan(kind,p)) { demo_fallback(); return; }
+    scene(px,s,b,part);
+    new_end=used;
+    lights=0; batch=0;
+    return;
+  }
+#endif
 #endif
   REQUIRE_CANVAS();
 #if COLOR_ART
@@ -1608,6 +1829,7 @@ void demo_picture(DemoPixel *px, const Sync *s) {
   if (kind != NONE && in < long_) change_scene(px, s, b, before, now, kind, in * 256 / long_);
   else { ahead = 0; scene(px, s, b, now); }
   script(px, b);
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS && CAMERA_STRIPS
   if(recording)screen_overlay=1; // title at the top, at its designed width
 #endif
@@ -1618,6 +1840,19 @@ void demo_picture(DemoPixel *px, const Sync *s) {
   portrait(px, b);
 #if SCENE_STRIPS && CAMERA_STRIPS
   screen_overlay=0;
+#endif
+#else
+#if DOUBLE_ART && ILI_FULLSCREEN && !ILI_EXACT
+  if(recording)screen_overlay=1; // title at the top, at its designed width
+#endif
+  shout(px, s, b);
+#if DOUBLE_ART && ILI_FULLSCREEN && !ILI_EXACT
+  if(recording)screen_overlay=61; // portrait centered vertically, never cropped
+#endif
+  portrait(px, b);
+#if DOUBLE_ART && ILI_FULLSCREEN
+  screen_overlay=0;
+#endif
 #endif
   if (b < B(2)) dim(px, b / 2);
 }

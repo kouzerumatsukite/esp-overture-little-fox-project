@@ -1,7 +1,7 @@
 name: Compiled true-color movie prototype
 on:
   pull_request:
-    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','overture/strips.h','workshop/test/strip-check.c','workshop/test/fullscreen-check.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py','workshop/test/memory-hot-check.sh','workshop/test/fast-div-check.c','workshop/test/word-color-check.c','workshop/test/mod-word-check.c','workshop/test/ram-bayer-check.c','workshop/test/pdm-hot-check.c','player/fast-div.h','player/audio.c','player/player.c','player/boot.c','player/board.h','workshop/test/word-span-check.c','workshop/test/word-span-check.sh']
+    paths: ['workshop/test/detail-check.c','overture/double_art.py','workshop/test/double-palette-check.py','overture/rgba_art.py','overture/palette256.py','workshop/test/palette-check.py','engine/detail.h','workshop/test/control-input.txt','overture/color_asset.py','overture/gen.py','engine/color332.h','engine/color888.h','player/encode.c','engine/scenes.h','engine/renderer-choice.h','engine/show.c','engine/show.h','workshop/test/tft-color-check.c','engine/filter.h','engine/tft.c','engine/tft.h','workshop/test/espemu-panel.patch','workshop/test/panel-video.py','workshop/test/color-filter.c','engine/draw.h','overture/scenes.c','overture/strips.h','workshop/test/strip-check.c','workshop/test/fullscreen-check.c','workshop/test/extended-preview.c','workshop/test/stage-panel-check.c','studio/code/fox_art.h','studio/build.mjs','build.sh','engine/main.c','engine/host.c','.github/workflows/color-prototype.yml','workshop/test/color-asset-check.py','workshop/test/memory-hot-check.sh','workshop/test/fast-div-check.c','workshop/test/word-color-check.c','workshop/test/mod-word-check.c','workshop/test/ram-bayer-check.c','workshop/test/pdm-hot-check.c','player/fast-div.h','player/audio.c','player/player.c','player/boot.c','player/board.h','workshop/test/pair-span-check.c','workshop/test/pair-span-check.sh','workshop/test/word-span-check.c','workshop/test/word-span-check.sh']
   workflow_dispatch:
     inputs:
       full_show:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [pc, st7735, st7735-rgba, st7735-palette, st7735-a2, st7735-compact, ili9341, ili9341-fullscreen]
+        target: [pc, st7735, st7735-rgba, st7735-palette, st7735-a2, st7735-compact, ili9341, ili9341-fullscreen, ili9341-extended, ili9341-stage, ili9341-stage-interlace]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -55,6 +55,14 @@ jobs:
           done
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/fullscreen-panel
           /tmp/fullscreen-panel
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 -DILI_LEGACY_FIELDS=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/legacy-field-panel
+          /tmp/legacy-field-panel
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 -DILI_EXTENDED=1 workshop/test/tft-color-check.c engine/tft.c -o /tmp/extended-panel
+          /tmp/extended-panel
+          for interlace in 0 1; do
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DTFT=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DTFT_COLOR=1 -DTFT_MONITOR=0 -DILI_FULLSCREEN=1 -DILI_STAGE=1 -DINTERLACE=$interlace workshop/test/stage-panel-check.c engine/tft.c -o /tmp/stage-panel
+            /tmp/stage-panel
+          done
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer workshop/test/detail-check.c -o /tmp/detail-check
           /tmp/detail-check
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer -DST_RGBA=1 workshop/test/detail-check.c -o /tmp/mapped-check
@@ -92,6 +100,17 @@ jobs:
             target=ili9341
             out=build/fullscreen
           fi
+          if [ "$target" = ili9341-extended ]; then
+            export ILI_EXTENDED=1 ILI_FULLSCREEN=1
+            target=ili9341
+            out=build/extended
+          fi
+          if [ "$target" = ili9341-stage ] || [ "$target" = ili9341-stage-interlace ]; then
+            export ILI_STAGE=1 ILI_FULLSCREEN=1
+            out=build/stage
+            if [ "$target" = ili9341-stage-interlace ]; then export INTERLACE=1; out=build/stage-interlace; fi
+            target=ili9341
+          fi
           if [ "$target" = pc ]; then
             PC=1 COLOR_ART=1 ./build.sh | tee media/build.log
             build/color/overture/host color.raw audio.raw 0 20 30
@@ -126,13 +145,17 @@ jobs:
                 ASAN_OPTIONS=detect_leaks=0 /tmp/st-check "$full" | tee "media/st-replay-$full.txt"
               done
             fi
+            if [ "$out" = build/stage-interlace ]; then
+              workshop/test/memory-hot-check.sh | tee media/hot-arithmetic.txt
+              workshop/test/pair-span-check.sh "$out/overture" | tee media/pair-span.txt
+            fi
             if [ "$target" = ili9341 ]; then
               gcc -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections -DST_PALETTE=3 -DDOUBLE_ART=1 -DCOLOR_ART=1 \
-                -DILI_FULLSCREEN="${ILI_FULLSCREEN:-0}" -Ioverture -Iengine -Iplayer -I"$out/overture" -Istudio/code workshop/test/strip-check.c "$out/overture/tables.c" -o /tmp/strip-check
+                -DILI_FULLSCREEN="${ILI_FULLSCREEN:-0}" -DILI_EXTENDED="${ILI_EXTENDED:-0}" -DILI_STAGE="${ILI_STAGE:-0}" -DINTERLACE="${INTERLACE:-0}" -Ioverture -Iengine -Iplayer -I"$out/overture" -Istudio/code workshop/test/strip-check.c "$out/overture/tables.c" -o /tmp/strip-check
               /tmp/strip-check
               if [ "${ILI_FULLSCREEN:-0}" = 1 ]; then
                 art="$out/overture"
-                gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DSERIAL_CONTROL=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DST_PALETTE=3 -DILI_FULLSCREEN=1 -Ioverture -Iengine -Iplayer -I"$art" -Istudio/code workshop/test/fullscreen-check.c engine/{sync,sounds,show}.c overture/scenes.c "$art"/{art,songs,story,studio,cues}.c player/{player,font}.c -o /tmp/fullscreen-check
+                gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DSERIAL_CONTROL=1 -DDOUBLE_ART=1 -DCOLOR_ART=1 -DST_PALETTE=3 -DILI_FULLSCREEN=1 -DILI_EXTENDED="${ILI_EXTENDED:-0}" -DILI_STAGE="${ILI_STAGE:-0}" -DINTERLACE="${INTERLACE:-0}" -Ioverture -Iengine -Iplayer -I"$art" -Istudio/code workshop/test/fullscreen-check.c engine/{sync,sounds,show}.c overture/scenes.c "$art"/{art,songs,story,studio,cues}.c player/{player,font}.c -o /tmp/fullscreen-check
                 ASAN_OPTIONS=detect_leaks=0 /tmp/fullscreen-check "$art/double.bin" | tee media/native-fullshow.txt
               fi
             fi

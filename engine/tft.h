@@ -1,3 +1,4 @@
+#include "renderer-choice.h"
 // The demo on a colour TFT instead of the SSD1306: an ILI9341 or an ST7735 on the ESP8266's HSPI, chosen when it is built
 // (TFT=ili9341 ./build.sh). The picture is the same one the OLED gets, 128 x 48 shades and 16 rows of words above them,
 // in colour and bigger. See tft.c for the wiring.
@@ -19,6 +20,7 @@
 #if TFT_MONITOR
 void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display);
 #endif
+#if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS
 // Submit strips in order. The caller can reuse its pixels immediately.
 // Poll while composing the next strip. The final strip drains the bus.
@@ -37,6 +39,18 @@ void tft_st_strip(uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas);
 void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned y);
 void tft_save_phase(const uint32_t *px, unsigned phase);
 void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase);
+#endif
+#else
+#if DOUBLE_ART
+uint8_t *tft_masks(void);
+void tft_strip(uint32_t *px, uint32_t rows[16][4], unsigned y);
+#if ILI_STAGE
+void tft_stage_strip(uint32_t *px, unsigned first, unsigned step);
+void tft_stage_caption(uint32_t rows[16][4]);
+#endif
+void tft_save_phase(const uint32_t *px, unsigned phase);
+void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase);
+#endif
 #endif
 #ifndef TFT_NATIVE
 #define TFT_NATIVE 0

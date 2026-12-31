@@ -1,4 +1,9 @@
+#include "renderer-choice.h"
+#if TLFS_FIELD_RENDERER
 // Full-show host replay of the compiled TFT strip paths. No captured audio.
+#else
+// Full-show host replay of the compiled ILI9341 320x240 path. No captured audio.
+#endif
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,12 +13,16 @@
 #include "sync.h"
 #include "sounds.h"
 #include "filter.h"
+#if TLFS_FIELD_RENDERER
 #if ST_STRIPS
 unsigned st_full;
 #else
 _Static_assert(ILI_FULLSCREEN && STRIP_HEIGHT==240 && STRIP_ROWS==4,"full renderer required");
 #endif
 int strip_field=-1;
+#else
+_Static_assert(ILI_FULLSCREEN && ((ILI_STAGE && STRIP_WIDTH==256 && STRIP_HEIGHT==96 && STRIP_ROWS==8)||(!ILI_STAGE && STRIP_HEIGHT==240 && STRIP_ROWS==4)),"native renderer required");
+#endif
 static uint32_t flash[0x400000/4];
 void demo_poll(void) {}
 const uint32_t *flash_window(uint32_t at) {assert(!(at&3)&&at<0x100000);return flash+at/4;}
@@ -21,6 +30,7 @@ int flash_read(uint32_t from,void *to,uint32_t n) {assert(!(from&3)&&!(n&3)&&fro
 static uint32_t checksum;
 static uint64_t audio_hash=1469598103934665603ull;
 static void replay(DemoPixel *px,const Sync *s,uint8_t *masks) {
+#if TLFS_FIELD_RENDERER
   static unsigned sample;
   const int compare=sample++%97==0 || filter_mode;
   assert(demo_plan(px,s,masks));
@@ -47,6 +57,33 @@ int main(int argc,char **argv) {
 #if ST_STRIPS
   assert(argc==2);st_full=atoi(argv[1]);
 #else
+  assert(argc==2);FILE *f=fopen(argv[1],"rb");assert(f);assert(fread(flash+0x80000/4,1,sizeof flash-0x80000,f)>0);fclose(f);
+#endif
+#else
+  assert(demo_plan(px,s,masks));
+#if ILI_STAGE
+  static DemoPixel reference[STRIP_WIDTH*STRIP_HEIGHT];
+#endif
+  for (int y=0;y<STRIP_HEIGHT;y+=STRIP_ROWS) {
+    memset(px,0xa5,320*STRIP_STORAGE_ROWS*sizeof *px);
+    demo_strip(px,y);
+    for (int i=0;i<STRIP_WIDTH*STRIP_ROWS;++i){assert(!(px[i]>>24));checksum=checksum*33+px[i];}
+#if ILI_STAGE
+    memcpy(reference+y*STRIP_WIDTH,px,STRIP_WIDTH*STRIP_ROWS*sizeof *px);
+#endif
+  }
+#if ILI_STAGE
+  // Each packed field uses the true physical row sample coordinate. Compare
+  // both parities at the same immutable snapshot, across every transition.
+  for(int parity=0;parity<2;++parity)for(int first=parity;first<STRIP_HEIGHT;first+=2*STRIP_ROWS){
+    memset(px,0xa5,320*STRIP_STORAGE_ROWS*sizeof *px);
+    demo_stage_strip(px,first,2);
+    for(int j=0;j<STRIP_ROWS;++j)
+      assert(!memcmp(px+j*STRIP_WIDTH,reference+(first+2*j)*STRIP_WIDTH,STRIP_WIDTH*sizeof *px));
+  }
+#endif
+}
+int main(int argc,char **argv) {
   assert(argc==2);FILE *f=fopen(argv[1],"rb");assert(f);assert(fread(flash+0x80000/4,1,sizeof flash-0x80000,f)>0);fclose(f);
 #endif
   static Player p; static int32_t mix[SIDES][AUDIO_BLOCK];
