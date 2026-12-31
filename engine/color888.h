@@ -9,10 +9,17 @@ static inline uint32_t rgb888_gray(int x){return rgb888_clamp(x)*0x10101u;}
 static inline int rgb888_r(uint32_t c){return (c>>16)&255;}
 static inline int rgb888_g(uint32_t c){return (c>>8)&255;}
 static inline int rgb888_b(uint32_t c){return c&255;}
+// Quantize red and blue together in two 16-bit lanes. For these bounded
+// numerators floor(n/255) = (n + 1 + (n >> 8)) >> 8, without division.
+static inline uint16_t rgb888_quantize565(uint32_t c, unsigned bias) {
+  uint32_t rb=(c&0xff00ffu)*31u+bias*0x10001u;
+  uint32_t g=((c>>8)&255u)*63u+bias;
+  rb+=0x10001u+((rb>>8)&0xff00ffu);
+  g+=1u+(g>>8);
+  return ((rb>>13)&0xf800u) | ((g>>3)&0x7e0u) | ((rb>>8)&31u);
+}
 static inline uint16_t rgb888_to565(uint32_t c){
-  return ((rgb888_r(c)*31+127)/255)<<11 |
-         ((rgb888_g(c)*63+127)/255)<<5 |
-         ((rgb888_b(c)*31+127)/255);
+  return rgb888_quantize565(c,127);
 }
 // Center the 16 ordered thresholds in their bins. The endpoints stay
 // exact and every channel uses the same rank at a given picture position.
@@ -24,9 +31,7 @@ static inline uint16_t rgb888_bayer565(uint32_t c, unsigned x, unsigned y) {
     15,  7, 13,  5
   };
   const int bias = 247 - 16 * rank[(y & 3)*4 + (x & 3)];
-  return ((rgb888_r(c)*31+bias)/255)<<11 |
-         ((rgb888_g(c)*63+bias)/255)<<5 |
-         ((rgb888_b(c)*31+bias)/255);
+  return rgb888_quantize565(c,bias);
 }
 static inline uint16_t rgb565_gray(int v){return rgb888_to565(rgb888_gray(v));}
 static inline uint32_t rgb565_to888(uint32_t c){

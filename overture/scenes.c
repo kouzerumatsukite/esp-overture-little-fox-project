@@ -241,7 +241,7 @@ static inline void filtered_sample(FilterImage *a, FilterSum *s, int32_t u, int3
     if (f) filter_add(s, sampled_dot(a, x+1, y+1), f*g, light, white);
   }
 }
-#if DOUBLE_ART
+#if SCENE_STRIPS
 #include "strips.h"
 #else
 #define REQUIRE_CANVAS() ((void)0)
@@ -252,6 +252,9 @@ static inline int filtered_transform(int32_t dx, int32_t dy, int32_t dw, int32_t
   (void)dx; (void)dy; (void)dw; (void)dh; (void)w; (void)h;
   return 1;
 #else
+#if ST_STRIPS
+  if (recording) return 1;
+#endif
   return filter_mode && ((dx & 255) || (dy & 255) || dw != w * 256 || dh != h * 256);
 #endif
 }
@@ -267,11 +270,13 @@ static void filtered_image(DemoPixel *px, FilterImage *a, int32_t dx, int32_t dy
   const int32_t r = least(least((dx + dw + padx + 255) >> 8, W), clip_r);
   const int32_t t = most((dy - pady) >> 8, 0), b = least((dy + dh + pady + 255) >> 8, H);
   if (l >= r || t >= b) return;
-#if DOUBLE_ART
+#if SCENE_STRIPS
   if (demo_recording()) {
     record_image(a, dx, dy, dw, dh, light, opacity, white, l, r, t, b);
     return;
   }
+#endif
+#if DOUBLE_ART
   prepare_detail(a);
 #endif
   const int32_t du = (int32_t)((int64_t)a->w * 16777216 / dw), dv = (int32_t)((int64_t)a->h * 16777216 / dh);
@@ -479,7 +484,7 @@ static void band(DemoPixel *px, const Art *a, int32_t mid, int32_t bottom, int32
   for (; x < W * 256 + wide / 2; x += wide) stretch(px, a, 0, x >> 8, bottom, size + 1, size, light);
 }
 static void lamp(DemoPixel *px, int32_t cx, int32_t cy, int32_t r, int32_t dark) {   // dark: what is left of the light outside
-#if DOUBLE_ART
+#if SCENE_STRIPS
   uint8_t *map=recording ? record_map(LAMP_MAP,0) : 0;
   if (recording && !map) return;
 #endif
@@ -489,7 +494,7 @@ static void lamp(DemoPixel *px, int32_t cx, int32_t cy, int32_t r, int32_t dark)
     for (int32_t x = 0; x < W; ++x) {
       const int32_t in = rr - (x - cx) * (x - cx) - (y - cy) * (y - cy) * 2, q = in > 0 ? in * k >> 8 : 0;
       const int level=dark + ((256 - dark) * least(q * 2, 256) >> 8);
-#if DOUBLE_ART
+#if SCENE_STRIPS
       if (map) map[y*W+x]=256-level;
       else
 #endif
@@ -671,7 +676,7 @@ static void portrait(DemoPixel *px, int32_t b) {
   const int32_t in = arrive(s, b);
   const int32_t left = on_the_left(s, b);
   const int32_t w = 42, x = left ? -w - 2 + (in * (w + 4) >> 8) : W + 2 - (in * (w + 4) >> 8), y = 4;
-#if DOUBLE_ART
+#if SCENE_STRIPS
   if (demo_recording()) rectangle(GRADIENT,x,y,x+w,y+39,24,63,39);
   else
 #endif
@@ -686,7 +691,7 @@ static void portrait(DemoPixel *px, int32_t b) {
   else blit(px, s->who == CUTIEDOT ? ART(cutiedot_faces) : ART(friend_faces), s->face, x, y + nod, 256, x0, x1);
   ceiling = 0;
   blit(px, ART(frame_face), s->who == KOUZY ? 0u : s->who == CUTIEDOT ? 1u : 3u, x - 2, y - 2, 256, 0, W);
-#if DOUBLE_ART
+#if SCENE_STRIPS
   if (demo_recording()) rectangle(SCALE,x0,45,x1,H,64,0,0);
   else
 #endif
@@ -850,11 +855,11 @@ static void flute(DemoPixel *px, const Sync *s, int32_t b, int32_t x, int32_t bo
 static void close_up(DemoPixel *px, const Sync *s, int32_t b) {   // the clarinet is small, so there is a second picture of it
   const int32_t in = smooth(least((b - B(170.3)) * 2, (B(173.8) - b) * 2)), left = W + 2 - (in * 48 >> 8);
   if (in <= 0) return;
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
   const int view_before=screen_overlay;
-  if(recording)screen_overlay=61;
+  if(recording)screen_overlay=OVERLAY_CENTER;
 #endif
-#if DOUBLE_ART
+#if SCENE_STRIPS
   if (recording) rectangle(GRADIENT,left,4,left+42,43,20,59,39);
   else
 #endif
@@ -863,7 +868,7 @@ static void close_up(DemoPixel *px, const Sync *s, int32_t b) {   // the clarine
   demo_poll();
   blit(px, ART(kouzy_solo), breath(b), left, 4 + (s->voice_since[1] < 130), 256, 0, W);
   blit(px, ART(frame_face), 0, left - 2, 2, 256, 0, W);
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
   screen_overlay=view_before;
 #endif
   fly_notes(px, s, 1, left - 4, 24, -4);
@@ -898,7 +903,7 @@ static void theatre(DemoPixel *px, int32_t open, int32_t near) {
   const int32_t z = 256 + near * 350 / 256, inv = 65536 / z, size_ = least(168 * z >> 8, 256), back = 65536 / size_;
   const int32_t down = 5120 * (z - 256) / z * 606 / 350;  // the row of the curtain that is at the top, * 256
   const uint32_t frame = (uint32_t)least(open * 8 >> 8, 7);
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
   if(recording){
     // Reproject the already planned stage layers, then draw both curtain
     // sheets at their actual native output coordinates (as Studio does).
@@ -950,7 +955,7 @@ static void ring(DemoPixel *px, int32_t cx, int32_t cy, int32_t age) {   // a ca
   }
 }
 static void mist(DemoPixel *px, const Sync *s, int32_t thick) {
-#if DOUBLE_ART
+#if SCENE_STRIPS
   uint8_t *map=recording ? record_map(MIST_MAP,0) : 0;
   if (recording && !map) return;
 #endif
@@ -959,7 +964,7 @@ static void mist(DemoPixel *px, const Sync *s, int32_t thick) {
     const int32_t deep = 60 + y * 4, wave = sn(t + (uint32_t)y * 30u) >> 7;
     for (int32_t x = 0; x < W; ++x) {
       const int32_t m = most(0, deep + ((sn((uint32_t)(x * 9 + wave) + t) + sn((uint32_t)(x * 5 + y * 22) - t * 2u)) >> 9)) * thick >> 8;
-#if DOUBLE_ART
+#if SCENE_STRIPS
       if (map) { map[y*W+x]=least(m,240); if (!(x&63)) demo_poll(); continue; }
 #endif
       DemoPixel *o = &px[y * W + x]; *o = (DemoPixel)(
@@ -980,9 +985,12 @@ static int32_t mound(int32_t x) {                        // how high the ground 
   return ((16384 - cs((uint32_t)(k * 1024 / 88))) * 11 + 16384) >> 15;
 }
 static void night_ground(DemoPixel *px, int32_t way_, int32_t y, int32_t light) {
-#if DOUBLE_ART
+#if SCENE_STRIPS
+#if ST_RGBA
+  REQUIRE_CANVAS(); // direct RGBA ground has no byte palette
+#endif
   uint8_t *map=recording ? record_map(GROUND_MAP,light) : 0;
-  if (recording && (!map || ART(ground)->palette[0])) { demo_fallback(); return; }
+  if (recording && (!map || !ART(ground)->palette || color_texel(0,ART(ground)->palette))) { demo_fallback(); return; }
 #endif
   HI(hi_clip(0, -99, W, H); hi_group(light); for (int32_t i = eye.left; i < eye.right; ++i) {
     const int32_t x = way_ + i, k = (x + 88 * 4 + 8) % 88, up = x > 4 && x < 80 ? 0 : (16384 - cs((uint32_t)(k * 1024 / 88))) * 11 / 128;
@@ -998,7 +1006,7 @@ static void night_ground(DemoPixel *px, int32_t way_, int32_t y, int32_t light) 
       if (i == 64) demo_poll();
       if (deep < 0) continue;
       if (deep != is) { row = row_of(ART(ground), 0, deep); is = deep; }
-#if DOUBLE_ART
+#if SCENE_STRIPS
       if (map) {
         const unsigned offset=across[i]-row.from;
         if (offset<row.wide) map[j*W+i]=byte_at(row.data,row.at+offset);
@@ -1065,7 +1073,7 @@ static void world_sky(DemoPixel *px, const FoxSprite *q) {
   const Row sky = row_of(ART(hills_day), 0, 0);
 #if COLOR_ART
   const DemoPixel bg=(DemoPixel)rgb888_paint(0,dot_of(&sky,0)|SAMPLE_OPAQUE,at.day*(256-dusk)>>8,0,256);
-#if DOUBLE_ART
+#if SCENE_STRIPS
   if (demo_recording()) demo_background(bg);
   else
 #endif
@@ -1434,10 +1442,10 @@ void demo_layer(DemoPixel *px, const FoxSprite *q) {
 }
 // A picture of art/: its middle and its foot, or again and again to both sides. Its light is how visible it is.
 void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q) {
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
   const int view_before=screen_overlay;
   // The logo was laid out for the whole wide source picture, not the 4:3 crop.
-  if(recording && a==ART(logo))screen_overlay=61;
+  if(recording && a==ART(logo))screen_overlay=OVERLAY_CENTER;
 #endif
   int32_t x = whole_(q->x), y = whole_(q->y), f = q->frame; const int32_t light = q->visible + (q->visible >> 7), size = q->size;
   if (q->repeats & 2u) f += (beat * q->letters / 100) >> 8;   // so many pictures a beat, on the beat
@@ -1447,7 +1455,12 @@ void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q) {
   if ((q->repeats & 8u) && !sleeper) y += sn(music->ms / 4u + (uint32_t)x) > 0 ? 1 : 0;   // breathes
   const uint32_t frame = (uint32_t)f % a->frames;
   whiten = q->white; veil = 256 - (q->transparent + (q->transparent >> 7));
-  if (filter_mode || DOUBLE_ART) { filter_dx = q->repeats & 1u ? 0 : q->x & 255; filter_dy = q->y & 255; }
+#if ST_STRIPS
+  const int fractional=filter_mode || recording;
+#else
+  const int fractional=filter_mode || DOUBLE_ART;
+#endif
+  if (fractional) { filter_dx = q->repeats & 1u ? 0 : q->x & 255; filter_dy = q->y & 255; }
   mirror = q->mirror;
   HI(hi_fx = q->x & 255; hi_fy = q->y & 255; if (q->repeats & 1u) hi_fx = 0);
   if (q->repeats & 1u) {
@@ -1460,9 +1473,9 @@ void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q) {
   } else if (size == 256) place(px, a, frame, x, y, light);
   else stretch(px, a, frame, x, y, size, size, light);
   whiten = 0; veil = 256; mirror = 0;
-  if (filter_mode || DOUBLE_ART) filter_dx = filter_dy = 0;
+  if (fractional) filter_dx = filter_dy = 0;
   HI(hi_fx = hi_fy = 0);
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
   screen_overlay=view_before;
 #endif
   demo_poll();
@@ -1499,7 +1512,7 @@ static uint32_t fresh[PICTURE_WORDS] SPARE;
 static uint32_t ahead;          // the new scene as it was drawn last; ahead = its number, 0 = nothing there
 static void copy(uint32_t *to, const uint32_t *from) { for (uint32_t i = 0; i < PICTURE_WORDS; ++i) to[i] = from[i]; }
 static void change_scene(DemoPixel *px, const Sync *s, int32_t b, uint32_t was_, uint32_t part, uint32_t kind, int32_t p) {
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
   if (recording) {
     scene(px,s,b,was_);
     if (!save_transition_plan(kind,p)) { demo_fallback(); return; }
@@ -1566,15 +1579,15 @@ void demo_picture(DemoPixel *px, const Sync *s) {
   if (kind != NONE && in < long_) change_scene(px, s, b, before, now, kind, in * 256 / long_);
   else { ahead = 0; scene(px, s, b, now); }
   script(px, b);
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
   if(recording)screen_overlay=1; // title at the top, at its designed width
 #endif
   shout(px, s, b);
-#if DOUBLE_ART && ILI_FULLSCREEN
-  if(recording)screen_overlay=61; // portrait centered vertically, never cropped
+#if SCENE_STRIPS && CAMERA_STRIPS
+  if(recording)screen_overlay=OVERLAY_CENTER; // portrait centered vertically, never cropped
 #endif
   portrait(px, b);
-#if DOUBLE_ART && ILI_FULLSCREEN
+#if SCENE_STRIPS && CAMERA_STRIPS
   screen_overlay=0;
 #endif
   if (b < B(2)) dim(px, b / 2);

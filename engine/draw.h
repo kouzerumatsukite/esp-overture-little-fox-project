@@ -54,7 +54,7 @@ UNUSED static void sky(DemoPixel *px, int32_t top, int32_t bottom, int32_t rows)
 }
 UNUSED static void add(DemoPixel *px, int32_t x, int32_t y, int32_t v) { if (x >= 0 && x < W && y >= 0 && y < H) px[y * W + x] = (DemoPixel)PIX_ADD(px[y * W + x],v); }
 UNUSED static void box(DemoPixel *px, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t v) {
-#if DOUBLE_ART
+#if SCENE_STRIPS
   if (demo_recording()) { demo_box(x0,y0,x1,y1,PIX_GRAY(v)); return; }
 #endif
   HI(if (x1 - x0 > 60) hi_box(x0, y0, x1, y1, (int32_t)v, (int32_t)v));   // small ones are letters and eyes

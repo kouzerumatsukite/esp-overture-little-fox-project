@@ -66,7 +66,7 @@ static void bind(uint32_t which, Now *w) {
   w->many = p->fires_many; w->again = p->again; w->ms = p->ms; w->from = p->from; w->fit = p->fit;
 }
 #endif
-#if DOUBLE_ART
+#if SCENE_STRIPS
 static void record_sprite(const FoxSprite *s, void *px) {
   if (s->kind >= FOX_ART) FOX_DEMO(px, s);
   else demo_fallback();
@@ -80,7 +80,7 @@ void studio_picture(DemoPixel *px, const Sync *s, int32_t b, uint32_t which) {
   const uint32_t turn = w->again ? now - now % span : 0;
   fox_begin(&play, w->scene, 0);
   for (uint32_t i = 0; i < w->many && turn + w->fires[i].at <= now; ++i) fox_fire(&play, (uint8_t)w->fires[i].trigger, turn + w->fires[i].at, &w->fires[i].with);
-#if DOUBLE_ART
+#if SCENE_STRIPS
   if (demo_recording()) {
     demo_background(w->art->palette ? rgb565_to888(w->art->palette[0]) : rgb888_gray(w->art->back));
     fox_draw(&play, now, record_sprite, px);

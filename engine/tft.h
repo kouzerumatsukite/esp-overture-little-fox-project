@@ -19,8 +19,19 @@
 #if TFT_MONITOR
 void tft_monitor(uint32_t fps, uint32_t draw, uint32_t display);
 #endif
-#if DOUBLE_ART
+#if SCENE_STRIPS
+// Submit strips in order. The caller can reuse its pixels immediately.
+// Poll while composing the next strip. The final strip drains the bus.
 uint8_t *tft_masks(void);
+extern unsigned tft_updates;
+void tft_scan_begin(unsigned mode,int refresh);
+#endif
+#if ST_STRIPS
+void tft_st_classic(const uint32_t *px,uint32_t rows[16][4]);
+void tft_st_begin(unsigned mode,int refresh,uint32_t rows[16][4]);
+void tft_st_strip(const uint32_t *px,uint32_t rows[16][4],unsigned first,int canvas);
+#endif
+#if DOUBLE_ART
 void tft_strip(const uint32_t *px, uint32_t rows[16][4], unsigned y);
 void tft_save_phase(const uint32_t *px, unsigned phase);
 void tft_show_double(const uint32_t *px, uint32_t rows[16][4], unsigned phase);

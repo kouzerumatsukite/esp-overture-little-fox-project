@@ -15,9 +15,9 @@ enum {PW=320,PH=240,S=2};
 #endif
 static uint16_t screen[PH][PW];
 static uint32_t cmd,got,param[4],xs,xe,ys,ye,x,y,half,hi;
-static unsigned pixel_writes,windows;
+static unsigned pixel_writes,windows,columns;
 void tft_wire(const uint8_t *b,uint32_t n,uint32_t data){
-  if(!data){cmd=b[0];got=half=0;if(cmd==0x2c){x=xs;y=ys;++windows;}return;}
+  if(!data){cmd=b[0];if(cmd==0x2a)++columns;got=half=0;if(cmd==0x2c){x=xs;y=ys;++windows;}return;}
   for(uint32_t i=0;i<n;++i){
     if(cmd==0x2a||cmd==0x2b){
       assert(got<4);param[got++]=b[i];
@@ -30,6 +30,33 @@ void tft_wire(const uint8_t *b,uint32_t n,uint32_t data){
   }
 }
 #if COLOR_ART
+#include "color888.h"
+static void check_quantization(void) {
+  // Exercise all red/blue combinations and every green value at each bias.
+  for (unsigned mode=0;mode<=16;++mode) {
+    unsigned bias=mode==16 ? 127 : 247-16*mode;
+    for (unsigned r=0;r<256;++r) for (unsigned b=0;b<256;++b) {
+      unsigned g=r^b, c=(r<<16)|(g<<8)|b;
+      unsigned expected=((r*31+bias)/255<<11)|((g*63+bias)/255<<5)|((b*31+bias)/255);
+      assert(rgb888_quantize565(c,bias)==expected);
+    }
+  }
+}
+#if SCENE_STRIPS
+static void check_pending(uint32_t *px,unsigned count,int last) {
+  assert(!!tft_busy()==!last);
+  if (last) return;
+  // The producer may immediately repaint the entire source strip.
+  for (unsigned i=0;i<count;++i) px[i]=0xdeadbeef;
+  unsigned start=pixel_writes;
+  test_registers[0x100/4]|=1u<<18;
+  tft_poll();
+  assert(pixel_writes==start && tft_busy());
+  test_registers[0x100/4]&=~(1u<<18);
+  tft_poll();
+  assert(pixel_writes==start+32);
+}
+#endif
 static unsigned pattern(unsigned x, unsigned y) {
   return ((x*137+y*239)*9871u)&0xffffff;
 }
@@ -45,6 +72,7 @@ static void check_picture(unsigned before, int native) {
       for (unsigned y=0; y<STRIP_ROWS; ++y) for (unsigned x=0; x<320; ++x)
         px[y*320+x]=pattern(x,first+y);
       tft_strip(px,rows,first);
+      check_pending(px,320*STRIP_ROWS,first+strip_span()>=STRIP_HEIGHT);
       assert(tft_shown==before+(first+STRIP_ROWS==STRIP_HEIGHT));
     }
 #if ILI_FULLSCREEN
@@ -87,16 +115,109 @@ static void check_picture(unsigned before, int native) {
     assert(screen[y][x]==((r<<11)|(g<<5)|b));
   }
 }
+#if ST_STRIPS
+static void check_classic(void) {
+  static uint32_t px[W*H],rows[16][4];
+  const unsigned before=tft_shown, updates=tft_updates;
+  // Enter from fullscreen and immediately reuse the source canvas.
+  assert(st_full);
+  for (int i=0;i<W*H;++i) px[i]=0xff0000;
+  rows[0][0]=1u<<31;
+  tft_st_classic(px,rows);
+  assert(tft_busy() && !st_full && strip_field<0);
+  for (int i=0;i<W*H;++i) px[i]=0x00ff00;
+  rows[0][0]=0;
+  while (tft_busy()) tft_poll();
+  assert(screen[32][16] && !screen[0][0] && !screen[127][159]);
+  assert(screen[48][16]==0xf800 && screen[95][143]==0xf800);
+  // A steady-state classic transfer owns exactly one 128x64 window.
+  unsigned start=pixel_writes, windows_before=windows;
+  tft_st_classic(px,rows);
+  assert(tft_busy());
+  while (tft_busy()) tft_poll();
+  assert(windows==windows_before+1 && pixel_writes-start==128*64);
+  assert(!screen[32][16] && screen[48][16]==0x07e0);
+  // Going back to strips must drain the final canvas before reusing masks.
+  tft_st_classic(px,rows);
+  assert(tft_busy());
+  tft_st_begin(6,0,rows);
+  assert(!tft_busy() && strip_field<0);
+  assert(tft_shown==before+3 && tft_updates==updates+3);
+}
+static void check_fields(unsigned full) {
+  static uint32_t px[160*STRIP_ROWS],rows[16][4];
+  const unsigned w=full?160:128,h=full?128:48,left=full?0:16,base=full?0:48;
+  for (int pass=0;pass<5;++pass) {
+    unsigned before=tft_shown;
+    int parity=pass==1?0:pass==2?1:-1;
+    tft_st_begin(full|(pass==4?0:2),pass==3,rows);
+    assert(strip_field==parity);
+    unsigned start=pixel_writes,cols=columns;
+    for (unsigned first=0;first<h;first+=strip_span()) {
+      for (unsigned i=0;i<w*STRIP_ROWS;++i) px[i]=pass==1?0xff0000:pass==2?0x00ff00:0x0000ff;
+      tft_st_strip(px,rows,first,0);
+      check_pending(px,w*STRIP_ROWS,first+strip_span()>=h);
+    }
+    assert(columns-cols==1);
+    assert(pixel_writes-start==w*h/(parity<0?1:2));
+    assert(tft_shown==before+(parity!=0));
+    for (unsigned y=0;y<h;++y) for (unsigned x=0;x<w;++x) {
+      uint16_t expected=0x001f;
+      if (parity>=0 && !(y&1)) expected=0xf800;
+      if (parity==1 && (y&1)) expected=0x07e0;
+      assert(screen[base+y][left+x]==expected);
+    }
+  }
+}
+#endif
+#if DOUBLE_ART
+static void check_ili_fields(void) {
+  static uint32_t px[320*STRIP_ROWS],rows[16][4];
+  const unsigned top=STRIP_HEIGHT==240 ? 0 : 80;
+  for (int pass=0;pass<5;++pass) {
+    int parity=pass==1?0:pass==2?1:-1;
+    tft_scan_begin(pass==4?0:2,pass==3);
+    assert(strip_field==parity);
+    unsigned cols=columns, start=pixel_writes, shown=tft_shown;
+    for (int first=0;first<STRIP_HEIGHT;first+=strip_span()) {
+      for (int j=0;j<strip_count(first);++j) {
+        unsigned y=strip_first(first)+(j<<(parity>=0));
+        for (int x=0;x<320;++x) px[j*320+x]=parity<0?0xff:(y&1)?0xff00:0xff0000;
+      }
+      tft_strip(px,rows,first);
+      check_pending(px,320*STRIP_ROWS,first+strip_span()>=STRIP_HEIGHT);
+    }
+    assert(columns-cols==(parity<0 && top ? 2u : 1u));
+    assert(pixel_writes-start==320*(top+STRIP_HEIGHT)/(parity<0?1:2));
+    assert(tft_shown==shown+(parity!=0));
+    for (unsigned y=0;y<STRIP_HEIGHT;++y) for (unsigned x=0;x<320;++x) {
+      unsigned expected=0x001f;
+      if (parity>=0 && !(y&1)) expected=0xf800;
+      if (parity==1 && (y&1)) expected=0x07e0;
+      assert(screen[top+y][x]==expected);
+    }
+  }
+}
+#endif
 int main(void) {
   tft_start();
+  check_quantization();
   assert(tft_dither==1);
   check_picture(0,0);
   tft_dither=0;
   check_picture(1,0);
+#if ST_STRIPS
+  check_fields(0);
+  check_fields(1);
+  check_classic();
+  check_fields(0);
+  assert(!screen[0][0] && !screen[127][159]);
+#endif
 #if DOUBLE_ART
   check_picture(2,1);
   tft_dither=1;
   check_picture(3,1);
+  check_ili_fields();
 #if ILI_FULLSCREEN
   // Native caption is an overlay, not a blank region or enlarged frame.
   static uint32_t px[W*H], rows[16][4];

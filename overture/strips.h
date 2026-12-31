@@ -1,4 +1,4 @@
-// ILI9341 nearest renderer. During planning the upper part of the canvas
+// TFT strip renderer. During planning the upper part of the canvas
 // holds immutable draw commands. The lower part becomes a native RGB strip.
 // No panel writes until the entire plan fits and all effects are supported.
 #pragma once
@@ -13,7 +13,7 @@ typedef struct {
   unsigned char source[offsetof(FilterImage, tag)]; // exclude transient row and flash caches
 } Texture;
 static unsigned char *commands;
-enum { LIST_BYTES = (W*H - 320*STRIP_STORAGE_ROWS)*sizeof(DemoPixel) };
+enum { LIST_BYTES = (W*H - STRIP_WORDS)*sizeof(DemoPixel) };
 static unsigned used, maps, available, batch;
 static uint8_t *masks, *lights;
 static uint8_t *plane(unsigned i) {
@@ -21,7 +21,7 @@ static uint8_t *plane(unsigned i) {
 }
 
 static int recording, rejected;
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
 // The existing 24 KiB transition arena is IRAM on LX106: read and write
 // snapshots as aligned words only, never as RGB scanlines or byte arrays.
 static unsigned saved_used, new_end, saved_kind;
@@ -35,7 +35,9 @@ static void reset_recording(void) {
 }
 static int save_transition_plan(unsigned kind, int p) {
   if (rejected || !used || used+maps*W*H>sizeof old) return 0;
+#if DOUBLE_ART
   detail_clear();
+#endif
   volatile uint32_t *dest=old;
   for (unsigned i=0;i<used;i+=4) {
     uint32_t q; __builtin_memcpy(&q,commands+i,4); *dest++=q;
@@ -62,8 +64,21 @@ static unsigned saved_byte(unsigned at) {
 static unsigned plan_byte(unsigned at,int saved) {
   return saved ? saved_byte(at) : commands[at];
 }
+#if ST_STRIPS
+// The cover camera sees 60x48 authored dots on a 160x128 panel.
+// Screen-space captions and actors instead fit the entire 128-dot width.
+static int world_x(int x) { return st_full ? ST_VIEW_X+(6*x+3)/16 : x; }
+static int world_y(int y) { return st_full ? (6*y+3)/16 : y; }
+static int project_y(int y) { return st_full ? (8*y+1)/3 : y; }
+static int camera_center(void) { return st_full ? (64-ST_VIEW_X)*8/3 : 64; }
+#else
+static int world_x(int x) { return x/5+ILI_VIEW_X; }
+static int world_y(int y) { return y/5; }
+static int project_y(int y) { return y*5; }
+static int camera_center(void) { return (64-ILI_VIEW_X)*5; }
+#endif
 static int theatre_x(int x,int scale) {
-  const int center=(64-ILI_VIEW_X)*5;
+  const int center=camera_center();
   return center+(x-center)*scale/256;
 }
 static int theatre_y(int y,int scale) { return STRIP_HEIGHT+(y-STRIP_HEIGHT)*scale/256; }
@@ -85,7 +100,7 @@ static void append_draw(const Draw *d, const Texture *image) {
     demo_fallback();
     return;
   }
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
   Draw encoded=*d;
   if(screen_overlay)encoded.kind|=screen_overlay<<8;
   __builtin_memcpy(commands+used,&encoded,sizeof encoded);
@@ -108,7 +123,7 @@ static uint8_t *record_map(int kind, int light) {
     if (used+sizeof(Draw)+W*H>available) { demo_fallback(); return 0; }
     available-=W*H;
   }
-  Draw d={kind,0,0,320,STRIP_HEIGHT,light,0,0,0};
+  Draw d={kind,0,0,STRIP_WIDTH,STRIP_HEIGHT,light,0,0,0};
   d.w=maps++;
   append_draw(&d,0);
   uint8_t *m=plane(d.w);
@@ -126,7 +141,7 @@ static void record_add(int x,int y,int v) {
   if (!lights && maps>=2) {
     if (rejected) return;
     if (!batch) {
-      Draw d={POINTS,0,0,320,STRIP_HEIGHT,0,0,0,0};
+      Draw d={POINTS,0,0,STRIP_WIDTH,STRIP_HEIGHT,0,0,0,0};
       append_draw(&d,0);
       if (rejected) return;
       batch=used;
@@ -145,14 +160,20 @@ static void record_add(int x,int y,int v) {
 }
 // First panel pixel whose center falls inside this authored edge.
 static int edge_x(int x) {
-#if ILI_FULLSCREEN
-  return screen_overlay ? (5*x)/2 : least(320,most(0,5*(x-ILI_VIEW_X)));
+#if ST_STRIPS
+  if (!st_full) return x;
+  return screen_overlay ? (5*x+1)/4 : least(160,most(0,(8*(x-ST_VIEW_X)+1)/3));
+#elif CAMERA_STRIPS
+  return screen_overlay ? (5*x)/2 : least(STRIP_WIDTH,most(0,5*(x-ILI_VIEW_X)));
 #else
   return (5*x)/2;
 #endif
 }
 static int edge_y(int y) {
-#if ILI_FULLSCREEN
+#if ST_STRIPS
+  if (!st_full) return y;
+  return screen_overlay ? (5*y+1)/4+screen_overlay-1 : project_y(y);
+#elif CAMERA_STRIPS
   return screen_overlay ? (5*y)/2+screen_overlay-1 : 5*y;
 #else
   return (5*y)/2;
@@ -168,9 +189,18 @@ static void record_image(FilterImage *a, int dx, int dy, int dw, int dh, int lig
                          int white, int l, int r, int t, int b) {
   Draw d = {IMAGE,edge_x(l),edge_y(t),edge_x(r),edge_y(b),light,opacity,white,0};
   if (d.l>=d.r || d.t>=d.b) return;
-  // Q16 steps in the doubled texture, at 2.5 panel pixels per authored dot.
+  // Q16 source steps and pixel-center origins for this camera.
   Texture q;
-#if ILI_FULLSCREEN
+#if ST_STRIPS
+  const int n=!st_full ? 1 : screen_overlay ? 5 : 8;
+  const int m=!st_full ? 1 : screen_overlay ? 4 : 3;
+  const int view=st_full && !screen_overlay ? ST_VIEW_X : 0;
+  const int origin=screen_overlay ? screen_overlay-1 : 0;
+  q.du=((int64_t)a->w*16777216*m+n*dw-1)/(n*dw);
+  q.dv=((int64_t)a->h*16777216*m+n*dh-1)/(n*dh);
+  q.u=(int64_t)((2*d.l+1)*128*m+(view*256-dx)*n)*a->w*65536/(n*dw);
+  q.v=(int64_t)((2*(d.t-origin)+1)*128*m-dy*n)*a->h*65536/(n*dh);
+#elif CAMERA_STRIPS
   if(screen_overlay){
     q.du=((int64_t)a->w*67108864+5LL*dw-1)/(5LL*dw);
     q.dv=((int64_t)a->h*67108864+5LL*dh-1)/(5LL*dh);
@@ -192,13 +222,15 @@ static void record_image(FilterImage *a, int dx, int dy, int dw, int dh, int lig
   append_draw(&d, &q);
 }
 int demo_plan(DemoPixel *px, const Sync *s, uint8_t *scratch) {
-  if (filter_mode && !ILI_FULLSCREEN) return 0;
-  commands = (unsigned char *)(px + 320*STRIP_STORAGE_ROWS);
+#if !CAMERA_STRIPS
+  if (filter_mode) return 0;
+#endif
+  commands = (unsigned char *)(px + STRIP_WORDS);
   available=LIST_BYTES;
   masks=scratch;
   lights=0;
   maps=used=rejected=batch=0;
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
   saved_kind=saved_used=new_end=saved_theatre_end=0;
   theatre_end=0; theatre_scale=saved_theatre_scale=256;screen_overlay=0;
 #endif
@@ -208,23 +240,28 @@ int demo_plan(DemoPixel *px, const Sync *s, uint8_t *scratch) {
   return !rejected && used;
 }
 static inline uint32_t shade(uint32_t old,uint32_t c,int light,int white,int opacity) {
+#if ST_RGBA || ST_PALETTE
   if ((c>>24)==255 && !white && opacity==256 && (unsigned)light<=256) {
     if (light==256) return c&0xffffff;
     return ((((c&0xff00ff)*light)>>8)&0xff00ff) | ((((c&0xff00)*light)>>8)&0xff00);
   }
+#endif
   return rgb888_paint(old,c,light,white,opacity);
 }
-static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0, int y1) {
+static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0, int y1, int step) {
   FilterImage a = {0};
   __builtin_memcpy(&a, q->source, sizeof q->source);
+#if DOUBLE_ART
   prepare_detail(&a); // reacquire after other draws may have evicted the crop
+#endif
   for (int i=0; i<4; ++i) a.tag[i]=-1;
   int v = q->v + (y0-d->t)*q->dv;
+#if DOUBLE_ART
   // Normal indexed sprites share a source row and palette across the span.
   if (!filter_mode && a.indices && !a.wrap && !a.alive && !a.mirror) {
     const uint32_t *pal=a.part ? (a.her && a.part->her ? a.part->her : a.part->palette) : a.art->detail_palette;
     const unsigned area=a.width*a.height;
-    for (int y=y0; y<y1; ++y,v+=q->dv,px+=320) {
+    for (int y=y0; y<y1; y+=step,v+=step*q->dv,px+=STRIP_WIDTH) {
       int j=v>>17;
       if (j<a.min_y || (unsigned)(j-a.top)>=a.height) continue;
       unsigned row=(j-a.top)*a.width + ((v>>16)&1)*2*area;
@@ -234,16 +271,43 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
         unsigned i=(u>>17)-a.left;
         if (i>=a.width) continue;
         uint32_t c=pal[byte_at(a.indices,row+i+((u>>16)&1)*area)];
+        if (c & SAMPLE_OPAQUE) px[x]=shade(px[x],c,d->v,d->h,d->w);
+      }
+    }
+    return;
+  }
+#elif ST_PALETTE == 3
+  // Resolve each cropped row once. At full size several adjacent panel
+  // pixels can use the same source row and palette.
+  if (!filter_mode && a.art && !a.alive && !a.mirror) {
+    int previous=-1;
+    Row line={0};
+    for (int y=y0; y<y1; y+=step, v+=step*q->dv, px+=STRIP_WIDTH) {
+      int j=v>>16;
+      if (j<a.min_y || (unsigned)j>=(unsigned)a.h) continue;
+      if (previous!=j) { line=row_of(a.art,a.frame,j); previous=j; }
+      if (!line.wide) continue;
+      int u=q->u, origin=a.origin;
+      for (int x=d->l; x<d->r; ++x,u+=q->du) {
+        if (!(x&63)) demo_poll();
+        int i=u>>16;
+        if ((unsigned)i>=(unsigned)a.w) continue;
+        if (a.wrap) {
+          while (i+origin>=a.wrap) origin-=a.wrap;
+          i+=origin;
+        }
+        uint32_t c=dot_of(&line,i);
         if (c>>24) px[x]=shade(px[x],c,d->v,d->h,d->w);
       }
     }
     return;
   }
-  for (int y=y0; y<y1; ++y, v+=q->dv, px+=320) {
+#endif
+  for (int y=y0; y<y1; y+=step, v+=step*q->dv, px+=STRIP_WIDTH) {
     int u=q->u;
     for (int x=d->l; x<d->r; ++x, u+=q->du) {
       if (!(x&31)) demo_poll();
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
       if (filter_mode) {
         // Sample the original texture at the panel-pixel footprint, never
         // filter a scaled intermediate canvas. AA integrates four taps.
@@ -261,46 +325,58 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
       }
 #endif
       uint32_t c=sampled_dot(&a,u>>16,v>>16);
-      if (c>>24) px[x]=shade(px[x],c,d->v,d->h,d->w);
+      if (c & SAMPLE_OPAQUE) px[x]=shade(px[x],c,d->v,d->h,d->w);
     }
   }
 }
 static void render_commands(DemoPixel *px,int first,int count,unsigned start,unsigned limit,int saved) {
+  // Single-row transition reads can come from either source parity.
+  const int packed=count>1 && strip_field>=0;
+  const int step=1+packed;
   for (unsigned at=start;at<limit;) {
     Draw d;
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
     const int scale=at<(saved?saved_theatre_end:theatre_end) ? (saved?saved_theatre_scale:theatre_scale) : 256;
 #endif
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
     plan_read(&d,at,sizeof d,saved);
 #else
     (void)saved;
     __builtin_memcpy(&d, commands+at, sizeof d);
 #endif
     at += sizeof d;
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
     const int orig_l=d.l,orig_t=d.t,screen=d.kind>>8;
     d.kind&=255;
     if (scale!=256) {d.l=theatre_x(d.l,scale);d.r=theatre_x(d.r,scale);d.t=theatre_y(d.t,scale);d.b=theatre_y(d.b,scale);}
 #endif
-    const int y0=most(first,d.t), y1=least(first+count,d.b);
+#if ST_STRIPS
+    d.l=most(0,d.l);d.r=least(STRIP_WIDTH,d.r);
+#endif
+    const int top=most(first,d.t), y1=least(first+count*step,d.b);
+    const int y0=top+((top-first)&packed);
     if (d.kind==POINTS) {
       const unsigned end=at+d.v;
       for (;at<end;at+=4) {
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
         const int i=plan_byte(at,saved),j=plan_byte(at+1,saved),light=plan_byte(at+2,saved);
 #else
         const int i=commands[at], j=commands[at+1], light=commands[at+2];
 #endif
         if (!(at&255)) demo_poll();
-#if ILI_FULLSCREEN
-        for (int y=most(first,theatre_y(edge_y(j),scale)); y<least(y1,theatre_y(edge_y(j+1),scale)); ++y)
+#if CAMERA_STRIPS
+        const int begin=most(first,theatre_y(edge_y(j),scale));
+        for (int y=begin+((begin-first)&packed); y<least(y1,theatre_y(edge_y(j+1),scale)); y+=step)
           for (int x=theatre_x(edge_x(i),scale);x<theatre_x(edge_x(i+1),scale);++x) {
 #else
-        for (int y=most(first,edge_y(j)); y<least(y1,edge_y(j+1)); ++y)
+        const int begin=most(first,edge_y(j));
+        for (int y=begin+((begin-first)&packed); y<least(y1,edge_y(j+1)); y+=step)
           for (int x=edge_x(i); x<edge_x(i+1); ++x) {
 #endif
-            DemoPixel *p=px+320*(y-first)+x;
+#if ST_STRIPS
+            if ((unsigned)x>=(unsigned)STRIP_WIDTH) continue;
+#endif
+            DemoPixel *p=px+STRIP_WIDTH*((y-first)>>packed)+x;
             *p=PIX_ADD(*p,light);
           }
       }
@@ -309,10 +385,10 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
     if (d.kind==IMAGE) {
       if (y0<y1) {
         Texture q;
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
         plan_read(&q,at,sizeof q,saved);
         if (scale!=256) {
-          const int cx=(64-ILI_VIEW_X)*5, cy=STRIP_HEIGHT;
+          const int cx=camera_center(), cy=STRIP_HEIGHT;
           q.u+=(int64_t)((2*d.l+1-2*cx)*256-(2*orig_l+1-2*cx)*scale)*q.du/(2*scale);
           q.v+=(int64_t)((2*d.t+1-2*cy)*256-(2*orig_t+1-2*cy)*scale)*q.dv/(2*scale);
           q.du=(int64_t)q.du*256/scale;
@@ -321,16 +397,20 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #else
         __builtin_memcpy(&q,commands+at,sizeof q);
 #endif
-        paint_texture(px+320*(y0-first),&d,&q,y0,y1);
+        paint_texture(px+STRIP_WIDTH*((y0-first)>>packed),&d,&q,y0,y1,step);
       }
       at += sizeof(Texture);
       continue;
     }
-    for (int y=y0; y<y1; ++y) {
+    for (int y=y0; y<y1; y+=step) {
       demo_poll();
-      DemoPixel *out=px+320*(y-first);
-#if ILI_FULLSCREEN
-      const int j=screen ? ((y-screen+1)*2+1)/5 : most(0,least(H-1,theatre_source_y(y,scale)/5));
+      DemoPixel *out=px+STRIP_WIDTH*((y-first)>>packed);
+#if CAMERA_STRIPS
+#if ST_STRIPS
+      const int j=screen && st_full ? ((y-screen+1)*4+2)/5 : most(0,least(H-1,world_y(theatre_source_y(y,scale))));
+#else
+      const int j=screen ? ((y-screen+1)*2+1)/5 : most(0,least(H-1,world_y(theatre_source_y(y,scale))));
+#endif
 #else
       const int j=(y*2+1)/5;
 #endif
@@ -338,21 +418,24 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
         const uint8_t *src=saved ? 0 : plane(d.w)+W*j;
         for (int i=0;i<W;++i) {
           if (!(i&15)) demo_poll();
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
           const unsigned value=saved ? saved_byte(saved_used+d.w*W*H+W*j+i) : src[i];
 #else
           const unsigned value=src[i];
 #endif
           if (!value) continue;
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
           for (int x=theatre_x(edge_x(i),scale);x<theatre_x(edge_x(i+1),scale);++x) {
 #else
           for (int x=edge_x(i); x<edge_x(i+1); ++x) {
 #endif
+#if ST_STRIPS
+            if ((unsigned)x>=(unsigned)STRIP_WIDTH) continue;
+#endif
             if (d.kind==MIST_MAP) out[x]=PIX_MIX_GRAY(out[x],165,value,256);
             else if (d.kind==LAMP_MAP) out[x]=PIX_SCALE(out[x],256-value);
             else if (d.kind==ADD_MAP) out[x]=PIX_ADD(out[x],value);
-            else out[x]=shade(out[x],ART(ground)->palette[value],d.v,0,256);
+            else out[x]=shade(out[x],color_texel(value,ART(ground)->palette),d.v,0,256);
           }
         }
         continue;
@@ -375,7 +458,7 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
   }
 }
 
-#if ILI_FULLSCREEN
+#if CAMERA_STRIPS
 // Blend in the authored coordinate system, but read both layers from native
 // output rows. No old 128x48 image is ever enlarged for these transitions.
 static uint32_t native_mix(uint32_t a,uint32_t b,int x,int y,unsigned kind,int p) {
@@ -396,35 +479,42 @@ static uint32_t native_mix(uint32_t a,uint32_t b,int x,int y,unsigned kind,int p
 }
 #endif
 void demo_strip(DemoPixel *px,int first) {
-#if ILI_FULLSCREEN
+  const int count=strip_count(first);
+  first=strip_first(first);
+#if CAMERA_STRIPS
+  const int step=1+(strip_field>=0);
   if(saved_kind){
+#if DOUBLE_ART
     transition_active=1;
+#endif
     if(saved_kind==FALL || saved_kind==RISE){
-      int e=smooth(saved_progress),d=(e*H>>8)*5;
-      for(int j=0;j<STRIP_ROWS;++j){int y=first+j,src,from_old;
+      int e=smooth(saved_progress),d=project_y(e*H>>8);
+      for(int j=0;j<STRIP_ROWS;++j){int y=first+j*step,src,from_old;
         if(saved_kind==FALL){from_old=y<STRIP_HEIGHT-d;src=from_old?y+d:y-STRIP_HEIGHT+d;}
         else{from_old=y>=d;src=from_old?y-d:y+STRIP_HEIGHT-d;}
-        DemoPixel *o=px+320*j;
-        for(int x=0;x<320;++x)o[x]=0;
+        DemoPixel *o=px+STRIP_WIDTH*j;
+        for(int x=0;x<STRIP_WIDTH;++x)o[x]=0;
         render_commands(o,src,1,0,from_old?saved_used:new_end,from_old);
-        if(saved_kind==RISE){int mist=most(0,16-size_of(y/5-d/5))*(128-size_of(e-128))/9;for(int x=0;x<320;++x)o[x]=PIX_MIX_GRAY(o[x],235,mist,256);}
+        if(saved_kind==RISE){int mist=most(0,16-size_of(world_y(y)-world_y(d)))*(128-size_of(e-128))/9;for(int x=0;x<STRIP_WIDTH;++x)o[x]=PIX_MIX_GRAY(o[x],235,mist,256);}
       }
     }else{
-      DemoPixel *previous=px+320*STRIP_ROWS;
-      for(unsigned i=0;i<320*STRIP_ROWS;++i)px[i]=previous[i]=0;
+      DemoPixel *previous=px+STRIP_WIDTH*STRIP_ROWS;
+      for(unsigned i=0;i<STRIP_WIDTH*STRIP_ROWS;++i)px[i]=previous[i]=0;
       render_commands(previous,first,STRIP_ROWS,0,saved_used,1);
       render_commands(px,first,STRIP_ROWS,0,new_end,0);
-      for(int j=0;j<STRIP_ROWS;++j){demo_poll();for(int x=0;x<320;++x){unsigned i=j*320+x;px[i]=native_mix(previous[i],px[i],x/5+ILI_VIEW_X,(first+j)/5,saved_kind,saved_progress);}}
+      for(int j=0;j<STRIP_ROWS;++j){demo_poll();for(int x=0;x<STRIP_WIDTH;++x){unsigned i=j*STRIP_WIDTH+x;px[i]=native_mix(previous[i],px[i],world_x(x),world_y(first+j*step),saved_kind,saved_progress);}}
     }
     render_commands(px,first,STRIP_ROWS,new_end,used,0);
+#if DOUBLE_ART
     transition_active=0;
+#endif
     return;
   }
 #endif
-#if ILI_FULLSCREEN
-  if(theatre_end)for(unsigned i=0;i<320*STRIP_ROWS;++i)px[i]=0;
+#if CAMERA_STRIPS
+  if(theatre_end)for(unsigned i=0;i<STRIP_WIDTH*STRIP_ROWS;++i)px[i]=0;
 #endif
-  render_commands(px,first,STRIP_ROWS,0,used,0);
+  render_commands(px,first,count,0,used,0);
 }
 static void record_glow(int x,int y,int r,int power) {
   if (r<=0) return;
