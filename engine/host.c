@@ -4,6 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "story.h"
+#if COLOR_ART
+#include "color888.h"
+#endif
 #include "sync.h"
 #include "sounds.h"
 #include "quant.h"
@@ -37,7 +40,10 @@ static int check_movie(const char *name, uint32_t fail) {
 }
 #endif
 int main(int c, char **a) {
-  static Player p; static int32_t mix[SIDES][AUDIO_BLOCK]; static uint8_t px[W * H] __attribute__((aligned(4))); static uint32_t rows[16][4]; static Planes shown;
+  static Player p; static int32_t mix[SIDES][AUDIO_BLOCK]; static DemoPixel px[W * H] __attribute__((aligned(4))); static uint32_t rows[16][4];
+#if !COLOR_ART
+  static Planes shown;
+#endif
 #if MOVIE
   uint32_t *owned_movie = NULL;
   // Development only until R2 finishes validation. Keep the external package
@@ -59,6 +65,9 @@ int main(int c, char **a) {
   if (bad) { fprintf(stderr, "movie: %s\n", movie_error(bad)); free(owned_movie); return 1; }
 #endif
   if (c < 4) return 2;
+#if COLOR_ART
+  if (atoi(a[3])!=0) { fprintf(stderr,"Color host expects PLANES=0 (RGB565 pixels + text rows)\n"); return 2; }
+#endif
   FILE *v = fopen(a[1], "wb"), *w = fopen(a[2], "wb");
   if (!v || !w) { if (v) fclose(v); if (w) fclose(w);
 #if MOVIE
@@ -80,7 +89,24 @@ int main(int c, char **a) {
     for (int i = 0; i < 480; ++i) { const short o = (short)(mix[0][i] >> 12); fwrite(&o, 2, 1, w); }
     if (block & 1) continue;
     demo_picture(px, &s); demo_scroller(rows, &s);
-    if (!bits) { fwrite(px, 1, sizeof px, v); fwrite(rows, 1, sizeof rows, v); continue; }
+    if (!bits) {
+#if COLOR_ART
+      uint8_t line[W*2];
+      for (unsigned y=0; y<H; ++y) {
+        for (unsigned x=0; x<W; ++x) {
+          uint16_t c = rgb888_to565(px[y*W+x]);
+          line[x*2] = (uint8_t)c;
+          line[x*2+1] = (uint8_t)(c>>8);
+        }
+        fwrite(line,1,sizeof line,v);
+      }
+#else
+      fwrite(px,1,sizeof px,v);
+#endif
+      fwrite(rows,1,sizeof rows,v);
+      continue;
+    }
+#if !COLOR_ART
     quant_picture(&shown, px); quant_scroller(&shown, rows);
     uint8_t out[64][128];
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
@@ -90,6 +116,7 @@ int main(int c, char **a) {
       out[y][x] = (uint8_t)(page > 5 ? l * 17 : l * 255 / (16u - (16u >> bits)));
     }
     fwrite(out, 1, sizeof out, v);
+#endif
   }
   fclose(v); fclose(w);
 #if MOVIE

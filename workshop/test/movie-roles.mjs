@@ -3,6 +3,7 @@
 // They must agree number for number, and a number is never used twice. With OUT (build/overture): every role is in its art.json too.
 import fs from 'node:fs';
 import {ROLES} from '../../studio/movie-roles.mjs';
+import './movie-abi.mjs';
 const here = new URL('../../', import.meta.url), header = fs.readFileSync(new URL('engine/movie-roles.h', here), 'utf8');
 const c = [...header.matchAll(/^\s*X\(\s*(\d+),\s*(\w+),\s*"([^"]+)",\s*(\w+)\)/gm)].map(m => [Number(m[1]), m[3], m[4], m[2]]);
 const fail = m => { console.error('movie roles: ' + m); process.exit(1); };

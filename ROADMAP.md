@@ -27,6 +27,7 @@ flowchart TD
 
 - [Playback format design](docs/espmovie-format.md) — file structure, stable references, capabilities, exporter and validation.
 - [LittleFS loader and flash layout](docs/content-loader.md) — bounded storage, staging, recovery, safety, RAM and test plan.
+- [Native color scanline renderer roadmap (N0–N9)](docs/native-renderer-roadmap.md) — native ILI9341, progressive/interlaced fields, bounded RGB565 composition, and display cadence; parallel to R0–R9.
 
 ## Current situation
 

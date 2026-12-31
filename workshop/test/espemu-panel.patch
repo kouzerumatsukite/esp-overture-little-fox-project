@@ -1,0 +1,24 @@
+diff --git a/src/main.c b/src/main.c
+index 17cf810..62d2bfe 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -1251,6 +1251,19 @@ void host_service(void)
+         net_stats_t stats = net_get_stats();
+         if (stats.rx_pending || stats.tx_pending) rom_wake_scheduler();
+     }
++    // CI-only: capture the controller's actual glass at 30 Hz of guest time.
++    static uint64_t sample;
++    static FILE *video;
++    while (total_us() * 30 >= (sample + 1) * 1000000) {
++        static uint32_t argb[TFT_MAX_W * TFT_MAX_H];
++        int w, h;
++        if (!video && !(video = fopen("panel.bgra", "wb"))) abort();
++        soc_st7735_render_argb(argb, &w, &h);
++        // Before MADCTL selects landscape the glass is still in reset.
++        if (w < h) memset(argb, 0, w * h * sizeof(*argb));
++        if (fwrite(argb, sizeof(*argb), w * h, video) != (size_t)(w * h)) abort();
++        sample++;
++    }
+     if (profile_path) prof_sample(C.waiting ? 1 : C.pc);
+     if (script_i < script_n) run_script();
+     if (max_vsec > 0 && total_us() >= (uint64_t)(max_vsec * 1e6)) longjmp(E.reset_jmp, RJ_QUIT);

@@ -65,6 +65,9 @@ static inline char board_key(void) { return 0; }       // RX is the audio pin
 
 // Flash, by its own addresses. Sizes and pointers are multiples of 4; 0 = done.
 int flash_read(uint32_t from, void *to, uint32_t bytes);
+// Bounded, aligned raw artwork read to word-addressable RAM/IRAM.
+// At most four 256-byte ROM reads under a single cache-off interval.
+int flash_read_words_batched(uint32_t from, volatile uint32_t *to, uint32_t bytes);
 #ifdef ESP32
 int flash_change(uint32_t at, const uint32_t *data, uint32_t bytes);   // no data = erase the 4 KiB sector at `at`
 #endif

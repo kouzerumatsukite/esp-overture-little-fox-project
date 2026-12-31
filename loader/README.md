@@ -62,3 +62,30 @@ The loader's state is under 2 KiB, borrowed from the caller only while it looks 
 ### Integrated read-only playback experiment (29 December 2026 WITA)
 
 With the optional integrated loader, `MOVIE=1 CACHE_MOVIE=1 FS_MOVIE=1 ./build.sh` produces `tlfs-fs-player[screen suffix].bin`. The preflight reader mounts the selected packed file or binary-section folder, compares with the committed cache and unmounts; the player validates the mapped cache with full `movie_open()` before starting audio/display. A changed source waits; a valid old cache may play if the source is absent or invalid. No valid cache means UART recovery only. The loader borrows the existing 6,144-byte logical pixel buffer before playback and clears it afterwards, avoiding a new permanent bulk allocation. LittleFS is built read-only/no malloc, with size optimization. Candidate firmware image/linker bounds remain unchanged. CI adds all three panels and OLED packed/folder/changed/missing/no-cache boots, tests unchanged flash and audio gaps. PR #19 original CI passed the read-only boot cases on all three display targets (run 52549265470). After PR #17 merged, both sets of CI jobs are retained; the integrated tests now require positive picture throughput and add an envelope-valid but semantically invalid cache rejection. Updated CI pending. Physical hardware, long-run parity, measured memory/boot cost, full streaming semantic validation and R5 writes are still open.
+
+### Reusing the read-only ready fixture in CI
+
+The three integrated-player panels use the same provisional LittleFS geometry
+and movie. Build their shared ready cache and filesystem **once**, using the
+existing host provisioner, then compose emulator images with the individual
+firmware. The preparation step checks the complete provisioner image against
+the layout header; the consumer verifies both partition digests, the expected
+movie digest and firmware bounds before writing its own 4 MiB image. These
+commands only create files, and do not authorize flashing real devices.
+
+```sh
+# Using the exported .tlfsmovie and the host provision tool from above:
+python loader/tools/shared-fixture.py prepare --provision ./provision \
+  --movie build/overture/overture.tlfsmovie --out shared-ready
+# Share the shared-ready directory as a CI artifact; no image needs reformatting.
+python loader/tools/shared-fixture.py compose --fixture shared-ready \
+  --movie build/overture/overture.tlfsmovie --firmware build/tlfs-fs-player.bin \
+  --out ready-flash.bin
+# Optional host regression against provision.c using three distinct firmware sizes.
+python loader/test/shared-fixture-check.py --provision ./provision \
+  --movie build/overture/overture.tlfsmovie
+```
+
+The existing malformed/fallback tests still produce their own deliberately
+different fixtures. An image composed with the shared ready fixture is
+byte-identical to the old provisioner output for the same movie and firmware.

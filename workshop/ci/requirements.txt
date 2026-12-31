@@ -1,0 +1,6 @@
+# Same packages as the original workflows; cache key includes this file.
+numpy
+opencv-python-headless
+cairocffi
+esptool
+matplotlib

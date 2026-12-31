@@ -1,9 +1,10 @@
-# Builds the demo on every push and pull request: the chip for the SSD1306, ILI9341 and ST7735,
+# Builds the demo on main pushes and pull requests: the chip for the SSD1306, ILI9341 and ST7735,
 # the PC build with its checks, and the TLFS Studio with its file test in a headless Chrome.
 name: Build
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -15,23 +16,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tools:
+    uses: ./.github/workflows/prepare-tools.yml
+    with:
+      profile: apt
+      emulator: plain
+      content: true
   chip:
-    name: Chip (${{ matrix.screen }}, ${{ matrix.sampling }}${{ matrix.movie == 1 && ', movie' || '' }}${{ matrix.cache == 1 && ', cache' || '' }})
+    name: Chip (${{ matrix.screen }}, ${{ matrix.group }} pair)
+    needs: tools
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         screen: [ssd1306, ili9341, st7735]
-        sampling: [nearest, filtered]
-        movie: [0]
-        cache: [0]
-        include:                                  # the same firmware with the show as a movie package inside (MOVIE=1)
-          - {screen: ssd1306, sampling: nearest, movie: 1}
-          - {screen: ili9341, sampling: nearest, movie: 1}
-          - {screen: st7735, sampling: nearest, movie: 1}
-          - {screen: ssd1306, sampling: nearest, movie: 1, cache: 1}
-          - {screen: ili9341, sampling: nearest, movie: 1, cache: 1}
-          - {screen: st7735, sampling: nearest, movie: 1, cache: 1}
+        group: [compiled, movie]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -40,52 +39,58 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install the tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 libcairo2
-          python -m pip install numpy opencv-python-headless cairocffi esptool
-      - name: Build
-        run: |
-          if [ "${{ matrix.sampling }}" = filtered ]; then export BILINEAR=1 AA=2 TFT_FILTER=1; fi
-          export MOVIE=${{ matrix.movie }} CACHE_MOVIE=${{ matrix.cache || 0 }}
-          if [ "${{ matrix.screen }}" = ssd1306 ]; then ./build.sh; else TFT=${{ matrix.screen }} ./build.sh; fi
-      - uses: actions/upload-artifact@v6
+      - uses: ./.github/actions/restore-tlfs-tools
         with:
-          name: overture-demo-${{ matrix.screen }}${{ matrix.sampling == 'filtered' && '-filtered' || '' }}${{ matrix.movie == 1 && '-movie' || '' }}${{ matrix.cache == 1 && '-cache' || '' }}
-          path: |
-            build/overture-demo*.bin
-            build/tlfs-player*.bin
+          content: "true"
+      - name: Build both variants in parallel
+        run: workshop/ci/build-variants.sh "${{ matrix.screen }}" "${{ matrix.group }}"
+      - uses: actions/upload-artifact@v6
+        if: matrix.group == 'compiled'
+        with:
+          name: overture-demo-${{ matrix.screen }}
+          path: ci-build/nearest/overture-demo*.bin
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: matrix.group == 'compiled'
+        with:
+          name: overture-demo-${{ matrix.screen }}-filtered
+          path: ci-build/filtered/overture-demo*.bin
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: matrix.group == 'movie'
+        with:
+          name: overture-demo-${{ matrix.screen }}-movie
+          path: ci-build/movie/overture-demo*.bin
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: matrix.group == 'movie'
+        with:
+          name: overture-demo-${{ matrix.screen }}-movie-cache
+          path: ci-build/movie-cache/tlfs-player*.bin
           if-no-files-found: error
 
   cache-boot:
     name: TLFS read-only cache boot (espemu)
+    needs: tools
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/checkout@v5
-        with:
-          repository: kouzerumatsukite/espemu
-          ref: dfd88cf4e295c3f012d30606e703bec1ffb7e976
-          path: espemu
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-xtensa-lx106 binutils-xtensa-lx106 libcairo2
-          python -m pip install numpy opencv-python-headless cairocffi esptool
+      - uses: ./.github/actions/restore-tlfs-tools
+        with:
+          emulator: "true"
+          content: "true"
       - name: Build player and emulator fixture
         run: |
           MOVIE=1 CACHE_MOVIE=1 ./build.sh
           # A cache-off helper must survive optimization as an IRAM symbol.
           xtensa-lx106-elf-nm build/overture/demo.elf | grep -E '^4010[0-9a-f]{4} [tT] flash_jedec_id(\$[^ ]+|\.[^ ]+)?$'
-          make -C espemu -j2
           gcc -std=c11 -Wall -Wextra -Werror -O2 -Iengine engine/tlfs-source.c engine/tlfs-cache.c workshop/test/tlfs-cache-image.c -o build/cache-image
           build/cache-image build/tlfs-player.bin build/overture/overture.tlfsmovie build/valid-flash.bin
           python - <<'PY'
@@ -125,6 +130,7 @@ jobs:
 
   pc:
     name: PC build and checks
+    needs: tools
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -134,11 +140,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install the tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libcairo2
-          python -m pip install numpy opencv-python-headless cairocffi
+      - uses: ./.github/actions/restore-tlfs-tools
       - name: PC build
         run: PC=1 ./build.sh
       - name: Ten seconds of the PC build
@@ -153,6 +155,10 @@ jobs:
             gcc -O2 -Wall -Wextra $flag -Istudio/code workshop/test/scene-controls.c -o "$RUNNER_TEMP/scene-controls"
             "$RUNNER_TEMP/scene-controls"
           done
+      - name: OLED complete-plane scheduling checks
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -Iplayer workshop/test/grey-check.c -o "$RUNNER_TEMP/grey-check"
+          "$RUNNER_TEMP/grey-check"
       - name: TFT checks (ILI9341 and ST7735)
         run: |
           mkdir -p workshop/test/out
@@ -160,25 +166,34 @@ jobs:
             gcc -O2 -Wall -Wextra -DTFT=$n -DTFT_FILTER=$f -Iengine -Iplayer workshop/test/tft-check.c engine/tft.c -o workshop/test/out/tft-$n-$f
             workshop/test/out/tft-$n-$f workshop/test/out/tft-$n-$f.ppm
           done; done
+      - name: True-color TFT sink (both panels, nearest and bilinear)
+        run: |
+          for n in 1 2; do for f in 0 1; do
+            gcc -O2 -std=c11 -Wall -Wextra -Werror -DTFT=$n -DTFT_FILTER=$f -DTFT_COLOR=1 -Iengine -Iplayer workshop/test/tft-color-check.c engine/tft.c -o "$RUNNER_TEMP/tft-color"
+            "$RUNNER_TEMP/tft-color"
+          done; done
+      - name: ILI9341 native RGB565 strip transfer
+        run: |
+          gcc -O2 -std=c11 -Wall -Wextra -Werror -DTFT=1 -DTFT_NATIVE=1 -DTFT_COLOR=1 -Iengine -Iplayer workshop/test/tft-native-check.c engine/tft.c -o "$RUNNER_TEMP/tft-native"
+          "$RUNNER_TEMP/tft-native"
+          gcc -O2 -std=c11 -Wall -Wextra -Werror -Iengine workshop/test/scanline-check.c -o "$RUNNER_TEMP/scanline-check"
+          "$RUNNER_TEMP/scanline-check"
       - name: Artwork sampling, coverage and packed exports
         run: |
           for b in 0 1; do for a in 0 2; do
             gcc -O2 -Wall -Wextra -ffunction-sections -fdata-sections -Wl,--gc-sections -DBILINEAR=$b -DAA=$a -Ioverture -Iengine -Iplayer -Ibuild/overture -Istudio/code workshop/test/filter-check.c -o "$RUNNER_TEMP/filter-check"
             "$RUNNER_TEMP/filter-check"
           done; done
-      - name: Both art layouts match (compare-art.sh)
-        run: ./workshop/test/compare-art.sh
       - name: The roles of a movie agree (movie-roles.mjs)
         run: node workshop/test/movie-roles.mjs build/overture
       - name: Unpacked movie round trip and isolated edit
         run: node workshop/test/movie-unpacked.mjs build/overture
-      - name: The show from C and from a movie package match (movie-parity.sh)
-        run: |
-          ./workshop/test/movie-parity.sh
-          BILINEAR=1 AA=2 ./workshop/test/movie-parity.sh
+      - name: Full-show layout and movie parity (parallel)
+        run: ./workshop/test/parallel-show-checks.sh
 
   studio:
     name: TLFS Studio
+    needs: tools
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -188,11 +203,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install the tools
+      - uses: ./.github/actions/restore-tlfs-tools
+      - name: Studio-only browser and WASM tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld libcairo2
-          python -m pip install numpy opencv-python-headless cairocffi
+          if ! command -v clang >/dev/null || ! command -v wasm-ld >/dev/null; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo apt-get install -y --no-install-recommends clang lld
+          fi
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i puppeteer
       - name: Pictures and song for the studio (PC build)
         run: PC=1 ./build.sh
