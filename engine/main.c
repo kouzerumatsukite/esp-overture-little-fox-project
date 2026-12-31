@@ -263,6 +263,16 @@ void demo_poll(void) {                                  // the panel first; soun
 #endif
 }
 
+// notes[] is indexed by committed audio blocks. Do not read an unwritten
+// future block if an expensive picture has drained the audio queue.
+static Sync picture_sync(uint32_t lead_us) {
+  const uint32_t played = audio_played(), written = audio_written();
+  const int32_t ahead = (int32_t)(written - played);
+  if (ahead <= 0) return now;
+  uint32_t lead = (lead_us + 4992u) / 9984u;
+  if (lead >= (uint32_t)ahead) lead = (uint32_t)ahead - 1u;
+  return notes[(played + lead) % NOTES];
+}
 static void button(void) {                              // tap: 4, 8 or 16 shades. Hold: the time of a plane, for panels with another clock
   static uint32_t armed, since, down;                   // on a TFT, a tap gives other colours
   const uint32_t pressed = board_button(), at = cycles();
@@ -408,7 +418,7 @@ void main_loop(void) {
 #if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t a0 = pa, d0 = pd;
 #endif
-    Sync s = notes[(audio_played() + 2u) % NOTES];      // it will be seen a moment from now
+    Sync s = picture_sync(19968u);                     // existing TFT lookahead, bounded to committed sound
     board_led(DEMO_LED(s));
 #if ST_STRIPS
     // Latch once: demo_poll can receive serial commands during drawing.
@@ -567,7 +577,7 @@ void main_loop(void) {
       const uint32_t a0=pa, d0=pd;
       static uint32_t ap, dp;
 #endif
-      Sync s = notes[(audio_played() + 2u) % NOTES];    // it will be seen a moment from now
+      Sync s = picture_sync(grey_present_us());        // follow actual full-picture cadence, keep music speed
       board_led(DEMO_LED(s));
       demo_picture(px, &s);
       demo_scroller(rows, &s);
@@ -583,7 +593,7 @@ void main_loop(void) {
         print("FP,"); print_number(seq++,1); print(","); print_number(s.ms,1);
         print(","); print_number(render,1); print(","); print_number(audio,1);
         print(","); print_number(display,1); print(","); print_number(took,1);
-        print(","); print_number(CPU_MHZ*grey_plane_us*grey_bits,1); print("\r\n");
+        print(","); print_number(CPU_MHZ*29952u,1); print("\r\n");
       }
 #endif
       if (took > longest) { longest = took; slowest = s.ms / 1000u; }
