@@ -25,9 +25,23 @@ For the Overture movie, **Antialias** (2×2 coverage) and **Bilinear** are now a
 
 ## Watch Peek!
 
+[Replay the scenes and take notes](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/roadmap/) or use the [Peek! polish checklist](../docs/peek-polish.md) to choose an edit.
+
 Choose **Open → peek** in Studio, then press **Play** in **Show**. In [Peek! • The Telltale Tail](projects/peek.tlfs.json), Kouzy tries to hide from CutieDot. The seven scenes follow the seven sections of [Peek! (Kouzy’s Theme)](https://github.com/kouzerumatsukite/esp32-macro-tracker/blob/5f189b6/dist/kouzy-theme.mjs), composed and programmed by Claude for ESP32 Macro Tracker. The project includes the tracker song and uses six rows per beat.
 
-To see how the tail gives Kouzy away, open **Scene**, choose **tail** and scrub the timeline. The tail has its own keys behind the bush.
+In **Scene**, choose a scene and scrub the timeline to see how the actions fit together.
+
+| Start | Scene | What to try |
+| --- | --- | --- |
+| 0 s | `peek` | Move the bush to see how Kouzy ducks out of sight. |
+| 8 s | `tiptoe` | Follow **Walking disguise** as the bush crosses the bridge on two feet and flies off. |
+| 16 s | `slip` | In [Kouzy catches his glasses](rigs/kouzy-catches-glasses.rig.json), select **Loose glasses** to change their flight. |
+| 24 s | `alibi` | Scrub to 4.75 seconds. The [firefly](rigs/golden-firefly.rig.json) has its own path between the foxes’ noses. Move it independently of [the sneeze](rigs/firefly-sneeze.rig.json). |
+| 32 s | `cheeks` | In [Watching the bay](rigs/firefly-bay.rig.json), the foxes turn one at a time before they look at each other. |
+| 40 s | `tail` | Watch the firefly land on **The telltale tail** behind the bush. The tail has its own keys. |
+| 48 s | `encore` | [High five and bow](rigs/high-five-and-bow.rig.json) starts one second after the foxes run onstage. The **Together** layer holds the hug. |
+
+The [glasses](../sheets/kouzy-catches-glasses.png), [duets](../sheets/peek-duets.png) and [landscapes](../sheets/peek-places.png) come from generated sheets. The bay scene uses the original [seated poses](../sheets/together-sitting.png). The project includes the cutouts, so you can import it on its own.
 
 ## Pose the foxes
 

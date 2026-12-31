@@ -1,0 +1,247 @@
+{
+ "id": "golden-firefly",
+ "name": "Golden firefly",
+ "fps": 16,
+ "loop": true,
+ "ease": "soft",
+ "layers": [
+  {
+   "id": "light",
+   "name": "Pulse",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "wings",
+   "name": "Wingbeat",
+   "smooth": true,
+   "parent": null
+  }
+ ],
+ "frames": [
+  {
+   "p": {
+    "light": {
+     "img": "own-peek-glow",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.35,
+     "sy": 2.35,
+     "o": 0.83
+    },
+    "wings": {
+     "img": "own-peek-flutter",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 4.62,
+     "sy": 4.62,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "light": {
+     "img": "own-peek-glow",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.55,
+     "sy": 2.55,
+     "o": 0.83
+    },
+    "wings": {
+     "img": "own-peek-firefly",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 4.62,
+     "sy": 4.62,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "light": {
+     "img": "own-peek-glow",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.9,
+     "sy": 2.9,
+     "o": 0.83
+    },
+    "wings": {
+     "img": "own-peek-flutter",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 4.62,
+     "sy": 4.62,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "light": {
+     "img": "own-peek-glow",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 3.15,
+     "sy": 3.15,
+     "o": 0.83
+    },
+    "wings": {
+     "img": "own-peek-firefly",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 4.62,
+     "sy": 4.62,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "light": {
+     "img": "own-peek-glow",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 3.3,
+     "sy": 3.3,
+     "o": 0.83
+    },
+    "wings": {
+     "img": "own-peek-flutter",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 4.62,
+     "sy": 4.62,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "light": {
+     "img": "own-peek-glow",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 3.15,
+     "sy": 3.15,
+     "o": 0.83
+    },
+    "wings": {
+     "img": "own-peek-firefly",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 4.62,
+     "sy": 4.62,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "light": {
+     "img": "own-peek-glow",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.8,
+     "sy": 2.8,
+     "o": 0.83
+    },
+    "wings": {
+     "img": "own-peek-flutter",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 4.62,
+     "sy": 4.62,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "light": {
+     "img": "own-peek-glow",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.55,
+     "sy": 2.55,
+     "o": 0.83
+    },
+    "wings": {
+     "img": "own-peek-firefly",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 4.62,
+     "sy": 4.62,
+     "o": 1
+    }
+   },
+   "tween": 0
+  }
+ ],
+ "pivots": {},
+ "maps": [],
+ "own": [
+  {
+   "id": "own-peek-firefly",
+   "name": "Firefly • Wings up",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    6,
+    7
+   ],
+   "k": 2,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAALCAMAAAB8rpxtAAAAFVBMVEVMaXEvHTr/+mT///CH9P//ox4ymrpYDU4TAAAAAXRSTlMAQObYZgAAAAlwSFlzAAAD6AAAA+gBtXtSawAAAEFJREFUCJltjUEOwDAIw3CS9v9PnmBVdxkX7AiRqh5g9rCdsc5wQhMOZIPd8Q6Mv4eSdF6wZEs/0na5bX2lU1ZVDzCfAKV52OeXAAAAAElFTkSuQmCC"
+  },
+  {
+   "id": "own-peek-flutter",
+   "name": "Firefly • Wings down",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    6,
+    7
+   ],
+   "k": 2,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAALCAMAAAB8rpxtAAAAFVBMVEVMaXEvHTr/+mT///D/ox6H9P8ymrrqw8KIAAAAAXRSTlMAQObYZgAAAAlwSFlzAAAD6AAAA+gBtXtSawAAADVJREFUCJmdiskNADAIw3A49h+5gqoM0HzsKDH7CbDAM5FIT4wi5C5RPb0ybyMkXZ0W630dHBlIAHWCcqc6AAAAAElFTkSuQmCC"
+  },
+  {
+   "id": "own-peek-glow",
+   "name": "Firefly • Light",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    24,
+    24
+   ],
+   "k": 3,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAABHVBMVEVMaXH/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSJDHJzuAAAAX3RSTlMADwYJAwcLAQIEBQgaFSESDRMYGy8WHyk1EQoODCQdIxAnMisoOkhNYFlEcnxDUZwuPB5KF0JQFC1WNzsmPyA+ODBcajE5Z0FLVU5YbGNwZXiEf4qQjZelq7tidIfKshIuuFYAAAAJcEhZcwAAA+gAAAPoAbV7UmsAAALiSURBVEiJrZbncuJAEIRXYSWtEkqAEDlnMMGBaIOzyRnH93+Mq7V9HK7y2d6rm9/9bfdIqxkB8D+Kf6+fioVdfQ/xvCCwLEJIFBFCLIsZ8KWcRUikIYSSBCGkRYTYLxAsF2koMQ73Wg4jYYYV+L8eL9ISwwU0P0VFIhTl1wIcI9Hi5yb4eBoynEZFXPqxoijKse6KUBrHQPozk1e95GiUT1fqhiybpiwbdUX3UZojfULgOJDh/D7dbZghT1dVVbXrCZmGW/f5OQbiWB8BFkEmQLkUw6yq4XY04fUmou2wWjUNxUUFGIjYDwAvIBrr3XJIDSbiJ1bv4qJnncQTQTUkuzFBo30LXmBpicN6Tzgat2L22WUyeXlmx6x4NOzBBCfR+6F4VoSOH+uD3oNYs3V6XczlitenrWbswBvEhN+B4p9Qr4E0n4L1lp3s5FI36bu79E0q10naFiYUn7YfimdFiaN0IxT2WnblMJUu3Q6y2cFtKZ06rNiWNxwydIqTdhbvBm5TjR7YlWLtqNHPjCaTUabfOKoVK/ZBVDXd+xa8gCA2qAbjseRhrZTNXA3H+fx4eJXJlmqHyVg8WMUWcAewohSIKKaasJqd1FH24Tw/LcznhWn+/CF7lOo0rYRqKpHALpPA0ozmqofC8Vgrl25kzh8Ls8VqtZgVHs8zjXSuFYuHQ3WXxtCs8DuR49cNT/vEPk2V+lf5wtNyXS6vl0+F/FW/lDq1T9oeQ/c775neWjiWu1Hr7PrmNjOczpblzXa7KS9n02Hm9ub6zIp25eNdE2+AIquJ3mUxPRiNC4v15uX+/mWzXhTGo0G6eNlLqLKyB4gSh3v2XiRzd9lJfr4qb++fn++35dU8P8ne5ZIXXtw1J4n/CiDSSIi8aYfksQLSFweIrwZPfPkEwusNSD8gQPyJAtIhAIjHDCAdZIB4VALiYQxIxz0gXiiAeGUB4qUIyNcu+WJ/Q4h+HXbQz39OvqtfCdW3eaQhzrwAAAAASUVORK5CYII="
+  }
+ ]
+}

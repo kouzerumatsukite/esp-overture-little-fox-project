@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web flasher · The Little Fox Show</title>
+  <link rel="icon" href="../site/fox.svg">
+  <link rel="stylesheet" href="../site/home.css">
+  <style>
+    main { margin: 44px auto; max-width: 760px; width: 90% }
+    h1 { font-size: clamp(32px, 5vw, 48px); margin: 12px 0 }
+    h2 { font-size: 22px; margin: 24px 0 12px }
+    main img { display: block; width: 100%; border-radius: 16px; margin: 24px 0 }
+    small { font: bold 15px monospace; color: var(--mint) }
+    p, li { color: var(--hint); margin: 10px 0 }
+    li::marker { color: var(--amber); font-weight: bold }
+    ol { padding-left: 24px }
+    strong { color: var(--paper) }
+    aside { font-size: 15px; padding: 16px 20px; background: var(--box); border: 1px solid var(--line); border-radius: 12px }
+    aside strong { color: var(--amber) }
+    .actions { margin: 18px 0 }
+    code { font-size: .9em; overflow-wrap: anywhere; color: var(--mint) }
+    #support { font-size: 15px }
+    esp-web-install-button:not(:defined) { display: none }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="../"><img src="../site/fox.svg" alt="">TLFS</a>
+      <a href="../">← Home</a>
+    </div>
+  </header>
+  <main>
+    <small>ESP8266 &nbsp; / &nbsp; SSD1306 OLED</small>
+    <h1>Web flasher</h1>
+    <p>Install <strong>Overture for a Small Fox</strong> on a board with a 128×64 I²C OLED. For a color TFT, follow the <a href="https://github.com/kouzerumatsukite/esp-overture-little-fox-project/blob/main/docs/color-prototype.md">separate TFT guide</a>.</p>
+    <img src="../docs/real-board.jpg" alt="Two scenes of Overture on Kouzy’s OLED board">
+    <h2>Prepare the board</h2>
+    <ol>
+      <li>With power off, wire SDA to <strong>D7 / GPIO13</strong> and SCL to <strong>D6 / GPIO12</strong>. Connect VCC to 3V3 and GND to ground.</li>
+      <li>Leave the speaker disconnected during flashing. GPIO3 doubles as serial RX. For playback, use a piezo or an amplifier. Never drive a speaker or headphones directly.</li>
+      <li>Use a USB data cable, close other serial monitors and select the board’s port when prompted.</li>
+    </ol>
+    <aside><strong>Back up your board first.</strong> Installing replaces the firmware at address <code>0x0</code>. A full erase also removes stored data. Only proceed on a board you intend to reprogram.</aside>
+    <div class="actions">
+      <esp-web-install-button manifest="./manifest.json">
+        <button slot="activate" type="button" class="button primary">Connect ESP8266</button>
+      </esp-web-install-button>
+      <a class="button" href="../ready-to-flash/overture-demo.bin" download>Download .bin ↓</a>
+    </div>
+    <p id="support" role="status">For browser installation, use desktop Chrome or Edge over HTTPS with Web Serial enabled. You can also download the firmware above.</p>
+    <h2>Install manually</h2>
+    <p>With esptool installed, replace <code>/dev/ttyUSB0</code> with your serial port and run this from your downloads folder.</p>
+    <aside><code>esptool.py --port /dev/ttyUSB0 write_flash 0x0 overture-demo.bin</code></aside>
+    <p>After installation, reset the board. See the <a href="https://github.com/kouzerumatsukite/esp-overture-little-fox-project#try-it">wiring and playback guide</a> for sound and display controls.</p>
+  </main>
+  <script>
+    if (window.isSecureContext && 'serial' in navigator) {
+      const support = document.querySelector('#support');
+      support.textContent = 'Loading ESP Web Tools…';
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.src = 'https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js';
+      script.integrity = 'sha384-VzuBRXCA5buyj0jJ6E3zEz1wE3LVs/fwhA+t5I238H+oS2WuHFTh9shcBRtWnQhz';
+      script.onload = () => { support.textContent = 'ESP Web Tools will ask you to select a port and confirm installation.'; };
+      script.onerror = () => { support.textContent = 'ESP Web Tools could not load. Download the firmware and use the manual instructions below.'; };
+      document.head.appendChild(script);
+    }
+  </script>
+</body>
+</html>

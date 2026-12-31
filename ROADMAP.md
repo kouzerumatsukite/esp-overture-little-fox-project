@@ -1,5 +1,7 @@
 # Overture — reusable movie player roadmap
 
+For *Peek!*, [replay scenes and track polish](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/roadmap/) or use the [Markdown checklist](docs/peek-polish.md).
+
 **Namespace:** TLFS — The Little Fox Show. The draft playback and shared-library formats now use TLFM/TLFR/TLFL magic and TLFS extensions; existing authoring inputs remain compatible.
 
 **Planning baseline:** 29 December 2026 (WITA, UTC+08:00) · main [`7344f07`](https://github.com/kouzerumatsukite/esp-overture-little-fox-project/commit/7344f07262e00087f22d61c1178f318b72dba16a)

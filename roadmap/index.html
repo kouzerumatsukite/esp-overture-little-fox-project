@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peek! · Polish roadmap</title>
+<link rel="icon" href="../site/fox.svg">
+<link rel="stylesheet" href="roadmap.css">
+<script defer src="roadmap.js"></script>
+</head>
+<body><main>
+<p id="problem">Open the <a href="https://github.com/kouzerumatsukite/esp-overture-little-fox-project/blob/main/docs/peek-polish.md">text checklist</a> if the interactive version cannot load.</p>
+<header><a class="badge" href="../"><img src="../site/fox.svg" alt="">THE LITTLE FOX SHOW</a><button id="save" disabled>↓ Save checklist</button></header>
+<div class="heading"><div><h1><span>Peek!</span> Polish roadmap</h1><p>The Telltale Tail &nbsp;·&nbsp; v3 &nbsp;·&nbsp; 7 scenes in 56 seconds</p></div><div class="meter"><div class="status"><span>Core tasks</span><span id="count" aria-live="polite"></span></div><div class="track" id="track"></div></div></div>
+<div class="layout"><section class="screen" aria-label="Review player">
+<div class="viewer" id="player">
+<div class="meta"><span id="scene"></span><span id="range"></span></div>
+<video id="v" controls playsinline preload="auto" aria-label="Peek v3 Studio preview" poster="../site/peek.webp"></video>
+<div class="controls"><button id="watch" class="primary">▶︎ Play scene</button><button id="watch2" class="primary" hidden>▶︎ High-five</button><button class="sub" id="full">Full show</button></div>
+<div id="err" role="status"></div></div>
+<details id="baseline"><summary>What v3 already passed</summary>
+<p>Record v3 performance before editing if you want to compare firmware costs.</p><p>All seven scenes ran on the 128×48 color host. Thirteen sampled frames matched after reopening the Studio export. The ST7735 color build was 975,544 bytes (about 953 KiB).</p>
+<p>This video is a 16 fps Studio export with sound. OLED and ILI9341 playback, firmware profiling and physical panel checks are still open.</p>
+<p>Times start at the beginning of the show. In Studio’s Scene tab subtract the scene start. For example, 00:28.75 is 4.75 seconds into <b>alibi</b>.</p></details>
+</section>
+<section class="board" aria-label="Checklist">
+<nav id="nav" aria-label="Passes"></nav>
+<h2 id="group" class="title"></h2>
+<div id="list"></div><div class="notes"><button id="next" disabled>Next open task →</button><span id="notice" role="status">Check a box after replaying.</span></div>
+</section></div>
+<footer><a href="../">← Home</a><a href="https://github.com/kouzerumatsukite/esp-overture-little-fox-project/blob/main/docs/peek-polish.md">Text checklist</a><a href="https://github.com/kouzerumatsukite/esp-overture-little-fox-project/blob/main/ROADMAP.md">Player roadmap</a><span id="local">Notes and checks stay in this browser. Save a copy to keep them.</span></footer>
+</main>
+</body></html>

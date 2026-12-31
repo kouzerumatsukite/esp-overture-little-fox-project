@@ -1,0 +1,9 @@
+{
+  "name": "Overture for a Small Fox · SSD1306",
+  "version": "OLED",
+  "new_install_prompt_erase": true,
+  "builds": [{
+    "chipFamily": "ESP8266",
+    "parts": [{ "path": "../ready-to-flash/overture-demo.bin", "offset": 0 }]
+  }]
+}

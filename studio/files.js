@@ -86,6 +86,8 @@ const CUTIE=[/CutieDot.*(trot|walk)/,/CutieDot.*(wag|nod|breath|idle)/].map(r=>(
 const home=()=>window.OVERTURE_PROJECT&&window.LIVE_DATA?adoptProject(OVERTURE_PROJECT):walk();$('overture').onclick=()=>{change(()=>{J=home();here.rig=here.map=here.scene=null;relink()});$('dopen').close();setTab('show');say('Opened '+J.name)};
 // ---- Start ----
 (async()=>{const SCENE=window.STUDIO_TILES.map(q=>({...q,id:'t:'+q.id,who:q.group,k:TK}));await Promise.all([...window.RIG_PARTS.map(q=>addPart({...q,k:DOT})),...SCENE.map(q=>addPart(q).then(p=>{if(!p.whole)p.pv=[p.w/2,p.h]}))]);order.splice(0,order.length,...window.RIG_PARTS.map(q=>q.id),...SCENE.map(q=>q.id));
+ // A show built from a Studio file can include its own pictures. Load them before adoptRig checks the layer references.
+ if(window.OVERTURE_PROJECT&&window.LIVE_DATA)await wake(OVERTURE_PROJECT.own);
  let d=null,note='';const hot=window.claude&&window.claude.hot;try{d=(hot&&hot.data)||JSON.parse(localStorage.getItem('fox-studio-draft')||'null')}catch(e){}J=home();
  try{if(d&&d.rigs){await wake(d.own);J=adoptProject(d);dirty=true;note='Your last draft is back'}else{const o=JSON.parse(localStorage.getItem('fox-rig-draft')||'null');if(o&&o.rig&&o.rig.layers&&o.rig.layers.length){await wake(o.own);const n=adoptRig(o.rig);J.rigs.unshift(n);here.rig=n.id;note='Your last rig is here, too'}}}catch(e){J=home()}
  relink();setTab(Tabs[location.hash.slice(1)]?location.hash.slice(1):d&&d.tab||'show');if(note)say(note);if(hot&&hot.snapshot)hot.snapshot(()=>({...J,own:own(),tab}));document.body.dataset.ready='1';

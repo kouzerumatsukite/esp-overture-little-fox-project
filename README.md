@@ -1,12 +1,14 @@
 # Overture for a Small Fox
 
+[Home](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/) · [Scene editor](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/studio/#scene) · [Web flasher](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/flasher/) · [Peek! roadmap](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/roadmap/) · [Player roadmap](ROADMAP.md) · [About](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/#about)
+
 **TLFS — The Little Fox Show** is the movie engine, Studio, player and shared asset format family. *Overture for a Small Fox* is its first show. ESP8266/ESP32 describe hardware targets, not the format namespace.
 
 New project exports use `.tlfs.json`; existing `.fox.json` projects remain readable. The draft playback formats are `.tlfsmovie` (TLFM), `.tlfsref` (TLFR), `.tlfslib` (TLFL) and headerless `.tlfsobj` shared objects. Re-export old draft binary packages and libraries from editable sources; renaming alone is not sufficient. Tracker `.esptm` and `.esptb` are unchanged.
 
 The beginning of a game that does not exist yet, for an **ESP8266** and a small **OLED**. Three minutes, sixteen voices of music, one small golden fox who follows a tune into a dark wood.
 
-**[▶ Play it in your browser](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/)**, with the original art, and change anything you like in the TLFS Studio.
+**[Play Overture in Studio](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/studio/#show)** or [watch Peek! on the homepage](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/#shows).
 
 ![Stills from the demo](docs/stills.png)
 
@@ -22,6 +24,8 @@ Direction by [Kouzy](https://github.com/kouzerumatsukite). Art by ChatGPT. Music
 ![The demo on Kouzy's breadboard: "This game is so pretty!" and "HELLO...?" on a small yellow and blue OLED](docs/real-board.jpg)
 
 ## Try it
+
+The [browser flasher](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/flasher/) installs the ESP8266 build for the SSD1306 OLED. Use a USB data cable and desktop Chrome or Edge with Web Serial. Back up your board first. You can also install the same image with esptool.
 
 Flash [`ready-to-flash/overture-demo.bin`](ready-to-flash) at address 0:
 
@@ -120,7 +124,7 @@ The next major milestone is to separate the firmware from its movie data, so TLF
 
 ## Help with it
 
-Want to animate a fox without any code, or change the demo itself? Open the [TLFS Studio](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/) in your browser, or [`studio/index.html`](studio) from a copy of this repository. The **TLFS Studio** plays and edits the whole demo, and has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
+Want to animate a fox without any code, or change the demo itself? Open the [TLFS Studio](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/studio/) in your browser, or [`studio/index.html`](studio) from a copy of this repository. The **TLFS Studio** plays and edits the whole demo, and has a rig studio for poses, a tile studio for maps, and a scene studio that puts them together with a timeline, a camera and triggers for your code, for OLEDs and for TFTs.
 
 [`workshop/README.md`](workshop/README.md) has the state of things, open jobs for coders, writers and artists, and the tools for testing.
 

@@ -1,11 +1,135 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Overture for a Small Fox</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="A small golden fox follows a tune into a dark wood. A demo for a bare ESP8266 and a tiny OLED, playable and editable in the browser.">
-<meta property="og:type" content="website"><meta property="og:title" content="Overture for a Small Fox"><meta property="og:description" content="A small golden fox follows a tune into a dark wood. A demo for a bare ESP8266 and a tiny OLED, playable and editable in the browser.">
-<meta property="og:url" content="https://kouzerumatsukite.github.io/esp-overture-little-fox-project/"><meta property="og:image" content="https://kouzerumatsukite.github.io/esp-overture-little-fox-project/docs/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffb347">
-<!-- The front page of the GitHub Pages site: straight on to the studio, which plays the demo. -->
-<script>location.replace('studio/index.html'+(location.hash||'#show'))</script><noscript><meta http-equiv="refresh" content="0;url=studio/index.html"></noscript>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1d0b23;color:#fdeed6;font:18px/1.5 system-ui,sans-serif}a{color:#ffb347}</style></head>
-<body><p><a href="studio/index.html#show">Overture for a Small Fox</a></p></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Little Fox Show · TLFS</title>
+  <meta name="description" content="Watch Kouzy and CutieDot in Peek! and Overture for a Small Fox. Animate a scene in TLFS Studio or play the show on an ESP8266.">
+  <meta name="theme-color" content="#100f27">
+  <meta property="og:title" content="The Little Fox Show">
+  <meta property="og:description" content="Two foxes, a tiny screen and a pocket orchestra. Watch the shows, edit a scene or flash your ESP8266.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://kouzerumatsukite.github.io/esp-overture-little-fox-project/">
+  <meta property="og:image" content="https://kouzerumatsukite.github.io/esp-overture-little-fox-project/site/twilight.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="site/fox.svg">
+  <link rel="stylesheet" href="site/home.css">
+  <script>
+    // Bookmarks from when this page opened Studio directly.
+    if (['#show', '#scene', '#tiles', '#rig'].includes(location.hash)) {
+      location.replace('studio/index.html' + location.search + location.hash);
+    }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="./" aria-label="The Little Fox Show home"><img src="site/fox.svg" alt="">TLFS</a>
+      <nav aria-label="Main">
+        <a href="#shows">Shows</a>
+        <a href="studio/#scene">Studio</a>
+        <a href="flasher/">Flasher</a>
+        <a href="roadmap/">Roadmap</a>
+        <a href="#about">About</a>
+      </nav>
+      <a class="repo" href="https://github.com/kouzerumatsukite/esp-overture-little-fox-project" aria-label="GitHub repository">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1a11.3 11.3 0 0 0-3.6 22c.57.1.78-.25.78-.55v-2.1c-3.15.69-3.82-1.34-3.82-1.34-.51-1.32-1.26-1.67-1.26-1.67-1.03-.7.08-.69.08-.69 1.14.08 1.74 1.17 1.74 1.17 1.01 1.74 2.66 1.24 3.31.95.1-.73.4-1.23.72-1.52-2.51-.29-5.15-1.26-5.15-5.61 0-1.24.44-2.25 1.17-3.04-.11-.28-.5-1.44.11-3 0 0 .95-.3 3.11 1.16A10.9 10.9 0 0 1 12 6.38c.96 0 1.91.13 2.82.38 2.16-1.46 3.11-1.16 3.11-1.16.61 1.56.22 2.72.11 3 .73.79 1.17 1.8 1.17 3.04 0 4.36-2.65 5.32-5.17 5.6.41.35.77 1.04.77 2.11v3.1c0 .31.2.66.78.55A11.3 11.3 0 0 0 12 1Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="wrap">
+        <div class="intro">
+          <h1 id="title"><img src="site/title.svg" alt="The Little Fox Show" width="720" height="270"></h1>
+          <p>Two foxes, a tiny screen and a whole orchestra on an ESP8266.</p>
+          <div class="actions">
+            <a class="button primary" href="site/peek.mp4" data-watch><span class="play"></span> Watch Peek!</a>
+            <a class="button" href="studio/#scene">Open Studio <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="wrap">
+      <section class="links" aria-label="Project tools">
+        <a class="tile" href="studio/#scene">
+          <svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+            <path fill="#b86164" d="M3 13h26v16H3z"/><path fill="#ffb262" d="M3 11h26v16H3z"/>
+            <path fill="#512745" d="M5 16h22v9H5z"/><path fill="#ffe79e" d="M13 17h2v1h2v1h2v1h2v1h-2v1h-2v1h-2v1h-2z"/>
+            <path fill="#ffce84" d="M2 8h5V7h4V6h4V5h4V4h4V3h4v5h-4v1h-4v1h-4v1h-4v1H7v1H2z"/>
+            <path fill="#743448" d="M6 7h3v2h2v3H8v-2H6zm9-2h3v2h2v3h-3V8h-2zm8-2h3v2h2v3h-3V6h-2z"/>
+          </svg>
+          <div><h2>Scene editor</h2><p>Pose the foxes and time each shot.</p></div>
+        </a>
+        <a class="tile" href="flasher/">
+          <svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+            <path fill="#a5e2ed" d="M3 7h26v3H3zm0 6h26v3H3zm0 6h26v3H3zm0 6h26v3H3z"/>
+            <path fill="#2b868b" d="M6 3h20v26H6z"/><path fill="#64e2cc" d="M6 2h20v25H6z"/><path fill="#255064" d="M8 4h16v21H8z"/>
+            <path fill="#fff5c2" d="M16 6h4v2h-1v2h-1v2h-1v1h5v2h-2v2h-2v2h-2v2h-2v2h-2v-2h1v-2h1v-3h-4v-2h1v-2h2v-2h1V8h2z"/>
+          </svg>
+          <div><h2>Web flasher</h2><p>Install Overture on an ESP8266.</p></div>
+        </a>
+        <a class="tile" href="roadmap/">
+          <svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+            <path fill="#9970c8" d="M2 11h4V9h6v2h8V9h5V7h5v19h-5v2h-5v2h-4v-1h-6v-2H6v2H2z"/>
+            <path fill="#e7b9fa" d="M2 9h4V7h5v17H6v2H2zM20 9h5V7h5v16h-5v2h-5z"/>
+            <path fill="#c58de2" d="M11 7h4v2h5v17h-5v-2h-4z"/>
+            <path fill="#623b86" d="M4 20h3v2H4zm4-3h3v2H8zm5 0h3v2h-3zm4 2h3v2h-3zm5-2h2v2h-2z"/>
+            <path fill="#fa799c" d="M19 2h7v2h2v7h-2v2h-2v2h-3v-2h-2v-2h-2V4h2z"/><path fill="#fff5d4" d="M21 5h3v4h-3z"/>
+          </svg>
+          <div><h2>Polish roadmap</h2><p>Replay a scene and track its edits.</p></div>
+        </a>
+      </section>
+      <section id="shows" class="section">
+        <h2>Watch the shows</h2>
+        <div class="shows">
+          <a class="film" href="site/peek.mp4" data-watch>
+            <img src="site/peek.webp" width="480" height="240" alt="Kouzy and CutieDot meet a firefly">
+            <h3>Peek! <span>56 sec</span></h3>
+            <p>Can Kouzy hide that fluffy tail from CutieDot?</p>
+          </a>
+          <a class="film" href="studio/#show">
+            <img loading="lazy" src="docs/preview.jpg" alt="Kouzy reaches for a golden note">
+            <h3>Overture for a Small Fox <span>3 min</span></h3>
+            <p>Follow a tune into the dark woods. Play the original in Studio.</p>
+          </a>
+        </div>
+      </section>
+      <section id="about" class="section">
+        <h2>About the project</h2>
+        <p>TLFS is an animation studio and a movie player for tiny displays. Kouzy and CutieDot perform to tracker music on a bare ESP8266. You can watch and edit their shows in a browser without a board.</p>
+        <p>Directed by <a href="https://github.com/kouzerumatsukite">Kouzy</a>, with art by ChatGPT and music by Claude. The scores were made in <a href="https://github.com/kouzerumatsukite/esp32-macro-tracker">ESP32 Macro Tracker</a>.</p>
+        <div class="more">
+          <a href="studio/#rig">Rig editor</a><a href="studio/#tiles">Tile editor</a>
+          <a href="studio/projects/peek.tlfs.json" download>Download Peek! project</a>
+          <a href="https://github.com/kouzerumatsukite/esp-overture-little-fox-project/tree/main/studio">Studio guide</a>
+          <a href="https://github.com/kouzerumatsukite/esp-overture-little-fox-project/blob/main/ROADMAP.md">Player roadmap</a>
+          <a href="https://github.com/kouzerumatsukite/esp-overture-little-fox-project/blob/main/CREDITS.md">Credits</a>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog aria-labelledby="movie-title">
+    <div class="movie-bar"><h2 id="movie-title">Peek! • The Telltale Tail</h2><button aria-label="Close preview" type="button">×</button></div>
+    <video controls playsinline preload="none" poster="site/peek.webp" src="site/peek.mp4"></video>
+    <div class="more"><a href="site/peek.mp4" download>Download MP4</a><a href="roadmap/">Review scenes →</a></div>
+  </dialog>
+  <script>
+    const modal = document.querySelector('dialog');
+    const film = modal.querySelector('video');
+    if (modal.showModal) {
+      for (const link of document.querySelectorAll('[data-watch]')) {
+        link.addEventListener('click', event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          modal.showModal();
+          film.play().catch(() => film.focus());
+        });
+      }
+      modal.querySelector('button').onclick = () => modal.close();
+      modal.onclose = () => film.pause();
+    }
+  </script>
+</body>
+</html>
