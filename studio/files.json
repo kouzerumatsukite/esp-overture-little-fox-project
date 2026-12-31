@@ -1,6 +1,7 @@
 [
  "projects/little-walk.fox.json",
  "projects/peek.tlfs.json",
+ "rigs/bush-flies-off.rig.json",
  "rigs/cutiedot-giggles.rig.json",
  "rigs/cutiedot-jumps.rig.json",
  "rigs/cutiedot-runs-away.rig.json",
@@ -11,17 +12,19 @@
  "rigs/cutiedot-waves.rig.json",
  "rigs/firefly-bay.rig.json",
  "rigs/firefly-sneeze.rig.json",
+ "rigs/flower-bush.rig.json",
  "rigs/golden-firefly.rig.json",
  "rigs/high-five-and-bow.rig.json",
  "rigs/kouzy-adjusts-glasses.rig.json",
  "rigs/kouzy-blushes.rig.json",
  "rigs/kouzy-catches-glasses.rig.json",
+ "rigs/kouzy-caught.rig.json",
  "rigs/kouzy-peeks.rig.json",
  "rigs/kouzy-runs-away.rig.json",
  "rigs/kouzy-runs.rig.json",
+ "rigs/kouzy-sneaks.rig.json",
  "rigs/kouzy-trots.rig.json",
  "rigs/kouzy-wags-and-nods.rig.json",
  "rigs/kouzy-walks-downhill.rig.json",
- "rigs/kouzy-walks-uphill.rig.json",
- "rigs/walking-bush.rig.json"
+ "rigs/kouzy-walks-uphill.rig.json"
 ]
