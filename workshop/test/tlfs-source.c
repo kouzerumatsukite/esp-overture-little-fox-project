@@ -37,6 +37,8 @@ int main(int argc, char **argv) {
   assert(tlfs_source_probe(&s,TLFS_LAYOUT_PACK_MAX,scratch,&info)==TLFS_SOURCE_IO);
   tf.fail_at=UINT32_MAX; tf.flip_at=0;
   assert(tlfs_source_probe(&s,TLFS_LAYOUT_PACK_MAX,scratch,&info)==TLFS_SOURCE_HEADER);
+  tf.flip_at=68; // first required directory entry marked optional
+  assert(tlfs_source_probe(&s,TLFS_LAYOUT_PACK_MAX,scratch,&info)==TLFS_SOURCE_DIRECTORY);
   tf.flip_at=52;
   assert(tlfs_source_probe(&s,TLFS_LAYOUT_PACK_MAX,scratch,&info)==TLFS_SOURCE_CHECKSUM);
   tf.flip_at=UINT32_MAX;

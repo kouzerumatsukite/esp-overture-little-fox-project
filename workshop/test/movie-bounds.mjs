@@ -48,6 +48,16 @@ try {
   reject('unsupported-optional-features', b => put(b, 0, 8, 0xdeadbeef), 'its header is broken');
   for (const [tag, first, last] of [['SCEN',23,23], ['PLAY',7,7], ['ROLE',3,3], ['META',7,15], ['TIME',5,7], ['STRY',12,15]])
     for (let i = first; i <= last; i++) reject(`reserved-${tag}-${i}`, field(tag, i, 0xdeadbeef));
+  reject('optional-META', b => put(b, section(b, 'META').e, 1, 0), 'list of sections');
+  reject('required-CUES', b => put(b, section(b, 'CUES').e, 1, 1), 'list of sections');
+  reject('title-padding', b => change(b, 'META', s => {
+    put(b, s.table, 1, 1);
+    put(b, word(b, s.table), 0, 0x00420041);
+  }));
+  reject('title-early-nul', b => change(b, 'META', s => {
+    put(b, s.table, 1, 2);
+    put(b, word(b, s.table), 0, 0x00000041);
+  }));
   reject('old-draft-magic', b => put(b, 0, 0, 0x564d5345), 'it is no movie');
   reject('past-eof', b => put(b, 64, 2, 0xfffffffc), 'list of sections');
   reject('overflow-span', b => put(b, 64, 3, 0xfffffffc), 'list of sections');

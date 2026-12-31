@@ -25,6 +25,18 @@ reject(x => { x.show.scenes[0].cam = Array(256).fill(x.show.scenes[0].cam[0]); }
 reject(x => { x.show.scenes[0].items = [{key: Array(65536).fill([0])}]; }, /scene 1.*item 1.*keys/);
 reject(x => { x.show.played[0].fires = Array(65536).fill([0]); }, /play record 1 fires/);
 reject(x => { x.art.arts.push({name:'oversize-test',w:512,h:512,frames:1,boxes:[0,512<<16,512<<16],data:{hex:'ab'.repeat(262144)}}); }, /package is .*target cache limit/);
+reject(x => { x.show.story.says[0][7] = bytesToWords([200,0]); }, /dialogue record 1.*text range/);
+reject(x => { x.show.story.says[0][5] &= ~256; x.show.story.says[0][7] = bytesToWords([9,0]); }, /dialogue record 1.*text range/);
+reject(x => { x.show.scenes[0].zoom = 0; }, /scene 1.*zoom/);
+reject(x => { x.show.scenes[0].cam[0][3] = 0; }, /scene 1.*camera key 1 scale/);
+reject(x => { x.show.scenes[0].cam[0][1] = 5000 * 256; }, /scene 1.*camera key 1 x/);
+reject(x => { const k = x.show.scenes[0].cam[0]; x.show.scenes[0].cam = [[...k],[...k]]; x.show.scenes[0].cam[0][0] = 1; x.show.scenes[0].cam[1][0] = 0; }, /scene 1.*camera key.*order/);
+reject(x => { x.show.scenes[0].items[0].key[0][7] = 6; }, /scene 1.*item 1.*easing/);
+reject(x => { x.show.scenes[0].items[0].kind = 99; }, /scene 1.*item 1.*kind/);
+reject(x => { x.show.played[0].scene = 99; }, /play record 1 scene/);
+reject(x => { x.art.beats.ms[1] = x.art.beats.ms[0]; }, /beat 1.*increasing/);
+reject(x => { x.show.story.walk[1][0] = x.show.story.walk[0][0]; }, /story walk.*order/);
+reject(x => { x.show.sounds.cues[0][1] = 65535; }, /sound cue 1 bank macro/);
 // Boundary: exactly 256 bytes + NUL is accepted at export.
 const x = fresh(); x.show.story.says[0][7] = bytesToWords([...Array(256).fill(65), 0]);
 assert.ok(packMovie(x).length <= LIMITS.packBytes);

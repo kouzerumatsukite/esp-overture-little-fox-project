@@ -66,6 +66,7 @@ TlfsSourceResult tlfs_source_probe(const TlfsSource *s, uint32_t max_bytes,
     if (k==sizeof known/sizeof *known) {
       if (flags) return TLFS_SOURCE_DIRECTORY;
     } else {
+      if (flags != (k != 10u)) return TLFS_SOURCE_DIRECTORY; // known required tags, CUES optional
       seen |= 1u<<k;
       if (!read_exact(s,off,p,PREFIX)) return TLFS_SOURCE_IO;
       if (le(p)!=1u || le(p+4)!=known[k].stride || le(p+8)!=records ||

@@ -41,6 +41,7 @@ static uint32_t find(const File *f, uint32_t tag, uint32_t stride, Sec *s) {
   for (uint32_t i = 0; i < f->sections; ++i) {
     const uint32_t e = MOVIE_HEADER_BYTES + i * MOVIE_DIR_STRIDE;
     if (word_at(f, e) != tag) continue;
+    if (word_at(f, e + 4u) != (tag != MOVIE_TAG('C','U','E','S'))) return MOVIE_BAD_DIRECTORY;
     s->start = word_at(f, e + 8u); s->end = s->start + word_at(f, e + 12u);
     if (word_at(f, s->start) != 1u || word_at(f, s->start + 4u) != stride) return MOVIE_BAD_SECTION;
     s->count = word_at(f, s->start + 8u); s->stride = stride; s->table = word_at(f, s->start + 12u);
@@ -229,8 +230,13 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   const uint32_t *m = rec(&f, &meta, 0);
   for (uint32_t i = 7; i < 16; ++i) if (m[i]) return MOVIE_BAD_RECORD;
   if (m[1] > 80u || !inside(&meta, m[0], (m[1] + 4u) / 4u, 4u) || m[3] > 3u || !inside(&meta, m[5], m[6], 4u)) return MOVIE_BAD_RECORD;
-  if (!m[2] || m[2] > MOVIE_MS_MAX || m[2] != w[11] || !valid_text(&f, &meta, m[0], 32, 126) ||
-      packed_byte(at(&f, m[0]), m[1]) != 0) return MOVIE_BAD_RECORD;
+  if (!m[2] || m[2] > MOVIE_MS_MAX || m[2] != w[11]) return MOVIE_BAD_RECORD;
+  // META declares the exact ASCII length, including no early NUL. The final
+  // word's unused bytes must be zero, not invisible extension data.
+  for (uint32_t i = 0; i < ((m[1] + 4u) & ~3u); ++i) {
+    const uint32_t c = packed_byte(at(&f, m[0]), i);
+    if (i < m[1] ? (c < 32u || c > 126u) : c != 0u) return MOVIE_BAD_RECORD;
+  }
   const uint32_t *beat_words = at(&f, t[2]);
   if (t[1] > 32u) return MOVIE_BAD_RECORD;
   for (uint32_t i = 1; i <= t[0]; ++i) if (packed_half(beat_words, i) <= packed_half(beat_words, i-1u)) return MOVIE_BAD_RECORD;

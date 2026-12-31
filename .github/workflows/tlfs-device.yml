@@ -6,9 +6,9 @@ name: TLFS device loader (R4)
 on:
   push:
     branches: [main]
-    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**']
+    paths: ['loader/**', 'engine/tlfs-*', 'engine/movie.c', 'engine/movie-validate.h', 'studio/export-movie.mjs', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml', '.github/workflows/prepare-tools.yml', '.github/actions/restore-tlfs-tools/**', 'workshop/ci/**']
   pull_request:
-    paths: ['loader/**', 'engine/tlfs-*', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**']
+    paths: ['loader/**', 'engine/tlfs-*', 'engine/movie.c', 'engine/movie-validate.h', 'studio/export-movie.mjs', 'player/boot.c', 'player/board.h', 'player/player.ld', '.github/workflows/tlfs-device.yml', '.github/workflows/prepare-tools.yml', '.github/actions/restore-tlfs-tools/**', 'workshop/ci/**']
   workflow_dispatch:
 
 permissions:
@@ -214,7 +214,7 @@ jobs:
     name: Read-only integrated player (${{ matrix.screen }})
     runs-on: ubuntu-24.04
     needs: [tools, pc]
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -265,7 +265,18 @@ jobs:
               ./provision --out "$name" --firmware "$fw" "$@"
             fi
             before=$(sha256sum "$name-flash.bin")
-            espemu/build/esp8266emu --flash "$name-flash.bin" --flash-out "$name-after.bin" --no-stdin --speed 0 --max-seconds 18 --uart-log "$name-uart.txt" "${panel[@]}" > /dev/null 2> "$name-emulator.log"
+            seconds=18
+            # A single full show per panel; other boot/fallback cases stay short.
+            if [ "$name" = ready ]; then
+              duration=$(node -e 'const b=require("fs").readFileSync(process.argv[1]); console.log(b.readUInt32LE(44))' "$show")
+              seconds=$(( (duration+999)/1000 + 12 ))
+            fi
+            espemu/build/esp8266emu --flash "$name-flash.bin" --flash-out "$name-after.bin" --no-stdin --speed 0 --max-seconds "$seconds" --uart-log "$name-uart.txt" "${panel[@]}" > /dev/null 2> "$name-emulator.log"
+            if [ "$name" = ready ]; then
+              # Reports every 2.75 s: insist that playback reaches within
+              # four seconds of the end, rather than just rendering scene 0.
+              awk -v end="$((duration/1000-4))" '$2=="s" && $3=="pictures" && $1 ~ /^[0-9]+$/ && $1>=end && $4+0>0 {ok=1} END {exit !ok}' "$name-uart.txt"
+            fi
             test "$(sha256sum "$name-flash.bin")" = "$before"
             test ! -e "$name-after.bin"
             grep -F "$want" "$name-uart.txt"
