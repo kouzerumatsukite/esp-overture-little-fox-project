@@ -4,7 +4,7 @@
 
 [Replay scenes and keep review notes](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/roadmap/) or [open the scene editor](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/studio/#scene).
 
-**Next: carry the light across cuts, then the playback checks.** The scenery moves already, and the foxes react. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
+**Next: the playback checks, on a real board where possible.** The scenery moves already, and the foxes react. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
 
 For new character artwork, start with the asset inventory and hiding kit in section 6. If you plan to compare firmware performance, record the v3 measurements in section 4 before editing.
 
@@ -36,8 +36,8 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
 
 - [x] **Carry the chase into the catch** · `tiptoe → slip` · 00:14–00:18
   Try matching Kouzy’s last running step to his first wobble onstage. The iris should clear before the glasses start slipping. Watch twice at normal speed to check for a jump in his position. Done: the iris opens on an empty stage, he comes running in with the scared face, skids and wobbles, and that is what shakes the glasses loose.
-- [ ] **Carry the light across cuts** · `alibi → cheeks → tail` · 00:30–00:42
-  Track the firefly through the cuts at 00:32 and 00:40. Match the exit and entry heights and direction, or give it a visible turn. The viewer should find the same light immediately after each transition.
+- [x] **Carry the light across cuts** · `alibi → cheeks → tail` · 00:30–00:42
+  Track the firefly through the cuts at 00:32 and 00:40. Match the exit and entry heights and direction, or give it a visible turn. The viewer should find the same light immediately after each transition. Done: the firefly stays in view at the same spot through both cuts, flying on to the bay and leading CutieDot into the garden, and her glow shows at 128×48 too.
 - [x] **Time the footsteps** · `tiptoe` · 00:08–00:16
   Place a few soft taps on visible bridge contacts. Leave CutieDot’s jump silent until landing. Listen with the tracker playing and check for a stray step after the cut. Done: both foxes step once per beat, with **Tip** and **Toe** on each step until CutieDot stops at 00:11.5. The bush pops off on the beat at 00:13, and her landing has the next sound.
 - [x] **Punctuate the sneeze and high-five** · `alibi + encore` · 00:29–00:31, 00:49–00:51

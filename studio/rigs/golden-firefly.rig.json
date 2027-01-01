@@ -12,6 +12,18 @@
    "parent": null
   },
   {
+   "id": "far",
+   "name": "Shine around her",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "near",
+   "name": "Shine close to her",
+   "smooth": true,
+   "parent": null
+  },
+  {
    "id": "wings",
    "name": "Wingbeat",
    "smooth": true,
@@ -29,6 +41,24 @@
      "sx": 2.35,
      "sy": 2.35,
      "o": 0.83
+    },
+    "far": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.4,
+     "sy": 2.4,
+     "o": 0.23
+    },
+    "near": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 1.6,
+     "sy": 1.6,
+     "o": 0.38
     },
     "wings": {
      "img": "own-peek-flutter",
@@ -52,6 +82,24 @@
      "sx": 2.55,
      "sy": 2.55,
      "o": 0.83
+    },
+    "far": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.44,
+     "sy": 2.44,
+     "o": 0.23
+    },
+    "near": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 1.62,
+     "sy": 1.62,
+     "o": 0.39
     },
     "wings": {
      "img": "own-peek-firefly",
@@ -76,6 +124,24 @@
      "sy": 2.9,
      "o": 0.83
     },
+    "far": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.52,
+     "sy": 2.52,
+     "o": 0.24
+    },
+    "near": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 1.68,
+     "sy": 1.68,
+     "o": 0.4
+    },
     "wings": {
      "img": "own-peek-flutter",
      "x": 217,
@@ -98,6 +164,24 @@
      "sx": 3.15,
      "sy": 3.15,
      "o": 0.83
+    },
+    "far": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.61,
+     "sy": 2.61,
+     "o": 0.26
+    },
+    "near": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 1.73,
+     "sy": 1.73,
+     "o": 0.41
     },
     "wings": {
      "img": "own-peek-firefly",
@@ -122,6 +206,24 @@
      "sy": 3.3,
      "o": 0.83
     },
+    "far": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.65,
+     "sy": 2.65,
+     "o": 0.26
+    },
+    "near": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 1.75,
+     "sy": 1.75,
+     "o": 0.42
+    },
     "wings": {
      "img": "own-peek-flutter",
      "x": 217,
@@ -144,6 +246,24 @@
      "sx": 3.15,
      "sy": 3.15,
      "o": 0.83
+    },
+    "far": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.61,
+     "sy": 2.61,
+     "o": 0.26
+    },
+    "near": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 1.73,
+     "sy": 1.73,
+     "o": 0.41
     },
     "wings": {
      "img": "own-peek-firefly",
@@ -168,6 +288,24 @@
      "sy": 2.8,
      "o": 0.83
     },
+    "far": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.52,
+     "sy": 2.52,
+     "o": 0.25
+    },
+    "near": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 1.68,
+     "sy": 1.68,
+     "o": 0.4
+    },
     "wings": {
      "img": "own-peek-flutter",
      "x": 217,
@@ -190,6 +328,24 @@
      "sx": 2.55,
      "sy": 2.55,
      "o": 0.83
+    },
+    "far": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 2.44,
+     "sy": 2.44,
+     "o": 0.23
+    },
+    "near": {
+     "img": "own-peek-shine",
+     "x": 217,
+     "y": 216,
+     "r": 0,
+     "sx": 1.62,
+     "sy": 1.62,
+     "o": 0.39
     },
     "wings": {
      "img": "own-peek-firefly",
@@ -242,6 +398,18 @@
    ],
    "k": 3,
    "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAABHVBMVEVMaXH/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSL/zSJDHJzuAAAAX3RSTlMADwYJAwcLAQIEBQgaFSESDRMYGy8WHyk1EQoODCQdIxAnMisoOkhNYFlEcnxDUZwuPB5KF0JQFC1WNzsmPyA+ODBcajE5Z0FLVU5YbGNwZXiEf4qQjZelq7tidIfKshIuuFYAAAAJcEhZcwAAA+gAAAPoAbV7UmsAAALiSURBVEiJrZbncuJAEIRXYSWtEkqAEDlnMMGBaIOzyRnH93+Mq7V9HK7y2d6rm9/9bfdIqxkB8D+Kf6+fioVdfQ/xvCCwLEJIFBFCLIsZ8KWcRUikIYSSBCGkRYTYLxAsF2koMQ73Wg4jYYYV+L8eL9ISwwU0P0VFIhTl1wIcI9Hi5yb4eBoynEZFXPqxoijKse6KUBrHQPozk1e95GiUT1fqhiybpiwbdUX3UZojfULgOJDh/D7dbZghT1dVVbXrCZmGW/f5OQbiWB8BFkEmQLkUw6yq4XY04fUmou2wWjUNxUUFGIjYDwAvIBrr3XJIDSbiJ1bv4qJnncQTQTUkuzFBo30LXmBpicN6Tzgat2L22WUyeXlmx6x4NOzBBCfR+6F4VoSOH+uD3oNYs3V6XczlitenrWbswBvEhN+B4p9Qr4E0n4L1lp3s5FI36bu79E0q10naFiYUn7YfimdFiaN0IxT2WnblMJUu3Q6y2cFtKZ06rNiWNxwydIqTdhbvBm5TjR7YlWLtqNHPjCaTUabfOKoVK/ZBVDXd+xa8gCA2qAbjseRhrZTNXA3H+fx4eJXJlmqHyVg8WMUWcAewohSIKKaasJqd1FH24Tw/LcznhWn+/CF7lOo0rYRqKpHALpPA0ozmqofC8Vgrl25kzh8Ls8VqtZgVHs8zjXSuFYuHQ3WXxtCs8DuR49cNT/vEPk2V+lf5wtNyXS6vl0+F/FW/lDq1T9oeQ/c775neWjiWu1Hr7PrmNjOczpblzXa7KS9n02Hm9ub6zIp25eNdE2+AIquJ3mUxPRiNC4v15uX+/mWzXhTGo0G6eNlLqLKyB4gSh3v2XiRzd9lJfr4qb++fn++35dU8P8ne5ZIXXtw1J4n/CiDSSIi8aYfksQLSFweIrwZPfPkEwusNSD8gQPyJAtIhAIjHDCAdZIB4VALiYQxIxz0gXiiAeGUB4qUIyNcu+WJ/Q4h+HXbQz39OvqtfCdW3eaQhzrwAAAAASUVORK5CYII="
+  },
+  {
+   "id": "own-peek-shine",
+   "name": "Firefly • Shine",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    24,
+    24
+   ],
+   "k": 3,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA4ElEQVR42u2awRGEMAwDscqhqiuNqmiH+zLMAYGLjGycHy+vEiUzWLaBtJb5s6y/bZyMUccYsM3FO4gyb+jeYuxp8H+FQAn+Tg1TAb97GlCFb60NVfhWBijDt7BAHf6MCUPwhQi7f8SGKPB7jHksFGH3f7Hmu8QhBUSyz9ZGZaES8HYBFvECl4VKQE8BrI6Z109/WagElABi69uja1cWkhEQyUZr1lwWinAKW0YwcivPvCDnK6R4CntMYEagHlET2DkuOyeDRxjNDPlMLWa9umnwHg3oXeN9owZphj1Uxm2+TTFxI+wq/YAAAAAASUVORK5CYII="
   }
  ]
 }
