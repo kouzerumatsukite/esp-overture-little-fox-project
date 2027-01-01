@@ -37,9 +37,9 @@ In **Scene**, choose a scene and scrub the timeline to see how the actions fit t
 | 8 s | `tiptoe` | [Kouzy sneaks in a bush](rigs/kouzy-sneaks.rig.json), one step to every beat, until [he is caught](rigs/kouzy-caught.rig.json) and [the bush flies off](rigs/bush-flies-off.rig.json). [CutieDot copies every step](rigs/cutiedot-sneaks.rig.json), [finds out](rigs/cutiedot-finds-out.rig.json) and [runs after him](rigs/cutiedot-chases.rig.json). The camera moves in for the guilty smile. |
 | 16 s | `slip` | In [Kouzy catches his glasses](rigs/kouzy-catches-glasses.rig.json), select **Loose glasses** to change their flight. |
 | 24 s | `alibi` | Scrub to 4.75 seconds. The [firefly](rigs/golden-firefly.rig.json) has its own path between the foxes’ noses. Move it independently of [the sneeze](rigs/firefly-sneeze.rig.json). |
-| 32 s | `cheeks` | In [Watching the bay](rigs/firefly-bay.rig.json), the foxes turn one at a time before they look at each other. |
+| 32 s | `cheeks` | In [Two by the bay](rigs/two-by-the-bay.rig.json), the foxes turn one at a time before they look at each other. |
 | 40 s | `tail` | Watch the firefly land on **The telltale tail** behind the bush. The tail has its own keys. |
-| 48 s | `encore` | [High five and bow](rigs/high-five-and-bow.rig.json) starts one second after the foxes run onstage. The **Together** layer holds the hug. |
+| 48 s | `encore` | [High five](rigs/high-five.rig.json) starts one second after the foxes run onstage. The **Together** layer holds the hug. |
 
 The [glasses](../sheets/kouzy-catches-glasses.png), [duets](../sheets/peek-duets.png) and [landscapes](../sheets/peek-places.png) come from generated sheets. The bay scene uses the original [seated poses](../sheets/together-sitting.png). The project includes the cutouts, so you can import it on its own.
 
