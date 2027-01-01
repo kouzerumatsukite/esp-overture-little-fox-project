@@ -80,17 +80,33 @@ for (const q of RIG_PARTS) putPart({...q, k: DOT});
 for (const q of STUDIO_TILES) { putPart({...q, id: 't:' + q.id, who: q.group, k: TK}); const p = P['t:' + q.id]; if (!p.whole) p.pv = [p.w / 2, p.h]; }
 function openProject(q) { for (const o of q.own || []) if (o && o.id && !P[o.id]) putPart({...o, mine: true}); J = adoptProject(q); rev++; }
 function slug(n) { return n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-function packScene(want, name) { const s = want ? J.scenes.find(q => slug(q.name) === slug(want)) : J.scenes[0]; if (!s) return {no: J.scenes.map(q => slug(q.name)).join(', ')}; S = s; const o = {fine: 1, grey: !COLOR_ART}, text = sceneC({...s, name}, o); return {text, id: text.match(/static const FoxScene (\\w+)/)[1], s: JSON.parse(JSON.stringify(s)), made: {...o.made, text: '', data: null}, data: o.data, words: s.items.filter(i => i.k === 'text' && !i.off).map(i => i.name), slugs: s.triggers.map(g => slug(g.name))}; }`, box);
+function packScene(want, name, pool) { const s = want ? J.scenes.find(q => slug(q.name) === slug(want)) : J.scenes[0]; if (!s) return {no: J.scenes.map(q => slug(q.name)).join(', ')}; S = s; const o = {fine: 1, grey: !COLOR_ART, pool}, text = sceneC({...s, name}, o); return {text, id: text.match(/static const FoxScene (\\w+)/)[1], s: JSON.parse(JSON.stringify(s)), made: {...o.made, text: '', data: null}, data: o.data, blocks: o.blocks, hist: o.hist, loss: o.loss || 0, words: s.items.filter(i => i.k === 'text' && !i.off).map(i => i.name), slugs: s.triggers.map(g => slug(g.name))}; }`, box);
 
 // ---- What the story asks for ----
+// One scene, packed. A pool: the dots and colours that it shares with other scenes
+function packed(w, pool) {
+  let [name, want] = w.name.replace(/(\.fox)?\.json/, '').split('/'); if (!want && main.scenes.some(q => box.STORY.slug(q.name) === name)) { want = name; name = 'overture'; }   // one of its own scenes, or another project
+  const tries = [path.join(show, 'studio'), path.join(here, 'projects')].flatMap(d => ['.tlfs.json', '.fox.json'].map(ext => path.join(d, name + ext))), file = tries.find(f => fs.existsSync(f)); if (!file) stop(w, `there is no project ${name}.tlfs.json or ${name}.fox.json`);
+  try { if (packed.file !== file) { box.project = JSON.parse(fs.readFileSync(file, 'utf8')); vm.runInContext('openProject(project)', box); packed.file = file; } } catch (e) { stop(w, `${path.basename(file)}: ${e.message}`); }
+  box.pool = pool; const q = vm.runInContext(`packScene(${JSON.stringify(want || '')}, ${JSON.stringify('studio ' + w.name)}, pool)`, box); if (q.no !== undefined) stop(w, `"${name}" has no scene "${want}". It has: ${q.no}`); return q;
+}
+// Scenes that draw the same pictures keep them once. They share 255 colours then, so a pair does it only if that saves enough and the colours of both stay close
+const SHARE = +(process.env.SHARE_BYTES ?? 6144), LOSS = +(process.env.SHARE_LOSS ?? 1.5), pools = new Map();
+if (SHARE > 0) {
+  const all = [...new Map(wishes.map(w => [w.name, w])).values()].map(w => { const q = packed(w); return {w, blocks: q.blocks, hist: q.hist, loss: q.loss}; }), dots = b => b.c.length / (box.COLOR_ART ? 1 : 2), pairs = [];
+  all.forEach((a, i) => all.slice(i + 1).forEach(b => { let same = 0; for (const [k, v] of a.blocks) if (b.blocks.has(k)) same += dots(v); if (same >= SHARE) pairs.push({a, b, same}); }));
+  for (const {a, b, same} of pairs.sort((p, q) => q.same - p.same)) {
+    if (pools.has(a.w.name) || pools.has(b.w.name)) continue;
+    const pool = {blocks: new Map([...a.blocks, ...b.blocks].map(([k, v]) => [k, {c: v.c, at: 0}])), hist: new Map(a.hist), owner: null}; for (const [k, n] of b.hist) pool.hist.set(k, (pool.hist.get(k) || 0) + n);
+    const more = Math.max(...[a, b].map(q => packed(q.w, pool).loss - q.loss)), yes = more <= LOSS; if (yes) for (const q of [a, b]) pools.set(q.w.name, pool);
+    console.log(`  studio: ${a.w.name} and ${b.w.name} ${yes ? 'share' : 'could share'} ${(same / 1024).toFixed(1)} KB of pictures, colour loss ${more.toFixed(2)}${yes ? '' : ', too much'}`);
+  }
+}
 const done = new Map(), hookOf = g => g.code ? box.demoHookNumber(box.STORY.slug(g.name)) : -1; let text = HEAD + '#include "show.h"                // engine/show.c plays these\n', shows = '', fires = '';
 wishes.forEach((w, n) => {
   let q = done.get(w.name);
   if (!q) {
-    let [name, want] = w.name.replace(/(\.fox)?\.json/, '').split('/'); if (!want && main.scenes.some(q => box.STORY.slug(q.name) === name)) { want = name; name = 'overture'; }   // one of its own scenes, or another project
-    const tries = [path.join(show, 'studio'), path.join(here, 'projects')].flatMap(d => ['.tlfs.json', '.fox.json'].map(ext => path.join(d, name + ext))), file = tries.find(f => fs.existsSync(f)); if (!file) stop(w, `there is no project ${name}.tlfs.json or ${name}.fox.json`);
-    try { box.project = JSON.parse(fs.readFileSync(file, 'utf8')); vm.runInContext('openProject(project)', box); } catch (e) { stop(w, `${path.basename(file)}: ${e.message}`); }
-    q = vm.runInContext(`packScene(${JSON.stringify(want || '')}, ${JSON.stringify('studio ' + w.name)})`, box); if (q.no !== undefined) stop(w, `"${name}" has no scene "${want}". It has: ${q.no}`);
+    q = packed(w, pools.get(w.name)); const pool = pools.get(w.name); if (pool && !pool.owner) pool.owner = q.id;      // the first one keeps the dots, the others use them
     if (q.s.w !== 128 || q.s.h !== 48 || q.s.z !== 1) stop(w, `"${q.s.name}" is ${q.s.w} x ${q.s.h}. In the studio, choose the screen "OLED 128 x 48, the demo"`); if (q.s.triggers.length > 8) stop(w, 'more than 8 triggers');
     text += q.text.replace('#pragma once\n', ''); done.set(w.name, q); q.index = SHOW.scenes.length; SHOW.scenes.push(q.data);
     q.hooks = q.s.triggers.map(hookOf); q.data.hooks = q.hooks.some(h => h >= 0) ? q.hooks : null; if (q.hooks.some(h => h >= 0)) text += `static const int32_t ${q.id}_hooks[] = {${q.hooks.join(', ')}};\n`;   // a hook of demo_hook() for every trigger, -1: none

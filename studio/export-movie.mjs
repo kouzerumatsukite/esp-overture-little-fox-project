@@ -139,7 +139,7 @@ export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anyS
   T.record([T.put(bytesToWords(letters)), letters.length, T.put(says.flat()), says.length, T.put(shouts.flat()), shouts.length, T.put(st.walk.flat()), st.walk.length,
     T.put(st.heavens.flat()), st.heavens.length, T.put(st.effects.flat()), st.effects.length]);
   // ---- Scenes of the TLFS Studio, for fox_scene.h and fox_art.h ----
-  const C = S.SCEN, list = l => l.length ? C.put(l.flat()) : 0;
+  const C = S.SCEN, list = l => l.length ? C.put(l.flat()) : 0, kept = new Map();   // scenes that share their dots: once
   for (const s of show.scenes) {
     if (s.items.length > LIMITS.items) fail(`the scene "${s.name}" has ${s.items.length} things, the player takes ${LIMITS.items}`);
     if (s.triggers.length > LIMITS.triggers) fail(`the scene "${s.name}" has more than ${LIMITS.triggers} triggers`);
@@ -148,8 +148,8 @@ export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anyS
     const items = s.items.map(i => [C.put(i.key.flat()), i.key.length, i.what, i.on, i.trigger, i.depth, i.speed, i.start, i.letters, i.kind, i.repeats, i.leans, i.glides, i.glide, i.screen]);
     const grounds = s.grounds.map(g => [C.put(g.columns.flat()), g.columns.length, g.w, g.bottom]), a = s.art;
     const tiles = a.tiles.map(t => [C.put(t.cells), t.cells.length, C.put(t.kinds), t.kinds.length, t.w, t.h, t.layers, t.wide, t.up, t.down, t.side]);
-    const dots = C.put(a.pixels), placing = C.put(a.placed);
-    a.pics.forEach((p, i) => called(dots, a.names?.[i] ?? '', (a.halves ? p[0] >> 1 : p[0]) & ~3));
+    const key = a.pixels.join(), dots = kept.get(key) ?? C.put(a.pixels), placing = C.put(a.placed), again = kept.has(key); kept.set(key, dots);
+    if (!again) a.pics.forEach((p, i) => called(dots, a.names?.[i] ?? '', (a.halves ? p[0] >> 1 : p[0]) & ~3));
     called(placing, 'scene: ' + s.name.replace(/^studio /, ''));
     const fa = C.put([dots, a.pixels.length, list(a.pics), a.pics.length, placing, a.placed.length, C.put(a.steps), a.steps.length, C.put(a.rig_from), a.rig_from.length,
       list(tiles), tiles.length, list(a.big), a.big.length, list(a.words), a.words.length, C.put(a.ends), a.ends.length, a.palette ? C.put(a.palette) : 0, a.palette ? a.palette.length : 0, a.back, a.fine, a.halves]);

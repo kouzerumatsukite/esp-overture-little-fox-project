@@ -4,7 +4,7 @@
 
 [Replay scenes and keep review notes](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/roadmap/) or [open the scene editor](https://kouzerumatsukite.github.io/esp-overture-little-fox-project/studio/#scene).
 
-**Next: make room (share pictures between scenes), then the playback checks, on a real board where possible.** The scenery moves already, and the foxes react. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
+**Next: the playback checks, on a real board where possible.** The scenery moves already, and the foxes react. Try one change at a time, then compare it with the same eight seconds of [Peek v3](../studio/projects/peek.tlfs.json) at normal speed and at 128×48.
 
 For new character artwork, start with the asset inventory and hiding kit in section 6. If you plan to compare firmware performance, record the v3 measurements in section 4 before editing.
 
@@ -92,7 +92,7 @@ These are proposed additions from a visual review of the 59-second v3 ST7735 fir
 - [ ] **A8 · Reusable effects and asset acceptance** · `all scenes` · 00:00–00:56
   P2 — Prefer existing effects and add only missing short transparent cutouts/loops for leaf shake/fall, footstep dust, sneeze puff, glasses glint, high-five sparkle, halo wobble, and optional hearts or tail motion accents. Keep effects and props independently reusable; do not bake dialogue or backgrounds into actor sprites. Import into Studio using the existing asset/rig pipeline, document frame order, intended cadence, bounds and anchor points; compare nearest and selected optional filtering at 128×48, plus the three panel targets. Attach before/after scene samples and asset/package byte deltas; run the playback/performance checks in section 4, distinguish emulator from physical board results, and fix any export, clipping, timing or audio regression before marking done.
 
-**Space:** with the close-ups Peek! no longer fits the all-in-one ST7735 firmware (about 260 KB too much). It now runs from its movie folder (`./movie.sh`), where the color movie takes 761 of 764 KB, so it is full. Each scene keeps its own pictures with its own palette, so the garden is stored twice (opening and tail); sharing it would free about 40 KB. Close-ups cost about 390 KB together, mostly the faces.
+**Space:** with the close-ups Peek! no longer fits the all-in-one ST7735 firmware (about 260 KB too much). It now runs from its movie folder (`./movie.sh`), where the color movie takes 726 of 764 KB, so about 38 KB are free. Two scenes that draw the same pictures keep them once (the garden in the opening and the tail scene, Kouzy in `slip` and `encore`). They also share 255 colors then, so the build measures the color loss and leaves a pair alone if it is too high. Close-ups cost about 390 KB together, mostly the faces.
 
 Priority: P0 inventory first; P1 story-critical assets next (A1/A2 and A6 make one hiding family; A3/A4 and A7 can be delivered independently); P2 subtle acting and reusable polish afterward. Frame-count targets are estimates, not quotas. Keep the existing seven-scene story, music, cut timing and character identity unchanged. The asset PRs should be small, independently reviewable batches.
 
