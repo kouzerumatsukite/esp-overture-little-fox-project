@@ -42,6 +42,8 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
   Place a few soft taps on visible bridge contacts. Leave CutieDot’s jump silent until landing. Listen with the tracker playing and check for a stray step after the cut. Done: both foxes step once per beat, with **Tip** and **Toe** on each step until CutieDot stops at 00:11.5. The bush pops off on the beat at 00:13, and her landing has the next sound.
 - [x] **Punctuate the sneeze and high-five** · `alibi + encore` · 00:29–00:31, 00:49–00:51
   Try a short puff at the recoil and a soft clap on paw contact. Compare with effects muted at the same volume. Keep the melody clear and check both cues in the exported MP4 and speaker output. Done: **Achoo** begins just before 00:29.5 and **Clap** falls on the first contact at 00:49.7. Checked by level and timing in the PC build, not yet by ear on a speaker.
+- [x] **Hit harder** · `tiptoe → encore` · 00:12–00:51
+  Every shot was a medium one. Done: eleven close-ups with thirteen faces from [Kouzy](../sheets/kouzy-poses.png), [his portraits](../sheets/kouzy-faces.png) and [CutieDot](../sheets/cutiedot-poses.png) that were not in the film yet, with impact lines, flashes, camera shakes and four new sounds (bam, whoosh, shiver, shock). Each is its own `hit-…` rig in the catalog, so it can be used again.
 
 ### 4. Check playback and share
 
@@ -82,7 +84,7 @@ These are proposed additions from a visual review of the 59-second v3 ST7735 fir
 - [ ] **A8 · Reusable effects and asset acceptance** · `all scenes` · 00:00–00:56
   P2 — Prefer existing effects and add only missing short transparent cutouts/loops for leaf shake/fall, footstep dust, sneeze puff, glasses glint, high-five sparkle, halo wobble, and optional hearts or tail motion accents. Keep effects and props independently reusable; do not bake dialogue or backgrounds into actor sprites. Import into Studio using the existing asset/rig pipeline, document frame order, intended cadence, bounds and anchor points; compare nearest and selected optional filtering at 128×48, plus the three panel targets. Attach before/after scene samples and asset/package byte deltas; run the playback/performance checks in section 4, distinguish emulator from physical board results, and fix any export, clipping, timing or audio regression before marking done.
 
-**Space:** the ST7735 build with A2 has 953,132 of 983,040 bytes, so about 29 KB are free. The five sheets of A2 cost about 35 KB. The remaining kits will not all fit as whole drawings: cut new poses into parts, reuse the bush, boots, tails, heads and halos that are there, and take out rigs that no scene uses any more. A1 and A6 share the new bush with A2 and may need few new drawings.
+**Space:** with the close-ups Peek! no longer fits the all-in-one ST7735 firmware (about 260 KB too much). It now runs from its movie folder (`./movie.sh`), where the color movie takes 565 of 764 KB, so about 199 KB are free. Close-ups cost about 260 KB together, mostly the faces.
 
 Priority: P0 inventory first; P1 story-critical assets next (A1/A2 and A6 make one hiding family; A3/A4 and A7 can be delivered independently); P2 subtle acting and reusable polish afterward. Frame-count targets are estimates, not quotas. Keep the existing seven-scene story, music, cut timing and character identity unchanged. The asset PRs should be small, independently reviewable batches.
 
