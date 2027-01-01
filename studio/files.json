@@ -10,6 +10,7 @@
  "rigs/cutiedot-jumps.rig.json",
  "rigs/cutiedot-portraits.rig.json",
  "rigs/cutiedot-runs-away.rig.json",
+ "rigs/cutiedot-searches.rig.json",
  "rigs/cutiedot-sees-the-light.rig.json",
  "rigs/cutiedot-sends-love.rig.json",
  "rigs/cutiedot-sneaks.rig.json",
@@ -32,6 +33,7 @@
  "rigs/hit-bush-sweat.rig.json",
  "rigs/hit-dot-curious.rig.json",
  "rigs/hit-dot-doubt.rig.json",
+ "rigs/hit-dot-knew.rig.json",
  "rigs/hit-dot-pout.rig.json",
  "rigs/hit-dot-shocked.rig.json",
  "rigs/hit-dot-stars.rig.json",
@@ -71,5 +73,6 @@
  "rigs/scenery-props.rig.json",
  "rigs/sea-of-lights.rig.json",
  "rigs/two-by-the-bay.rig.json",
+ "rigs/where-is-kouzy.rig.json",
  "rigs/wind.rig.json"
 ]
