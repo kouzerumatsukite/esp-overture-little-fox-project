@@ -24,7 +24,7 @@
  "say 28.1-29.7 none - [center glide] Run!",
  "say 29.7-31.8 none - [center glide] Wait for me!",
  "scene 32-48 slip iris 1",
- "say 32.5-34 none - [right typed bounce] Awawawaahh!",
+ "say 32.5-34 none - [right spaced typed bounce] Awawawaahh!",
  "say 34-34.9 none - [right tremble] Whoa!",
  "say 35-37.3 none - [right drop] Oops.",
  "say 37.5-39.4 none - [right tremble] My glasses!",
