@@ -1897,6 +1897,7 @@ static Line line_of(const Say *s, int32_t open) {        // open: 0 to 256, how 
   }
   l.last = most(l.last - 1, 1);
   if (s->look & (LOOK_SPACED | LOOK_SPREAD)) l.air = most(least(l.last * (l.spread ? 4 : 3), W - 6 - l.wide), 0) * open >> 8;
+  else if ((s->look & 255u) == SHAKE_TEXT && s->look >> 9 && !(s->look & LOOK_BIG)) l.air = most(least(l.last, W - 6 - l.wide), 0);
   if (s->look & LOOK_CENTER) l.x = (W - l.wide - l.air) / 2;
   if (s->look & LOOK_RIGHT) l.x = W - 2 - l.wide - l.air;
   return l;
@@ -1989,7 +1990,10 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
       if (style == FADE_TEXT) m.see = least(256, age * 3);
       else if (style != FLOAT_TEXT) m.see = least(256, age * 8);
       if (style == SLIDE_TEXT) m.x = (256 - smooth(age)) >> 3;
-      if (style == SHAKE_TEXT) { m.x = 0; m.y = m.y / 2; }   // small letters must stay readable
+      if (style == SHAKE_TEXT) {   // small letters must stay readable: up and down only, or every way if line_of() gave them room
+        const uint32_t h = hash((uint32_t)n, s->ms / 45u);
+        m.x = say->look >> 9 ? (int32_t)(h % 3u) - 1 : 0; m.y = say->look >> 9 ? (int32_t)((h >> 8) % 3u) - 1 : m.y / 2;
+      }
       if (!moves || frame) m.y = most(-2, least(m.y, 2));
       for (int32_t k = 0; k < wide; ++k) {
         const uint32_t bits = glyph[k >> 2] >> ((k & 3) * 8) & 255u;

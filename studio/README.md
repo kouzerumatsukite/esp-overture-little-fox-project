@@ -109,7 +109,8 @@ The story and all scenes count in **beats of the song**: "Rows in a beat" says h
 | `glide` | sails in and out, letter after letter |
 | `run` | runs in from the left, and off to the right |
 | `big` | the big letters |
-| `wave` `bounce` `shake` `tremble` `drop` `slide` `fade` `sink` `pop` `float` `still` | as before |
+| `shake` | shakes every way, up, down and sideways (with a place, a spacing or `typed`) |
+| `wave` `bounce` `tremble` `drop` `slide` `fade` `sink` `pop` `float` `still` | as before |
 
 One move, one place and one kind of spacing go together, and `typed` with any of them. Place and spacing are for lines without a frame (speaker `none`, or `big`).
 
