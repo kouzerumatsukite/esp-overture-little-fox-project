@@ -11,7 +11,7 @@ typedef uint32_t StoryText;                                // where its words ar
 typedef const uint32_t *StoryText;
 #endif
 typedef struct { int32_t beat, kind, x, y; } Effect;                    // kind = its first picture in art/effects.png
-typedef struct { uint32_t from, to, who, face, pose, look, pages; StoryText text; } Say;   // pages: 1 = one came before, 2 = one follows; pose 0 = none; look = style, | 256 for the big letters
+typedef struct { uint32_t from, to, who, face, pose, look, pages; StoryText text; } Say;   // pages: 1 = one came before, 2 = one follows, 4 = goes on from the line before, 8 = the next one goes on; pose 0 = none; look = style, | 256 for the big letters
 typedef struct { uint32_t beat, x, how; } Step;                         // how: walk, trot, run, flee
 typedef struct { int32_t from, to, what, x0, y0, x1, y1, zoom, light; } Heaven;
 typedef struct { int32_t from, to, style, zoom, x, y; StoryText text; } Shout;

@@ -35,7 +35,7 @@ In **Scene**, choose a scene and scrub the timeline to see how the actions fit t
 | --- | --- | --- |
 | 0 s | `peek` | In [CutieDot searches](rigs/cutiedot-searches.rig.json), watch who looks where: Kouzy only comes up while she looks away. |
 | 8 s | `tiptoe` | [Kouzy sneaks in a bush](rigs/kouzy-sneaks.rig.json), one step to every beat, until [he is caught](rigs/kouzy-caught.rig.json) and [the bush flies off](rigs/bush-flies-off.rig.json). [CutieDot copies every step](rigs/cutiedot-sneaks.rig.json), [finds out](rigs/cutiedot-finds-out.rig.json) and [runs after him](rigs/cutiedot-chases.rig.json). The camera moves in for the guilty smile. |
-| 16 s | `slip` | The camera races along five layers of a dusk forest until [Kouzy trips](rigs/kouzy-trips.rig.json) over a branch. [CutieDot cares](rigs/cutiedot-cares.rig.json) has her whole reaction, from the chase to the hidden giggle. |
+| 16 s | `slip` | The camera races through the trees to a clearing with sunset, mountains and a lantern, until [Kouzy trips](rigs/kouzy-trips.rig.json) over a branch. [CutieDot cares](rigs/cutiedot-cares.rig.json) has her whole reaction, from the chase to the hidden giggle. |
 | 24 s | `alibi` | Scrub to 4.75 seconds. The [firefly](rigs/golden-firefly.rig.json) has its own path between the foxes’ noses. Move it independently of [the sneeze](rigs/firefly-sneeze.rig.json). |
 | 32 s | `cheeks` | In [Two by the bay](rigs/two-by-the-bay.rig.json), the foxes turn one at a time before they look at each other. |
 | 40 s | `tail` | Watch the firefly land on **The telltale tail** behind the bush. The tail has its own keys. |

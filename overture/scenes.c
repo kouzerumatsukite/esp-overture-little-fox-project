@@ -1909,10 +1909,11 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
     if ((say->pages & 2u) && (int32_t)say->to - b < 700 && (b & 128)) for (int32_t j = 0; j < 3; ++j) for (int32_t k = -2 + j; k <= 2 - j; ++k) dot(rows, left + wide - 9 + k, 8 + j, 256);   // there is more
     demo_poll();
   }
-  const int32_t end = least(((int32_t)say->to - b) * 4, 256);
-  const int32_t pace = letter_step(say, characters(say));
+  const int32_t end = say->pages & 8u ? 256 : least(((int32_t)say->to - b) * 4, 256);
+  const int32_t there = say->pages & 4u ? characters(say - 1) : 0;    // a line that goes on: these letters stand there already
+  const int32_t pace = letter_step(say, characters(say) - there);
   for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(say->text), i)); ++i) {
-    const int32_t age = b - (int32_t)say->from - n * pace;
+    const int32_t age = b - (int32_t)say->from + (n < there ? 1024 : (there - n) * pace);
     if (age < 0) break;
     if (large) {
       const int32_t wide = (int32_t)byte_at(letter_widths, c - 1u);
