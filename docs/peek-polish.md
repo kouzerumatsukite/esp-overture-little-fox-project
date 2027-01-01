@@ -60,6 +60,8 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
   Done: the caption grows by one word with every step. Two lines of the story without a speaker that meet and begin the same way now go on, instead of being typed again.
 - [x] **New legs for the race** · `tiptoe + encore` · 00:13–00:16, 00:48–00:49
   Done: [Kouzy](../studio/rigs/kouzy-dashes.rig.json) runs with three drawn steps and [CutieDot](../studio/rigs/cutiedot-dashes.rig.json) with two, instead of the old small sprites. Out of the bush he jumps with his paws up, and his legs run before he does.
+- [x] **The big high five** · `encore` · 00:48–00:51.5
+  Done: [they run up, hang in the air and CLAP](../studio/rigs/big-high-five.rig.json) in front of [rays](../studio/rigs/clap-rays.rig.json), and it blows both of them onto their bottoms. Kouzy's glasses land back on his nose.
 - [x] **Trip for real** · `slip` · 00:16–00:24
   Done: Kouzy runs on, stubs his foot, flies and [lands on his belly](../studio/rigs/kouzy-trips.rig.json) while the glasses spin through the air and bounce. He [cries](../studio/rigs/hit-kouzy-cries.rig.json), crawls, [puts them on and hops](../studio/rigs/kouzy-finds-glasses.rig.json). Body, halo and glasses are separate parts. All 32 poses of the four sheets ([trips](../sheets/kouzy-trips.png), [slips backward](../sheets/kouzy-slips-backward.png), [glasses back](../sheets/kouzy-glasses-back.png), [glasses back, sad](../sheets/kouzy-glasses-back-sad.png)) are in the catalog as [Kouzy slapstick](../studio/rigs/kouzy-slapstick.rig.json).
 - [x] **Race along the bridge** · `tiptoe → slip` · 00:14–00:16.5

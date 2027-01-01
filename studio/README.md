@@ -39,7 +39,7 @@ In **Scene**, choose a scene and scrub the timeline to see how the actions fit t
 | 24 s | `alibi` | Scrub to 4.75 seconds. The [firefly](rigs/golden-firefly.rig.json) has its own path between the foxes’ noses. Move it independently of [the sneeze](rigs/firefly-sneeze.rig.json). |
 | 32 s | `cheeks` | In [Two by the bay](rigs/two-by-the-bay.rig.json), the foxes turn one at a time before they look at each other. |
 | 40 s | `tail` | Watch the firefly land on **The telltale tail** behind the bush. The tail has its own keys. |
-| 48 s | `encore` | [High five](rigs/high-five.rig.json) starts one second after the foxes run onstage, then [a hug and goodbye](rigs/hug-and-goodbye.rig.json). |
+| 48 s | `encore` | [a high five that knocks both over](rigs/big-high-five.rig.json) starts one second after the foxes run onstage, then [a hug and goodbye](rigs/hug-and-goodbye.rig.json). |
 
 The [glasses](../sheets/kouzy-catches-glasses.png), [duets](../sheets/peek-duets.png) and [landscapes](../sheets/peek-places.png) come from generated sheets. The bay scene uses the original [seated poses](../sheets/together-sitting.png). The project includes the cutouts, so you can import it on its own.
 
