@@ -59,7 +59,7 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
 - [x] **Tip. Tip. Toe.** · `tiptoe` · 00:08.5–00:11.5
   Done: the caption grows by one word with every step. Two lines of the story without a speaker that meet and begin the same way now go on, instead of being typed again.
 - [x] **New legs for the race** · `tiptoe + encore` · 00:13–00:16, 00:48–00:49
-  Done: [Kouzy](../studio/rigs/kouzy-dashes.rig.json) runs with three drawn steps and [CutieDot](../studio/rigs/cutiedot-dashes.rig.json) with two, instead of the old small sprites. Out of the bush he jumps with his paws up, and his legs run before he does.
+  Done: [Kouzy](../studio/rigs/kouzy-dashes.rig.json) and [CutieDot](../studio/rigs/cutiedot-dashes.rig.json) run on jointed legs, twelve pictures to a stride and 30 a second, with the new drawings on top and a tail and scarf that wave. The same run carries them through the forest and onto the stage. Out of the bush he jumps with his paws up, and his legs run before he does.
 - [x] **The big high five** · `encore` · 00:48–00:51.5
   Done: [they run up, hang in the air and CLAP](../studio/rigs/big-high-five.rig.json) in front of [rays](../studio/rigs/clap-rays.rig.json), and it blows both of them onto their bottoms. Kouzy's glasses land back on his nose.
 - [x] **Trip for real** · `slip` · 00:16–00:24
