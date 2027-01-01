@@ -766,8 +766,8 @@ static int32_t characters(const Say *s) {
   for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(s->text), i)); ++i) if (c != ' ' || s->look & LOOK_BIG) ++n;
   return n;
 }
-static int32_t letter_step(const Say *s, int32_t count) {
-  return most(1, least(s->look & LOOK_BIG ? 28 : 16, (int32_t)(s->to - s->from) / (4 * most(1, count))));
+static int32_t letter_step(const Say *s, int32_t count) {   // big letters with a place of their own hit at once
+  return most(1, least(s->look & LOOK_BIG ? s->look >> 9 ? 8 : 28 : 16, (int32_t)(s->to - s->from) / (4 * most(1, count))));
 }
 static int32_t speaks(const Say *s, int32_t b) {
   const int32_t n = characters(s), since = b - (int32_t)s->from;
@@ -1920,6 +1920,7 @@ static Move move_line(uint32_t style, const Say *s, int32_t b, uint32_t t, int32
   }
   return m;
 }
+#define SAYING(c) ((c) == '.' ? 5 : 2)
 void demo_scroller(uint32_t rows[16][4], const Sync *s) {
   for (uint32_t r = 0; r < 16u; ++r) for (uint32_t w = 0; w < 4u; ++w) rows[r][w] = 0;
   if (off(s)) return;
@@ -1949,12 +1950,20 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
   const int32_t there = say->pages & 4u ? characters(say - 1) : 0;    // a line that goes on: these letters stand there already
   const int32_t pace = letter_step(say, characters(say) - there);
   const int32_t since = b - (int32_t)say->from, goes = smooth(least(since * 3, 256));
-  const Line now = line_of(say, say->pages & 4u ? 256 : smooth(least(since * 512 / (int32_t)(say->to - say->from), 256))), was = say->pages & 4u ? line_of(say - 1, 256) : now;
+  const Line now = line_of(say, say->pages & 4u || say->look & LOOK_TYPED ? 256 : smooth(least(since * 512 / (int32_t)(say->to - say->from), 256))), was = say->pages & 4u ? line_of(say - 1, 256) : now;
   const int32_t half = most((now.wide + now.air) / 2, 20), frame = !large && say->who != NOBODY;
+  // typed: one letter after the other, as slowly as the line lasts, and the dots take their time
+  int32_t said = 0, unit = 0;
+  if (say->look & LOOK_TYPED) {
+    int32_t k = 0;
+    for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(say->text), i)); ++i) { if (k >= there) unit += SAYING(c); k += c != ' ' || large; }
+    unit = (int32_t)(say->to - say->from) * 218 / most(unit, 1);
+  }
   int32_t along = 0, steps = 0;                          // how wide the letters before this one are, and how much air is between them
   for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(say->text), i)); ++i) {
     int32_t age = since + (n < there ? 1024 : (there - n) * pace);
     if (style == SWING_TEXT || style == RUN_TEXT) age = 1024;       // they come as a whole
+    if (unit && n >= there) { age = since - (said * unit >> 8); said += SAYING(c); }
     if (age < 0) break;
     int32_t at_x = x + along;
     if (!frame) {                                         // without a frame it stands where it wants to. A line that goes on glides over to its new place

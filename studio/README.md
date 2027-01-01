@@ -104,13 +104,14 @@ The story and all scenes count in **beats of the song**: "Rows in a beat" says h
 | `left` `center` `right` | where the line stands |
 | `spaced` | its letters move apart |
 | `spread` | they move apart more and more: gl i  d   e |
+| `typed` | says it slowly, letter by letter, and the dots take their time |
 | `swing` | hangs and swings like a sign |
 | `glide` | sails in and out, letter after letter |
 | `run` | runs in from the left, and off to the right |
 | `big` | the big letters |
 | `wave` `bounce` `shake` `tremble` `drop` `slide` `fade` `sink` `pop` `float` `still` | as before |
 
-One move, one place and one kind of spacing go together. Place and spacing are for lines without a frame (speaker `none`, or `big`).
+One move, one place and one kind of spacing go together, and `typed` with any of them. Place and spacing are for lines without a frame (speaker `none`, or `big`).
 
 **The music goes on from scene to scene.** A scene can bring a song of its own: open it with "Keep it for single scenes" (or choose "Another song" at Music in the tab Scene). It begins with that scene and plays on until another scene brings one, and "The song of the show" starts the first one again. The beats just go on counting. A scene that is not in the story goes on with the music from where you last heard it, also while it loops.
 

@@ -67,7 +67,7 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
 - [x] **The proud bush on the bridge** · `tiptoe` · 00:08.6–00:12.5
   Done: he crosses [in the bush kit](../studio/rigs/kouzy-bush-bridge.rig.json) and his eyes tell the story: sly, happy, starry-eyed about his disguise, then he hears something, sweats, and looks anywhere but back. Each foot stays where it stands while the other one steps. His paws hold the bush up at the sides, apart from the legs that walk under it. When she says he has feet, the leaves snap shut and the foot in the air comes down very, very slowly.
 - [x] **Words that act** · every scene
-  Done: CutieDot's words stand on the left, Kouzy's on the right, and what belongs to both in the middle. "Kouzy?" swings in like a sign, "Run!" runs off the picture, "Are you okay?" glides over letter by letter, "I can see your..." stretches until TAIL!, and "Perfectly... calculated!" takes all the room it wants.
+  Done: CutieDot's words stand on the left, Kouzy's on the right, and what belongs to both in the middle. Every line comes with its picture: "Sure it is..." is said slowly to her knowing face, "That bush has feet..." leads to AHA! and AAAAHHH!!, "Ow!" falls when he does, and the last PEEK! belongs to the last peek.
 - [x] **One size for his glasses** · `peek`, `tiptoe`, `tail`
   Done: his glasses and his bush are measured against Kouzy himself, so they no longer shrink when he jumps out. Glasses, eyes, drop and the flying bush are on the same half-soft pixel grid as the foxes, and the older bush no longer slips in between at 00:04.5.
 - [x] **The telltale tail swishes** · `tail` · 00:41.2–00:45.5
