@@ -5,7 +5,7 @@
 // The same inputs always give the same bytes. --c writes the movie as a C array too, for a firmware that carries its movie inside.
 // --roles FILE: the numbers of the roles that the show uses (host --roles FILE writes them after it has played it); all other pictures stay out.
 import fs from 'node:fs'; import path from 'node:path';
-import {Section, writeMovie, bytesToWords, halvesToWords, ROLE_ART, ROLE_PART, ROLE_WORDS, FEATURE_RGBA, NONE} from './movie.mjs';
+import {Section, Offset, writeMovie, bytesToWords, halvesToWords, ROLE_ART, ROLE_PART, ROLE_WORDS, FEATURE_RGBA, NONE} from './movie.mjs';
 import {ROLES} from './movie-roles.mjs';
 import {songWords, bankWords} from '../music/esptb.mjs';
 import {readUnpacked, writeUnpacked} from './unpacked-movie.mjs';
@@ -16,8 +16,13 @@ const hex = v => typeof v === 'object' && v && 'hex' in v ? Buffer.from(v.hex, '
 export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anySize} = {}) {
   const color = art.color_art ?? 0;
   if (color && color !== 3) throw Error('movie: a movie in colour needs artwork with RGBA palettes (COLOR_ART=1 ST_PALETTE=3)');
-  const S = {}; for (const [t, n] of [['META', 64], ['ARTS', color ? 28 : 24], ['PART', color ? 28 : 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12]]) S[t] = new Section(t, n);
+  const S = {}; for (const [t, n] of [['META', 64], ['ARTS', color ? 28 : 24], ['PART', color ? 28 : 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12], ['NAME', 8]]) S[t] = new Section(t, n);
   const fail = m => { throw Error('movie: ' + m); };
+  // What lies where, in words for people: the player shows them while it loads. ASCII only, as its font has nothing else.
+  const names = [], called = (at, name, more = 0) => {
+    const text = String(name).normalize('NFKD').replace(/[^ -~]/g, '').trim().slice(0, 40);
+    if (at && text) names.push([new Offset(at.at, at.section, more), text]);
+  };
   // Limits of the current ESP8266 candidate profile, not arbitrary authoring limits.
   const duration = (n, where, allowZero = false) => {
     if (!Number.isInteger(n) || n < (allowZero ? 0 : 1) || n > LIMITS.ms) fail(`${where}: duration must be ${allowZero ? 0 : 1}–${LIMITS.ms} ms`);
@@ -99,13 +104,16 @@ export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anyS
   for (const a of art.arts) {
     if (!used(a.name) && !placed.has(a.name)) continue;
     const q = a.same ? byName.get(a.same) : a; if (!q || q.same) fail(`${a.name} is the same as ${a.same}, which is not there`);
-    const data = hex(q.data); artIndex.set(a.name, S.ARTS.record([S.ARTS.put(bytesToWords(data)), data.length, S.ARTS.put(q.boxes), q.w, q.h, q.frames, ...(color ? [palette(S.ARTS, q.palette)] : [])]));
+    const data = hex(q.data), pixels = S.ARTS.put(bytesToWords(data)); called(pixels, a.name.replace(/-/g, ' '));
+    artIndex.set(a.name, S.ARTS.record([pixels, data.length, S.ARTS.put(q.boxes), q.w, q.h, q.frames, ...(color ? [palette(S.ARTS, q.palette)] : [])]));
   }
   const partFirst = new Map();
   for (const p of art.parts) {
     if (!used(p.name)) continue;
     const pals = color ? [palette(S.PART, p.palette), palette(S.PART, p.her)] : [];
-    partFirst.set(p.name, S.PART.records.length); for (const f of p.frames) S.PART.record(f ? [S.PART.put(bytesToWords(hex(f.data))), f.x, f.y, f.w, f.h, ...pals] : [0, 0, 0, 0, 0]);
+    partFirst.set(p.name, S.PART.records.length);
+    const one = p.frames.find(f => f); if (one) called(S.PART.put(bytesToWords(hex(one.data))), p.name.replace(/-/g, ' '));
+    for (const f of p.frames) S.PART.record(f ? [S.PART.put(bytesToWords(hex(f.data))), f.x, f.y, f.w, f.h, ...pals] : [0, 0, 0, 0, 0]);
   }
   const words = new Map(art.joints.map(j => [j.name, j.words]));
   // ---- Roles: what the code of the Overture draws by name. Every role of the firmware must be there, or be left out on purpose ----
@@ -140,7 +148,10 @@ export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anyS
     const items = s.items.map(i => [C.put(i.key.flat()), i.key.length, i.what, i.on, i.trigger, i.depth, i.speed, i.start, i.letters, i.kind, i.repeats, i.leans, i.glides, i.glide, i.screen]);
     const grounds = s.grounds.map(g => [C.put(g.columns.flat()), g.columns.length, g.w, g.bottom]), a = s.art;
     const tiles = a.tiles.map(t => [C.put(t.cells), t.cells.length, C.put(t.kinds), t.kinds.length, t.w, t.h, t.layers, t.wide, t.up, t.down, t.side]);
-    const fa = C.put([C.put(a.pixels), a.pixels.length, list(a.pics), a.pics.length, C.put(a.placed), a.placed.length, C.put(a.steps), a.steps.length, C.put(a.rig_from), a.rig_from.length,
+    const dots = C.put(a.pixels), placing = C.put(a.placed);
+    a.pics.forEach((p, i) => called(dots, a.names?.[i] ?? '', (a.halves ? p[0] >> 1 : p[0]) & ~3));
+    called(placing, 'scene: ' + s.name.replace(/^studio /, ''));
+    const fa = C.put([dots, a.pixels.length, list(a.pics), a.pics.length, placing, a.placed.length, C.put(a.steps), a.steps.length, C.put(a.rig_from), a.rig_from.length,
       list(tiles), tiles.length, list(a.big), a.big.length, list(a.words), a.words.length, C.put(a.ends), a.ends.length, a.palette ? C.put(a.palette) : 0, a.palette ? a.palette.length : 0, a.back, a.fine, a.halves]);
     const arts = s.arts.map(n => { if (!artIndex.has(n)) fail(`the scene "${s.name}" draws "${n}", a picture that is not there`); return artIndex.get(n); });
     C.record([s.w, s.h, s.zoom, s.ms, s.loops, s.follow_up, s.follow, list(items), items.length, list(s.triggers.map(g => [g.hold, ...g.is])), s.triggers.length,
@@ -150,7 +161,7 @@ export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anyS
   for (const p of show.played) S.PLAY.record([p.scene, p.fires.length ? S.PLAY.put(p.fires.flat()) : 0, p.fires.length, p.again, p.ms, p.from, p.fit]);
   // ---- Music: every song as an ESPTB container, then the bank of sounds ----
   const all = [...songs.map(songWords), ...(show.sounds.room ? [bankWords(bank)] : [])];
-  for (const w of all) S.SONG.record([S.SONG.put(w), w.length]);
+  all.forEach((w, i) => { const at = S.SONG.put(w); S.SONG.record([at, w.length]); called(at, i < songs.length ? 'song: ' + (i ? i + 1 : music.title) : 'sounds'); });
   const bankMacros = show.sounds.room ? all.at(-1)[23] & 65535 : 0;
   ordered(show.sounds.cues, 'sound cue', false);
   for (const [i,c] of show.sounds.cues.entries()) {
@@ -167,6 +178,12 @@ export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anyS
   if (show.sounds.room > LIMITS.sfx) fail(`${show.sounds.room} sounds at once, the player has room for ${LIMITS.sfx}`);
   const title = [...new TextEncoder().encode(music.title)]; if (title.length > 80 || title.some(b => b < 32 || b > 126)) fail('the title must be at most 80 letters of ASCII');
   S.META.record([S.META.put(bytesToWords([...title, 0])), title.length, music.ms, show.sounds.room, show.sounds.room ? songs.length : NONE, S.META.put(art.macro_kinds), art.macro_kinds.length]);
+  // In the order of the file; where several begin at the same word, the first one counts
+  const order = Object.values(S), place = ([at]) => order.indexOf(at.section) * 2 ** 32 + at.at * 4 + at.more, had = new Set();
+  for (const [at, text] of names.sort((a, b) => place(a) - place(b))) {
+    const here = place([at]); if (had.has(here)) continue; had.add(here);
+    S.NAME.record([at, S.NAME.put(bytesToWords([...new TextEncoder().encode(text), 0]))]);
+  }
   return writeMovie(Object.values(S), {required: color ? FEATURE_RGBA : 0, durationMs: music.ms, onBlock, maxBytes: anySize ? undefined : LIMITS.packBytes});
 }
 

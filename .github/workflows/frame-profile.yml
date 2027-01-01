@@ -1,4 +1,5 @@
 name: ESP8266 frame CPU profile
+# A pull request measures the three screens as they are shipped. The comparison of all filters is 12 whole shows, so it runs by hand.
 on:
   pull_request:
     branches: [main]
@@ -12,6 +13,10 @@ on:
         options: [compare, nearest, bilinear, aa, both, tft_filter, all]
 permissions:
   contents: read
+concurrency:                                             # a new push makes the run before it useless
+  group: frame-profile-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tools:
     uses: ./.github/workflows/prepare-tools.yml
@@ -26,7 +31,7 @@ jobs:
       max-parallel: 6
       matrix:
         screen: [ssd1306, ili9341, st7735]
-        sampling: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.sampling == 'compare') && '["nearest","bilinear","aa","both"]' || format('["{0}"]', inputs.sampling)) }}
+        sampling: ${{ fromJSON(inputs.sampling == 'compare' && '["nearest","bilinear","aa","both"]' || format('["{0}"]', inputs.sampling || 'nearest')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -91,7 +96,7 @@ jobs:
   compare:
     name: Compare sampling modes
     needs: [tools, profile]
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.sampling == 'compare')
+    if: always() && inputs.sampling == 'compare'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

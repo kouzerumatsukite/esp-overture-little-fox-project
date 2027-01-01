@@ -9,13 +9,13 @@ function boot(name, image, seconds, wants, extra = []) {
   const file = path.join(dir, name + '.bin'), after = path.join(dir, name + '-after.bin'), log = path.join(dir, name + '.txt'); fs.writeFileSync(file, image);
   try { execFileSync(emulator, ['--flash', file, '--flash-out', after, '--no-stdin', '--speed', '0', '--max-seconds', String(seconds), '--uart-log', log, ...extra], {stdio: 'ignore'}); } catch {}
   const text = fs.readFileSync(log, 'latin1').replace(/\r/g, ''), end = fs.existsSync(after) ? fs.readFileSync(after) : image;
-  console.log(`--- ${name}\n${text.split('\n').filter(l => /^TLFS|^ {2}|, a demo/.test(l)).slice(0, 16).join('\n')}`);
+  console.log(`--- ${name}\n${text.split('\n').filter(l => /^TLFS|^ {2}\D|, a demo/.test(l)).slice(0, 16).join('\n')}`);
   for (const w of wants) if (!text.includes(w)) throw Error(`${name}: "${w}" is missing`);
   if (!/pictures [1-9]\d*\/s/.test(text) || /gaps [1-9]/.test(text)) throw Error(name + ': no pictures, or gaps in the sound');
   if (Buffer.compare(image.subarray(0, SLOT), end.subarray(0, SLOT)) || Buffer.compare(image.subarray(END), end.subarray(END))) throw Error(name + ': something outside the slot has changed');
   return end;
 }
-const first = boot('empty-chip', chip(null, one), 24, ['a new movie, copying', 'the new movie is in the cache now']);
+const first = boot('empty-chip', chip(null, one), 24, ['a new movie, loading it', '% twilight bay', 'the new movie is in the cache now']);
 boot('unchanged', first, 10, ['the cache is an exact copy of the file', 'nothing written']);
 boot('other-show', chip(first, two), 45, ['the new movie is in the cache now', 'Overture']);
 boot('power-cut', chip(first, two), 75, ['the new movie is in the cache now', 'Overture'], ['--power-cut', '700:100']);

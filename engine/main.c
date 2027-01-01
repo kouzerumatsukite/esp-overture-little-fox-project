@@ -351,12 +351,33 @@ static void button(void) {                              // tap: 4, 8 or 16 shade
   if (pressed != down) { down = pressed; since = at; }
 }
 
+#if MOVIE_COPY
+void screen_loading(const char *title, const char *name, uint32_t part);
+void screen_loading(const char *title, const char *name, uint32_t part) {   // loader/tlfs-device.c asks for it
+#if TFT
+  tft_loading(title, name, part);
+#else
+  grey_loading(title, name, part);
+#endif
+}
+#endif
+
 void main_loop(void) {
   board_start();
 #if MOVIE
 #if CACHE_MOVIE
 #if FS_MOVIE
+#if MOVIE_COPY                                          // the screen first, so that it can say what is going on
+#if TFT
+  tft_start();
+#else
+  const uint32_t panel = grey_start();
+#endif
+  if (!tlfs_boot_movie(boot_picture.work, sizeof boot_picture.work)) { screen_loading("No show here", "put a folder at /show", 0); for (;;) uart_pump(); }
+  screen_loading(0, "", 0);
+#else
   if (!tlfs_boot_movie(boot_picture.work, sizeof boot_picture.work)) { for (;;) uart_pump(); }
+#endif
   for (uint32_t i=0; i<sizeof boot_picture.work/sizeof boot_picture.work[0]; ++i) boot_picture.work[i]=0;
 #else
   if (!tlfs_boot_movie()) { for (;;) uart_pump(); }
@@ -380,12 +401,16 @@ void main_loop(void) {
 #if SERIAL_CONTROL
   print("Hold FLASH 0.8 s and release to switch speaker / USB controls.\r\n");
 #endif
+#if !MOVIE_COPY
   tft_start();
+#endif
   print("TFT: SCK GPIO14 (D5), MOSI GPIO13 (D7), CS GPIO15 (D8), " TFT_PINS "\r\n  colours: ");
   print(tft_look_names[tft_look]); print("\r\n");
 #else
   print(", a demo for ESP8266 and SSD1306, no SDK. Sound on GPIO3 (RX).\r\nGPIO0: tap = 4, 8, 16 shades, hold = time per plane.\r\n");
+#if !MOVIE_COPY
   const uint32_t panel = grey_start();
+#endif
   print(panel == OLED_SPI ? "OLED: SDA GPIO13 (D7), SCL GPIO12 (D6), real greys\r\n"
       : panel == OLED_GPIO ? "OLED: SDA GPIO4 (D2), SCL GPIO5 (D1): too slow for greys, so only dots. Move it to D7 (SDA) and D6 (SCL)!\r\n"
       : "No OLED found\r\n");

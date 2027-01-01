@@ -117,6 +117,9 @@ void tft_poll(void);                                    // never waits: sends th
 uint32_t tft_busy(void);                                // 1 while a picture is on its way
 void tft_show(const uint8_t *px, uint32_t rows[16][4]); // keeps a copy and sends it. Waits, calling demo_poll(), until the last one is out
 void tft_set_look(uint32_t look);
+#if MOVIE_COPY
+void tft_loading(const char *title, const char *name, uint32_t part);   // before the show: a title, a bar (part of 256) and a name. title 0: dark
+#endif
 
 #if TFT_COLOR
 // RGB888 uses W*H aligned 0x00RRGGBB words. Legacy RGB332 uses W*H bytes.

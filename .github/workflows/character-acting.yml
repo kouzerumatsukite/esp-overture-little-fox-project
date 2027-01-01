@@ -12,6 +12,10 @@ on:
       - '.github/workflows/character-acting.yml'
 permissions:
   contents: read
+concurrency:                                             # a new push makes the run before it useless
+  group: character-acting-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   preview:
     runs-on: ubuntu-latest

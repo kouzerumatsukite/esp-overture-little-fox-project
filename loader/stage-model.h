@@ -13,6 +13,9 @@ typedef struct {
   int (*program)(void *ctx, uint32_t physical_offset, const void *src, uint32_t bytes);
   uint32_t fw_end;
   int authorized;
+  // May be 0. Called before every sector of the movie (`at` bytes of it are done) and, with at = its length, when only
+  // the last comparison is left. For a progress bar: it must not touch the flash, and the source is free to read.
+  void (*progress)(void *ctx, uint32_t at);
 } TlfsStageFlash;
 
 // MUST check complete nested movie semantics from this exact immutable source.

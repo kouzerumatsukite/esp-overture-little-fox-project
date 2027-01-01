@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:                                             # a new push makes the run before it useless
+  group: native-verification-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   native:
     runs-on: ubuntu-latest

@@ -76,6 +76,7 @@ TlfsStageResult tlfs_stage_model(const TlfsStageFlash *t, const TlfsSource *src,
   for (uint32_t off=0;off<src->bytes;off+=SECTOR) {
     uint32_t n=src->bytes-off;
     if (n>SECTOR) n=SECTOR;
+    if (t->progress) t->progress(t->flash.ctx,off);
     const int same=sector_same(t,src,off,n,w);
     if (same<0) return TLFS_STAGE_IO;
     if (same) { ++stats->kept; continue; }
@@ -89,6 +90,7 @@ TlfsStageResult tlfs_stage_model(const TlfsStageFlash *t, const TlfsSource *src,
       i+=k;
     }
   }
+  if (t->progress) t->progress(t->flash.ctx,src->bytes);
   TlfsCache candidate={t->flash,info.bytes};
   TlfsSource copied=tlfs_cache_source(&candidate);
   int equal=tlfs_source_equal(src,&copied,w->first,w->second);

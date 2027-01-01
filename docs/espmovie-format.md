@@ -132,6 +132,7 @@ What `studio/export-movie.mjs` writes and `engine/movie.c` reads today. The head
 | PLAY | 32 | a scene of the story: scene, fires offset and count, again, ms, from, fit | fires (ms, trigger, `FoxArgs`) |
 | SONG | 8 | a song: offset and words of an ESPTB container (versions 2 and 3); the bank of sounds is the last one | ESPTB |
 | CUES | 12 | at, what, how, as `engine/sounds.h` | — |
+| NAME | 8 | optional, for people: an offset **in the file** where a picture, scene or song begins, and its name; in the order of the file | names (printable ASCII, zero-terminated, at most 40 letters) |
 
 The player keeps fixed room (`MOVIE_ITEMS` 48 things in a scene, 8 triggers, 16 rigs, 8 grounds and maps, 8 songs, 3 sounds at once) and the exporter refuses a movie that needs more. R1 checks the header, the checksums, the directory, every section prefix, the pictures, parts, roles, world, time, story tables and every song with the tracker's own ESPTB validator; the initial R1 scene checks were shallow; further checks are described below.
 
