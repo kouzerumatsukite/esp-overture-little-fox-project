@@ -12,6 +12,18 @@
    "parent": null
   },
   {
+   "id": "leg0",
+   "name": "Left leg",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "leg1",
+   "name": "Right leg",
+   "smooth": true,
+   "parent": null
+  },
+  {
    "id": "ear0",
    "name": "Left ear",
    "smooth": true,
@@ -92,18 +104,6 @@
   {
    "id": "pr",
    "name": "Right paw",
-   "smooth": true,
-   "parent": null
-  },
-  {
-   "id": "leg0",
-   "name": "Left leg",
-   "smooth": true,
-   "parent": null
-  },
-  {
-   "id": "leg1",
-   "name": "Right leg",
    "smooth": true,
    "parent": null
   },

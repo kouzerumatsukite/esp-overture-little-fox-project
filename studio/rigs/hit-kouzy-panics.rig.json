@@ -102,6 +102,18 @@
    "parent": null
   },
   {
+   "id": "k-leg0",
+   "name": "Bush kit: Left leg",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "k-leg1",
+   "name": "Bush kit: Right leg",
+   "smooth": true,
+   "parent": null
+  },
+  {
    "id": "k-ear0",
    "name": "Bush kit: Left ear",
    "smooth": true,
@@ -182,18 +194,6 @@
   {
    "id": "k-pr",
    "name": "Bush kit: Right paw",
-   "smooth": true,
-   "parent": null
-  },
-  {
-   "id": "k-leg0",
-   "name": "Bush kit: Left leg",
-   "smooth": true,
-   "parent": null
-  },
-  {
-   "id": "k-leg1",
-   "name": "Bush kit: Right leg",
    "smooth": true,
    "parent": null
   },
