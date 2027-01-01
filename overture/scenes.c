@@ -698,6 +698,11 @@ static Move move_letter(uint32_t style, int32_t i, int32_t age, uint32_t t, int3
     case SINK_TEXT: m.y = (smooth(age / 2) * strong >> 15) + ((int32_t)(hash(n, 4u) & 1u)); break;
     case POP_TEXT: m.zoom = most(spring(age), 1); m.y = sn(t + n * 150u) >> 13; break;
     case FLOAT_TEXT: m.see = least(most(age, 0), 256); m.y = -(least(age, 1400) / 130) + (sn(t / 2u + n * 170u) >> 13); m.x = sn(t / 3u + n * 90u) >> 13; break;
+    case QUIVER_TEXT: {                                  // now and then one letter slips by one dot, and the others stand still
+      const uint32_t h = hash(n + 7u, t / 110u);
+      if (h % 11u == 0u) { const int32_t to = h >> 8 & 1u ? 1 : -1; if (h >> 9 & 1u) m.x = to; else m.y = to; }
+      break;
+    }
     default: break;
   }
   return m;
@@ -1887,7 +1892,7 @@ static int32_t bubble(const Say *s) {                    // how wide the frame a
 // Where a line without a frame stands: its left end, how wide its letters are, and how much air goes between them
 typedef struct { int32_t x, wide, air, last; uint32_t spread; } Line;
 // Words that stand or move in one of the new ways get a wider space. All others stay as they always were
-static int32_t space_more(const Say *s) { return s->look >> 9 || (s->look & 255u) >= SWING_TEXT; }
+static int32_t space_more(const Say *s) { return (s->look & 255u) != QUIVER_TEXT && (s->look >> 9 || (s->look & 255u) >= SWING_TEXT); }
 #define WORD_AIR 3                                       // between two words there is this much more of it
 static Line line_of(const Say *s, int32_t open) {        // open: 0 to 256, how far the letters have moved apart
   Line l = {2, 0, 0, 0, s->look & LOOK_SPREAD};
@@ -1928,7 +1933,7 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
   const int32_t b = beat_now(s);
   const Say *say = saying(b);
   if (!say) return;
-  const uint32_t style = say->look & 255u, large = say->look & LOOK_BIG, moves = style >= SWING_TEXT;
+  const uint32_t style = say->look & 255u, large = say->look & LOOK_BIG, moves = style >= SWING_TEXT && style <= RUN_TEXT;
   int32_t edge = W, start = 0, x = large ? 2 : say->who == NOBODY ? 2 : 7, y = large ? 0 : 4, n = 0;
   if (!large && say->who != NOBODY) {                   // a frame around the words, on the speaker's side; its middle stretches
     const uint32_t which = say->who == KOUZY ? 0u : say->who == VOICE ? 2u : 1u;
@@ -1959,6 +1964,7 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
     int32_t k = 0;
     for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(say->text), i)); ++i) { if (k >= there) unit += SAYING(c); k += c != ' ' || large; }
     unit = (int32_t)(say->to - say->from) * 218 / most(unit, 1);
+    if (say->look & LOOK_QUICK) unit = least(unit, 14 * 256);   // 18 letters to the second at 120 beats to the minute
   }
   int32_t along = 0, steps = 0;                          // how wide the letters before this one are, and how much air is between them
   for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(say->text), i)); ++i) {
