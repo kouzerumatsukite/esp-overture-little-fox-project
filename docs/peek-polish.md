@@ -63,7 +63,9 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
 - [x] **The big high five** · `encore` · 00:48–00:51.5
   Done: [they run up, hang in the air and CLAP](../studio/rigs/big-high-five.rig.json) in front of [rays](../studio/rigs/clap-rays.rig.json), and it blows both of them onto their bottoms. Kouzy's glasses land back on his nose.
 - [x] **One pixel size, one palette** · every scene
-  Done: the sheets came with pixels of very different sizes and with slightly different furs, scarves and boots. Every drawing of both foxes, and of the bush around Kouzy, is now on one grid (0.34 dots to a pixel at its usual size), in one palette for each, with an outline of one pixel. The big faces of the close-ups stay as they are.
+  Done: the sheets came with pixels of very different sizes and with slightly different furs, scarves and boots. Every drawing of both foxes, and of the bush around Kouzy, is now on one grid (0.34 dots to a pixel at its usual size), in one palette for each, with a thin outline. Curves have in-between pixels, half way between crisp steps and a plain average. The big faces of the close-ups stay as they are.
+- [x] **Gone** · `tiptoe` · 00:14–00:16
+  Done: both stay the same size during the whole chase. Kouzy speeds up and leaves the picture, CutieDot speeds up after him, and the camera only strolls behind until she is gone too. They leave a [puff of dust](../studio/rigs/take-off-dust.rig.json) where they take off.
 - [x] **CutieDot, cut clean** · `tiptoe + tail` · 00:09–00:14.5, 00:40–00:47
   Done: her poses from the [older](../sheets/cutiedot-finds-out.png) [sheets](../sheets/cutiedot-sneaks.png) are cut again with a magic wand, with a new outline, a whole tail and the fur colour of the new sheets. She [creeps](../studio/rigs/cutiedot-sneaks.rig.json) low and leaning forward, one slow step on every beat: her weight goes over the front foot before the other one lifts, and [trots](../studio/rigs/cutiedot-trots.rig.json) through the garden in eight.
 - [x] **Tiptoe, from the start** · `tiptoe` · 00:08.5–00:13
