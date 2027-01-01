@@ -77,6 +77,10 @@ uint32_t flash_capacity(void); // actual JEDEC capacity, or 0 if unknown
 #endif
 #ifndef ESP32
 int flash_write(uint32_t to, const void *from, uint32_t bytes);
+#if MOVIE_COPY                                            // the cache of the movie, engine/tlfs-layout.h, and nothing else on the chip
+int flash_movie_erase(uint32_t at);                       // its 4 KiB sector at `at`
+int flash_movie_write(uint32_t to, const uint32_t *from, uint32_t bytes);   // whole words, inside one page of 256 bytes
+#endif
 uint32_t flash_free(void);                 // the first sector behind the program
 #define FLASH_MAPPED 0x100000u             // the part the CPU can read directly
 const uint32_t *flash_window(uint32_t at);

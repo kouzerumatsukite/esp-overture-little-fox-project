@@ -23,6 +23,9 @@ typedef const uint32_t *FoxWordsRef;
 #define ART_DATA(a) ((a)->data)
 #define ART_BOXES(a) ((a)->boxes)
 #define PART_DATA(p) ((p)->data)
+#define ART_PAL(a) ((a)->palette)                         // colour artwork: its RGBA colours, or 0 for a picture in greys
+#define PART_PAL(p) ((p)->palette)
+#define PART_HER(p) ((p)->her)                            // the same picture in CutieDot's colours
 #define THING_ART(t) ((t)->art)
 #define TEXT_OF(t) (t)
 #else
@@ -37,6 +40,7 @@ typedef const uint32_t *FoxWordsRef;
 #define MOVIE_DIR_MAX 32u
 #define MOVIE_PREFIX_BYTES 16u
 #define MOVIE_NONE 0xFFFFFFFFu
+#define MOVIE_FEATURE_RGBA 1u                             // required_features, bit 0: artwork in colour, docs/espmovie-format.md
 #define MOVIE_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
 // What the player has room for. A movie that needs more is refused (and studio/export-movie.mjs refuses to make it).
 #define MOVIE_ITEMS 48u                                   // things in one scene of the TLFS Studio
@@ -45,8 +49,21 @@ typedef const uint32_t *FoxWordsRef;
 #define MOVIE_TILES 8u
 #define MOVIE_SONGS 8u                                    // songs, and the bank of sounds after them
 // ---- Records that are used where they lie: every field is a whole word ----
-typedef struct { uint32_t data, bytes, boxes, w, h, frames; } Art;          // data, boxes: offsets of words in the movie. Boxes: three words a frame, as in art.h
-typedef struct { uint32_t data; int32_t x, y, w, h; } Part;                 // data: offset of its bytes, w * h of them; 0 if the frame is empty
+// A movie in colour (MOVIE_FEATURE_RGBA) has a palette of 256 RGBA8888 words with its pictures and parts; a grey one does not have these fields.
+#if COLOR_ART
+#if ST_PALETTE != 3
+#error "a movie in colour needs ST_PALETTE=3: one byte a dot, and RGBA palettes"
+#endif
+#define MOVIE_PAL , palette
+#define MOVIE_HER ; uint32_t palette, her
+#define MOVIE_FEATURES MOVIE_FEATURE_RGBA
+#else
+#define MOVIE_PAL
+#define MOVIE_HER
+#define MOVIE_FEATURES 0u
+#endif
+typedef struct { uint32_t data, bytes, boxes, w, h, frames MOVIE_PAL; } Art;   // data, boxes: offsets of words in the movie. Boxes: three words a frame, as in art.h
+typedef struct { uint32_t data; int32_t x, y, w, h MOVIE_HER; } Part;   // data: offset of its bytes, w * h of them (twice, if it has her colours); 0 if the frame is empty
 typedef struct { uint32_t art, x, y; } Thing;                               // art: a picture of the movie; x is its middle, y its bottom
 typedef struct { uint32_t kind, index, count, spare; } MovieRole;          // kind: 1 picture (index), 2 parts (first, count), 3 words (offset, count)
 enum { MOVIE_ROLE_NONE, MOVIE_ROLE_ART, MOVIE_ROLE_PART, MOVIE_ROLE_WORDS };
@@ -68,8 +85,17 @@ typedef struct {                                          // the movie, opened. 
 } MovieView;
 extern MovieView movie;
 static inline const uint32_t *movie_words(uint32_t offset) { return (const uint32_t *)(const void *)((const uint8_t *)movie.base + offset); }
-// The pictures and parts that the code draws by name. A movie that lacks one of them is refused by movie_open().
-static inline const Art *movie_role_art(uint32_t role) { return &movie.arts[movie.roles[role].index]; }
+// The pictures and parts that the code draws by name. A movie leaves out those that it never shows; then nothing is drawn for them:
+// a picture without frames, no parts, and joints that are all zero.
+extern const Art movie_no_art;
+extern const uint32_t movie_no_words[16];
+#ifdef MOVIE_TRACK                                        // the PC host can tell which roles a show uses: host --roles
+extern uint8_t movie_role_used[MOVIE_ROLE_COUNT];
+#define ROLE_USED(role) (movie_role_used[role] = 1)
+#else
+#define ROLE_USED(role) ((void)0)
+#endif
+static inline const Art *movie_role_art(uint32_t role) { ROLE_USED(role); const MovieRole *r = &movie.roles[role]; return r->kind ? &movie.arts[r->index] : &movie_no_art; }
 #define ART(name) movie_role_art(ROLE_##name)
 typedef uint32_t ArtRef;
 #define ART_REF(name) ROLE_##name
@@ -78,8 +104,18 @@ typedef uint32_t FoxPartRef, FoxWordsRef;               // role << 8 | first fra
 #define FOX_PARTS(name) ((uint32_t)ROLE_##name << 8)
 #define FOX_WORDS(name) ((uint32_t)ROLE_##name << 8)
 #define FOX_NONE 0u
-static inline const Part *movie_parts(uint32_t ref) { return ref ? &movie.parts[movie.roles[ref >> 8].index + (ref & 255u)] : 0; }
-static inline const uint32_t *movie_role_words(uint32_t ref) { return ref ? movie_words(movie.roles[ref >> 8].index) : 0; }
+static inline const Part *movie_parts(uint32_t ref) {
+  if (!ref) return 0;
+  ROLE_USED(ref >> 8); const MovieRole *r = &movie.roles[ref >> 8]; return r->kind ? &movie.parts[r->index + (ref & 255u)] : 0;
+}
+static inline const uint32_t *movie_role_words(uint32_t ref) {
+  if (!ref) return 0;
+  ROLE_USED(ref >> 8); const MovieRole *r = &movie.roles[ref >> 8]; return r->kind ? movie_words(r->index) : movie_no_words;
+}
+#define MOVIE_PALETTE(offset) ((offset) ? movie_words(offset) : 0)
+#define ART_PAL(a) MOVIE_PALETTE((a)->palette)
+#define PART_PAL(p) MOVIE_PALETTE((p)->palette)
+#define PART_HER(p) MOVIE_PALETTE((p)->her)
 #define PARTS_OF(ref) movie_parts(ref)
 #define WORDS_OF(ref) movie_role_words(ref)
 #define ART_DATA(a) movie_words((a)->data)

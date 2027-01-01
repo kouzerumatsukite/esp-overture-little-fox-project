@@ -10,6 +10,10 @@
 #include "littlefs/lfs.h"
 #include "tlfs-cache.h"
 #include "tlfs-device.h"
+#if MOVIE_COPY
+#include "movie.h"
+#include "stage-model.h"
+#endif
 #pragma GCC optimize ("no-tree-loop-distribute-patterns")   // no strlen() inside strlen()
 
 #ifndef LFS_READONLY
@@ -30,14 +34,20 @@ typedef struct {
   lfs_dir_t dir;
   struct lfs_info info;
   uint32_t reads, read_bytes, file_at;
+  uint32_t us, last;                                 // the clock of the CPU turns over every 27 seconds, so every read adds what has passed
   uint32_t cache[3][CACHE / 4u], lookahead[2];
   uint32_t scratch[TLFS_READ_CHUNK / 4u], other[TLFS_READ_CHUNK / 4u], bounce[TLFS_READ_CHUNK / 4u];
   Piece piece[PIECES];
   uint32_t pieces, open_piece, folder_length;        // open_piece: which piece's file is open, PIECES = none
   char path[PATH];
+#if MOVIE_COPY
+  TlfsStageWork stage;
+  uint32_t told;
+#endif
 } Loader;
 static Loader *ld;
 
+static void tick(void) { const uint32_t now = cycles(), passed = (now - ld->last) / CPU_MHZ; ld->us += passed; ld->last += passed * CPU_MHZ; }
 uint32_t tlfs_device_work_bytes(void) { return sizeof(Loader); }
 
 // ---- Physical flash, inside one region only, aligned reads of at most 256 bytes ----------------
@@ -47,7 +57,7 @@ static int region_read(void *ctx, uint32_t at, void *to, uint32_t n) {
   if (at < r->start || at > r->end || n > r->end - at || n > TLFS_READ_CHUNK) return 0;
   if ((at & 3u) || (n & 3u)) return 0;
   void *into = ((uintptr_t)to & 3u) ? (void *)ld->bounce : to;   // flash_read wants a word-aligned buffer
-  ++ld->reads; ld->read_bytes += n;
+  ++ld->reads; ld->read_bytes += n; tick();
   if (flash_read(at, into, n)) return 0;
   if (into != to) { uint8_t *d = to; const uint8_t *s = into; for (uint32_t i = 0; i < n; ++i) d[i] = s[i]; }
   return 1;
@@ -58,7 +68,7 @@ static int read_block(const struct lfs_config *c, lfs_block_t block, lfs_off_t o
   const uint32_t blocks = (TLFS_LAYOUT_FS_END - TLFS_LAYOUT_FS_START) / c->block_size;
   if (block >= blocks || offset > c->block_size || size > c->block_size - offset || (offset & 3u) || (size & 3u) || ((uintptr_t)to & 3u))
     return LFS_ERR_IO;
-  ++ld->reads; ld->read_bytes += size;
+  ++ld->reads; ld->read_bytes += size; tick();
   return flash_read(TLFS_LAYOUT_FS_START + block * c->block_size + offset, to, size) ? LFS_ERR_IO : 0;
 }
 static uint32_t mount(void) {
@@ -204,10 +214,36 @@ static uint32_t pieces_changed(const TlfsSource *copy, uint32_t movie) {
   return changed;
 }
 
+#if MOVIE_COPY
+// ---- A new movie: into the cache ---------------------------------------------------------------
+static int copy_erase(void *ctx, uint32_t at) { (void)ctx; return !flash_movie_erase(at); }
+static int copy_write(void *ctx, uint32_t at, const void *from, uint32_t n) {
+  (void)ctx;
+  if (!((ld->told++) & 63u)) { print("."); uart_pump(); }                 // every 16 KB
+  return !flash_movie_write(at, from, n);
+}
+static int copy_check(void *ctx, const TlfsSource *source) {             // all that movie_open() asks, before anything is erased
+  (void)ctx;
+  const uint32_t bad = movie_check_source(source, (uint8_t *)ld->scratch, 0);
+  if (bad) { print("  this player cannot play it: "); print(movie_error(bad)); print("\r\n"); }
+  return !bad;
+}
+static uint32_t copy_in(const TlfsSource *source, const TlfsSource *flash, uint32_t image_end, TlfsDeviceView *view) {
+  const TlfsStageFlash target = {*flash, copy_erase, copy_write, image_end, 1};
+  TlfsStageStats stats;
+  print("  a new movie, copying ");
+  view->copy = (uint32_t)tlfs_stage_model(&target, source, copy_check, 0, &ld->stage, &stats);
+  view->erased = stats.erased; view->written = stats.programmed;
+  print(view->copy <= TLFS_STAGE_REUSED ? " done\r\n" : " FAILED\r\n");
+  return view->copy <= TLFS_STAGE_REUSED;
+}
+#endif
+
 // ---- Report ----------------------------------------------------------------------------------
 const char *tlfs_device_why(uint32_t state) {
   static const char *const why[] = {"nothing bound", "the cache is an exact copy of the file", "the file is not there; the valid cache stays bound",
-    "the file was refused; the valid cache stays bound", "a different valid file waits; copying it in is R5 and not enabled, so the old cache stays bound"};
+    "the file was refused; the valid cache stays bound", "a different valid file waits; this firmware does not copy, so the old cache stays bound",
+    "the new movie is in the cache now", "the new movie could not be copied"};
   return state < sizeof why / sizeof why[0] ? why[state] : "?";
 }
 const char *tlfs_device_chip_why(uint32_t chip) {
@@ -233,14 +269,14 @@ uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, Tlfs
   const uint32_t from = cycles();
   if (!path) path = TLFS_DEVICE_PATH;
   *view = (TlfsDeviceView){0};
-  print("TLFS loader (R4, read only): "); print(path); print("\r\n");
+  print(MOVIE_COPY ? "TLFS loader: " : "TLFS loader (R4, read only): "); print(path); print("\r\n");
   const uint32_t capacity = flash_capacity(), image_end = flash_free();
   if (!work || ((uintptr_t)work & 3u) || bytes < sizeof(Loader)) view->chip = TLFS_CHIP_WORK;
   else if (capacity != TLFS_LAYOUT_FLASH_BYTES) view->chip = TLFS_CHIP_CAPACITY;
   else if (!tlfs_layout_candidate_fits(capacity, image_end, 64u)) view->chip = TLFS_CHIP_IMAGE;
   if (view->chip != TLFS_CHIP_OK) { line("  refused: ", tlfs_device_chip_why(view->chip)); line("  ", tlfs_device_why(TLFS_NONE)); return TLFS_NONE; }
   ld = (Loader *)work;
-  *ld = (Loader){.open_piece = PIECES};
+  *ld = (Loader){.open_piece = PIECES, .last = from};
   uint8_t *p = (uint8_t *)ld->scratch, *q = (uint8_t *)ld->other;
 
   // The cache slot: only its own region of the chip may be read.
@@ -280,6 +316,13 @@ uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, Tlfs
         view->state = same > 0 ? TLFS_READY : TLFS_CACHED_NEW_WAITS;
         if (folder && same >= 0) view->changed = same > 0 ? 0 : pieces_changed(&copy, source.bytes);
       } else if (folder && view->file == TLFS_FILE_VALID) view->changed = ld->pieces;
+#if MOVIE_COPY
+      if (view->file == TLFS_FILE_VALID && view->state != TLFS_READY) {
+        const uint32_t copied = copy_in(&source, &flash, image_end, view);
+        view->cache = (uint32_t)tlfs_cache_probe(&flash, image_end, p, &cache, &cached) + 1u;   // what is there now, and nothing else, counts
+        view->state = copied && view->cache == TLFS_CACHE_OK + 1u ? TLFS_COPIED : TLFS_COPY_FAILED;
+      }
+#endif
     }
     if (!folder && opened) lfs_file_close(&ld->lfs, &ld->file);
     if (folder && ld->open_piece < PIECES) lfs_file_close(&ld->lfs, &ld->file);
@@ -290,22 +333,31 @@ uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, Tlfs
     view->bytes = cached.bytes; view->checksum = cached.checksum;
     if (view->file != TLFS_FILE_VALID) view->state = view->file <= TLFS_FILE_MISSING ? TLFS_CACHED_NO_SOURCE : TLFS_CACHED_SOURCE_BAD;
   } else view->state = TLFS_NONE;
+  tick(); view->us = ld->us;
   view->flash_reads = ld->reads; view->flash_read_bytes = ld->read_bytes;
   ld = 0;                                                               // the work memory is the caller's again
 
-  view->us = (cycles() - from) / CPU_MHZ;
   line("  file:  ", tlfs_device_file_why(view->file));
   if (view->refused[0]) line("  refused: ", view->refused);
   if (view->parts) { print("  folder: "); print_number(view->parts, 1); print(" files, "); print_number(view->changed, 1); line(" differ from the cache", ""); }
   line("  cache: ", tlfs_device_cache_why(view->cache));
   line("  ", tlfs_device_why(view->state));
   print("  "); print_number(view->us / 1000u, 1); print(" ms, "); print_number(view->flash_read_bytes / 1024u, 1);
-  line(" KB read, nothing written", "");
+  if (view->erased) { print(" KB read, "); print_number(view->erased * 4u, 1); line(" KB of the cache rewritten", ""); }
+  else line(" KB read, nothing written", "");
   return view->state;
 }
 
 // ---- What LittleFS needs from the C library (as in the tracker's files.c) ---------------------
 #ifdef __XTENSA__
+#if MOVIE_COPY
+void *memmove(void *to, const void *from, size_t n) {
+  uint8_t *d = to; const uint8_t *s = from;
+  if (d < s) while (n--) *d++ = *s++;
+  else while (n--) d[n] = s[n];
+  return to;
+}
+#endif
 int memcmp(const void *a, const void *b, size_t n) {
   for (const uint8_t *x = a, *y = b; n--; ++x, ++y) if (*x != *y) return *x - *y;
   return 0;

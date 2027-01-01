@@ -85,7 +85,24 @@ PC=1 MOVIE=1 ./build.sh
 build/overture/host --movie build/edited.tlfsmovie video.raw sound.raw 0
 ```
 
-The folder is normalized JSON, not a replacement for the original artwork or Studio projects. Direct LittleFS folder loading and the no-recompile device activation path are still planned; the embedded build is not yet a standalone device player.
+The folder is normalized JSON, not a replacement for the original artwork or Studio projects.
+
+### A show in a folder on the chip
+
+The player can also live on the chip alone, with the show as a folder in LittleFS. Then a changed show needs no new firmware:
+
+```sh
+./movie.sh --player                              # once: build/movies/fox-player-st7735.bin
+./movie.sh studio/projects/peek.tlfs.json        # build/movies/peek/show/, and the same as littlefs.bin
+esptool.py write_flash 0x0 build/movies/fox-player-st7735.bin 0x200000 build/movies/peek/littlefs.bin
+# after a change in the project: make the folder again, and flash only that
+./movie.sh studio/projects/peek.tlfs.json && esptool.py write_flash 0x200000 build/movies/peek/littlefs.bin
+```
+
+- `movie.sh` plays the whole show on the PC, keeps only the pictures it uses, and checks that the small movie looks and sounds the same as the whole one. Peek! is 293 KB in colour instead of 898 KB, the Overture 727 KB. There is room for 764 KB.
+- It is in colour for the ST7735. `TFT= ./movie.sh …` makes greys for the SSD1306. A movie in colour needs the colour player, a grey one the grey player.
+- When it starts, the player compares the folder with its copy in the mapped part of the flash. If they differ, it checks the new movie, copies only the 4 KB pieces that changed, compares every byte, and then plays. If the power goes in between, the next start does it again. The first copy of Peek! takes about 12 seconds, a start without a change 2 (in the emulator).
+- **Not tried on a real board yet.** This layout uses 0x040000 to 0x100000 for the copy and 0x200000 to 0x3F8000 for LittleFS, so flashing it replaces the all-in-one demo and whatever else is there.
 
 ### Optional picture filtering
 
@@ -120,7 +137,7 @@ The orchestra: a fox plays the violin, a rabbit the cello, a badger the bass, a 
 
 ## Roadmap: a reusable movie player
 
-The next major milestone is to separate the firmware from its movie data, so TLFS Studio can export an `.tlfsmovie` package and update the scenes, artwork and music on LittleFS without recompiling the player. See the [roadmap](ROADMAP.md), [playback format design](docs/espmovie-format.md) and [content loader design](docs/content-loader.md). These are proposed milestones, not available firmware features yet.
+The firmware can now be separate from its movie data ([a show in a folder on the chip](#a-show-in-a-folder-on-the-chip)), so far in the emulator. Next come real boards, and TLFS Studio exporting the folder by itself. See the [roadmap](ROADMAP.md), [playback format design](docs/espmovie-format.md) and [content loader design](docs/content-loader.md).
 
 ## Help with it
 

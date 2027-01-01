@@ -14,6 +14,10 @@ extern void uart_div_modify(uint8_t uart_no, uint32_t div);
 extern void *_xtos_set_exception_handler(int cause, void *fn);
 extern int SPIRead(uint32_t from, void *to, uint32_t bytes);
 extern int SPIWrite(uint32_t to, const void *from, uint32_t bytes);
+#if MOVIE_COPY
+#include "tlfs-layout.h"
+extern int SPIEraseSector(uint32_t sector);
+#endif
 extern uint32_t _bss_start, _bss_end, _irom0_end;
 
 // ---- UART0 output through a RAM ring, so printing never stalls the audio ---------------------
@@ -70,7 +74,11 @@ static IRAM __attribute__((noinline)) int flash_do(uint32_t what, uint32_t at, v
   uint32_t level;
   __asm__ volatile("rsil %0, 15" : "=a"(level));
   Cache_Read_Disable();
+#if MOVIE_COPY
+  const int result = what == 0 ? SPIRead(at, data, bytes) : what == 1 ? SPIWrite(at, data, bytes) : SPIEraseSector(at >> 12);
+#else
   const int result = what == 0 ? SPIRead(at, data, bytes) : SPIWrite(at, data, bytes);
+#endif
   Cache_Read_Enable(0, 0, 1);
   __asm__ volatile("wsr %0, ps\n isync" :: "a"(level));
   return result;
@@ -130,6 +138,17 @@ int flash_write(uint32_t to,const void*from,uint32_t bytes){
    (to&3u)||(bytes&3u)||((uintptr_t)from&3u))return 1;
  return flash_do(1,to,(void*)from,bytes);
 }
+#if MOVIE_COPY
+// Only the place of the movie, whatever the caller asks for: not the program, not LittleFS.
+static int movie_place(uint32_t at, uint32_t bytes) {
+  return at >= TLFS_LAYOUT_CACHE_START && at >= flash_free() && at < TLFS_LAYOUT_CACHE_END && bytes <= TLFS_LAYOUT_CACHE_END - at;
+}
+int flash_movie_erase(uint32_t at) { return !movie_place(at, 4096u) || (at & 4095u) ? 1 : flash_do(2, at, 0, 0); }
+int flash_movie_write(uint32_t to, const uint32_t *from, uint32_t bytes) {
+  if (!movie_place(to, bytes) || !bytes || ((to | bytes | (uintptr_t)from) & 3u) || bytes > 256u - (to & 255u)) return 1;
+  return flash_do(1, to, (void *)from, bytes);
+}
+#endif
 uint32_t flash_free(void) { return ((uint32_t)&_irom0_end - 0x40200000u + 4095u) & ~4095u; }
 const uint32_t *flash_window(uint32_t at) { return (const uint32_t *)(0x40200000u + at); }
 

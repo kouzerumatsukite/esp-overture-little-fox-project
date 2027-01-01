@@ -5,12 +5,16 @@
 // engine/tlfs-cache.c, mounts the LittleFS partition read-only with the exact block size and count, preflights
 // the selected .tlfsmovie with engine/tlfs-source.c, and compares the two byte for byte. The path may also be a
 // movie folder (loader/tools/split-movie.mjs: head.tlfs and one file per section), which is checked as the movie
-// it joins into, without joining it anywhere. It never erases,
-// programs or formats flash, never searches for a partition, and leaves nothing mounted.
+// it joins into, without joining it anywhere. It never searches for a partition, never writes to LittleFS and leaves
+// nothing mounted. MOVIE_COPY=0 (as built by default): it writes nothing at all. MOVIE_COPY=1: a file that is not in the
+// cache is checked completely (movie_check_source) and then copied there, once per start, with loader/stage-model.c.
 #pragma once
 #include <stdint.h>
 #include "tlfs-layout.h"
 
+#ifndef MOVIE_COPY
+#define MOVIE_COPY 0
+#endif
 #ifndef TLFS_DEVICE_PATH
 #define TLFS_DEVICE_PATH "/movies/overture.tlfsmovie"
 #endif
@@ -22,7 +26,9 @@ enum {                                     // what is bound
   TLFS_READY,                              // the committed cache is a byte-for-byte copy of the file
   TLFS_CACHED_NO_SOURCE,                   // the file or the filesystem is gone; the valid cache stays bound
   TLFS_CACHED_SOURCE_BAD,                  // the file was refused; the valid cache stays bound
-  TLFS_CACHED_NEW_WAITS,                   // a different valid file waits; copying it in is R5, not enabled
+  TLFS_CACHED_NEW_WAITS,                   // a different valid file waits; this firmware does not copy (MOVIE_COPY=0)
+  TLFS_COPIED,                             // MOVIE_COPY=1: the file was new; it is in the cache now, checked byte for byte
+  TLFS_COPY_FAILED,                        // MOVIE_COPY=1: it could not be copied. The old movie is bound if it was not touched yet
 };
 enum {                                     // the chip and the layout
   TLFS_CHIP_OK, TLFS_CHIP_CAPACITY, TLFS_CHIP_IMAGE, TLFS_CHIP_WORK
@@ -40,7 +46,8 @@ typedef struct {
   uint32_t file_bytes;                     // the file's length (a folder: the movie it joins into), when there is one
   uint32_t parts, changed;                 // a folder: its files, and how many of them differ from the cache
   char refused[16];                        // a folder: the first file that does not belong or does not fit
-  uint32_t flash_reads, flash_read_bytes, us;   // what the look cost; nothing is ever written
+  uint32_t flash_reads, flash_read_bytes, us;   // what the look cost
+  uint32_t erased, written, copy;          // MOVIE_COPY=1: sectors and pages of the cache, and the TlfsStageResult
 } TlfsDeviceView;
 
 // Borrows `work` (word-aligned, at least tlfs_device_work_bytes()) only while it runs. Prints a short report on

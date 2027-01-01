@@ -25,7 +25,7 @@ Every numeric field is explicit, little-endian, 32-bit unless identified otherwi
 | 4 | dir_offset | offset to section directory |
 | 5 | dir_count | number of entries |
 | 6 | dir_stride | 24 bytes for v1.0 |
-| 7 | required_features | required runtime capability bits; initially zero until registry is defined |
+| 7 | required_features | required runtime capability bits. Bit 0: artwork in colour, see [movies in colour](#movies-in-colour-and-pictures-that-are-left-out). All others zero; an unknown bit refuses the movie |
 | 8 | optional_features | advisory capability bits; zero in draft v1.0 until the registry is defined |
 | 9 | width | logical picture width, 128 in first player |
 | 10 | height | logical picture height, 48 in first player |
@@ -135,6 +135,19 @@ What `studio/export-movie.mjs` writes and `engine/movie.c` reads today. The head
 
 The player keeps fixed room (`MOVIE_ITEMS` 48 things in a scene, 8 triggers, 16 rigs, 8 grounds and maps, 8 songs, 3 sounds at once) and the exporter refuses a movie that needs more. R1 checks the header, the checksums, the directory, every section prefix, the pictures, parts, roles, world, time, story tables and every song with the tracker's own ESPTB validator; the initial R1 scene checks were shallow; further checks are described below.
 
+
+## Movies in colour, and pictures that are left out
+
+**Required feature bit 0 (RGBA palettes).** ARTS and PART records are 28 bytes instead of 24 and 20:
+
+| Tag | Stride | One more field at the end |
+| --- | ---: | --- |
+| ARTS | 28 | palette offset, 0 for a picture in greys (A4:luma4, as in a grey movie) |
+| PART | 28 | palette offset, and the palette offset of CutieDot's colours. If that one is there, the pixels are w × h bytes for him and then w × h for her |
+
+A palette is 256 RGBA8888 words (`0xAARRGGBB`), whatever the picture needs, and a pixel is one byte that chooses one of them. So no pixel can read outside the movie, and the checker does not need to look at them all. The colours of a scene (`FoxArt` palette) are up to 256 words of RGB565, with 1,024 bytes of the file behind their start. A player takes the movies of its own kind: a colour player refuses a movie without the bit, a grey one refuses it with the bit. `COLOR_ART=1 ST_PALETTE=3` makes this artwork, which is what `./build.sh` uses for the ST7735.
+
+**Pictures that are left out.** A role record of four zeros means that the show never uses this picture, these parts or these words. The player then draws nothing for it. A story line that needs such a picture (a face, a letter, an effect) still refuses the movie. `host --roles FILE` writes the roles that a show has used, and `export-movie.mjs --roles FILE` packs only those, what the scenes place by name, and the things of the world if its tiles are seen. Older players refuse such a movie.
 
 ## R2 continuation: nested validation
 

@@ -61,6 +61,10 @@ int main(int c, char **a) {
     fclose(f); pack = owned_movie; bytes = (uint32_t)n;
     a += 2; c -= 2;
   }
+#ifdef MOVIE_TRACK
+  const char *roles_file = NULL;                         // host [--movie FILE] --roles FILE VIDEO SOUND PLANES: which pictures of the code did the show use?
+  if (c > 2 && !strcmp(a[1], "--roles")) { roles_file = a[2]; a += 2; c -= 2; }
+#endif
   const uint32_t bad = movie_open(pack, bytes);
   if (bad) { fprintf(stderr, "movie: %s\n", movie_error(bad)); free(owned_movie); return 1; }
 #endif
@@ -120,6 +124,13 @@ int main(int c, char **a) {
   }
   fclose(v); fclose(w);
 #if MOVIE
+#ifdef MOVIE_TRACK
+  if (roles_file) {
+    FILE *r = fopen(roles_file, "w"); if (!r) return 1;
+    for (uint32_t i = 1; i < MOVIE_ROLE_COUNT; ++i) if (movie_role_used[i]) fprintf(r, "%u\n", i);
+    fclose(r);
+  }
+#endif
   free(owned_movie);
 #endif
   return 0;

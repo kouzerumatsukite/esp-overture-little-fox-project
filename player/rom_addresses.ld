@@ -4,6 +4,7 @@ PROVIDE ( rom_i2c_writeReg_Mask = 0x4000730c );
 PROVIDE ( Cache_Read_Enable = 0x40004678 );
 PROVIDE ( Cache_Read_Disable = 0x400047f0 );
 PROVIDE ( SPIWrite = 0x40004a4c );
+PROVIDE ( SPIEraseSector = 0x40004a00 );
 PROVIDE ( SPIRead = 0x40004b1c );
 PROVIDE ( uart_div_modify = 0x400039d8 );
 PROVIDE ( ets_isr_attach = 0x40000f88 );

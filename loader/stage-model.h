@@ -1,4 +1,5 @@
-// R5 host transaction model only. No ESP8266 flash adapter or build integration.
+// The copy of a movie into its cache, as one transaction (R5). The PC tests run it against a simulated chip that loses its
+// power at every point; loader/tlfs-device.c runs the same code on the ESP8266 when it is built with MOVIE_COPY=1.
 #pragma once
 #include "tlfs-cache.h"
 
@@ -18,7 +19,7 @@ typedef struct {
 // A preflight CRC check alone is NOT sufficient. No device implementation yet.
 typedef int (*TlfsStageSemantic)(void *ctx, const TlfsSource *src);
 typedef struct {
-  uint32_t erased, programmed, reused;
+  uint32_t erased, programmed, reused, kept;   // kept: sectors that held the right bytes already
 } TlfsStageStats;
 typedef struct {
   _Alignas(4) uint8_t first[TLFS_READ_CHUNK], second[TLFS_READ_CHUNK];

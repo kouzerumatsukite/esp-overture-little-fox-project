@@ -7,6 +7,11 @@
 #define FOX_POLL() demo_poll()
 #define FOX_MAX_TRIGGERS 8
 void demo_poll(void);
+#if MOVIE                                                 // an item is used where it lies in the movie: fifteen words, `key` is an offset
+typedef struct { uint32_t key; int32_t keys, what, on, trigger, depth, speed, start, letters, kind, repeats, leans, glides, glide, screen; } FoxItem;
+#define FOX_KEYS(it) ((const FoxKey *)(const void *)movie_words((it)->key))
+#define FOX_WORDS_OF(it) 0                                 // the words of a scene are said by the story
+#endif
 #include "fox_scene.h"
 void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q);
 void demo_layer(DemoPixel *px, const FoxSprite *q);

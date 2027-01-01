@@ -34,6 +34,16 @@ static TlfsStageResult program(const TlfsStageFlash *t, uint32_t at, uint32_t n,
   if (!read_exact(&t->flash,at,w->second,n)) return TLFS_STAGE_IO;
   return memcmp(w->first,w->second,n) ? TLFS_STAGE_VERIFY : TLFS_STAGE_OK;
 }
+// Does this sector hold these bytes of the source already? What is behind the end of the movie does not matter. -1: cannot be read.
+static int sector_same(const TlfsStageFlash *t, const TlfsSource *src, uint32_t off, uint32_t n, TlfsStageWork *w) {
+  for (uint32_t i=0;i<n;) {
+    uint32_t k=n-i; if (k>CHUNK) k=CHUNK;
+    if (!read_exact(src,off+i,w->first,k) || !read_exact(&t->flash,DATA+off+i,w->second,k)) return -1;
+    if (memcmp(w->first,w->second,k)) return 0;
+    i+=k;
+  }
+  return 1;
+}
 TlfsStageResult tlfs_stage_model(const TlfsStageFlash *t, const TlfsSource *src,
     TlfsStageSemantic semantic, void *semantic_ctx, TlfsStageWork *w, TlfsStageStats *stats) {
   if (!stats) return TLFS_STAGE_DENIED;
@@ -60,13 +70,17 @@ TlfsStageResult tlfs_stage_model(const TlfsStageFlash *t, const TlfsSource *src,
   }
   TlfsStageResult e=erase(t,START,w,stats);
   if (e!=TLFS_STAGE_OK) return e;
-  // Once the old marker is gone, erase exactly the sectors touched by the
-  // incoming movie. All pointers into the authoritative source remain read-only.
+  // Once the old marker is gone, erase exactly the sectors that the incoming
+  // movie changes. All pointers into the authoritative source remain read-only.
+  // The complete comparison below still covers the sectors that stayed.
   for (uint32_t off=0;off<src->bytes;off+=SECTOR) {
-    e=erase(t,DATA+off,w,stats);
-    if (e!=TLFS_STAGE_OK) return e;
     uint32_t n=src->bytes-off;
     if (n>SECTOR) n=SECTOR;
+    const int same=sector_same(t,src,off,n,w);
+    if (same<0) return TLFS_STAGE_IO;
+    if (same) { ++stats->kept; continue; }
+    e=erase(t,DATA+off,w,stats);
+    if (e!=TLFS_STAGE_OK) return e;
     for (uint32_t i=0;i<n;) {
       uint32_t k=n-i; if (k>CHUNK) k=CHUNK;
       if (!read_exact(src,off+i,w->first,k)) return TLFS_STAGE_IO;

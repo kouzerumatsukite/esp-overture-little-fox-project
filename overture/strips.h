@@ -552,7 +552,7 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
 #if DOUBLE_ART
   // Normal indexed sprites share a source row and palette across the span.
   if (!filter_mode && a.indices && !a.wrap && !a.alive && !a.mirror) {
-    const uint32_t *pal=a.part ? (a.her && a.part->her ? a.part->her : a.part->palette) : a.art->detail_palette;
+    const uint32_t *pal=a.part ? (a.her && a.part->her ? PART_HER(a.part) : PART_PAL(a.part)) : a.art->detail_palette;
     const unsigned area=a.width*a.height;
     for (int y=y0; y<y1; y+=step,v+=step*q->dv,px+=STRIP_WIDTH) {
       int j=v>>17;
@@ -582,7 +582,7 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
 #if ST_WORD_SPANS
       if(a.part) {
         row=(Row){PART_DATA(a.part),(unsigned)j*a.w+(a.her&&a.part->her?(unsigned)a.w*a.h:0u),
-          (unsigned)a.w,0,a.her&&a.part->her?a.part->her:a.part->palette};
+          (unsigned)a.w,0,a.her&&a.part->her?PART_HER(a.part):PART_PAL(a.part)};
         // Part bytes use the same palette selection as part_pixel().
       } else
 #endif
@@ -1020,7 +1020,7 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
   // phase row and crop offset already resolved outside the inner sampler.
   // Ordinary scaled cached spans retain the original simpler row path.
   if(!filter_mode && !a.wrap && (a.indices || (a.base && !(a.base>>31))) && (!a.indices || q->du==65536 || a.alive || a.mirror)) {
-    const uint32_t *pal=a.part ? (a.her && a.part->her ? a.part->her : a.part->palette) : a.art->detail_palette;
+    const uint32_t *pal=a.part ? (a.her && a.part->her ? PART_HER(a.part) : PART_PAL(a.part)) : a.art->detail_palette;
     const unsigned area=a.width*a.height;
     for(int y=y0;y<y1;y+=step,v+=q->dv*step,px+=STRIP_WIDTH) {
 #if ILI_EXTENDED
@@ -1085,7 +1085,7 @@ static void paint_texture(DemoPixel *px, const Draw *d, const Texture *q, int y0
 #endif
   // Normal indexed sprites share a source row and palette across the span.
   if (!filter_mode && a.indices && !a.wrap && !a.alive && !a.mirror) {
-    const uint32_t *pal=a.part ? (a.her && a.part->her ? a.part->her : a.part->palette) : a.art->detail_palette;
+    const uint32_t *pal=a.part ? (a.her && a.part->her ? PART_HER(a.part) : PART_PAL(a.part)) : a.art->detail_palette;
     const unsigned area=a.width*a.height;
     for (int y=y0; y<y1; y+=step,v+=q->dv*step,px+=STRIP_WIDTH) {
 #if ILI_EXTENDED
@@ -1290,6 +1290,7 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #endif
       if (d.kind>=GROUND_MAP) {
         const uint8_t *src=saved ? 0 : plane(d.w)+W*j;
+        const uint32_t *const ground_pal=d.kind==GROUND_MAP ? ART_PAL(ART(ground)) : 0;
 #if ST_FAST_SPANS && ST_STRIPS
         if(!st_full && scale==256) {
           for(int i=0;i<W;++i) {
@@ -1299,7 +1300,7 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
             if(d.kind==MIST_MAP)out[i]=PIX_MIX_GRAY(out[i],165,value,256);
             else if(d.kind==LAMP_MAP)out[i]=PIX_SCALE(out[i],256-value);
             else if(d.kind==ADD_MAP)out[i]=PIX_ADD(out[i],value);
-            else out[i]=shade(out[i],color_texel(value,ART(ground)->palette),d.v,0,256);
+            else out[i]=shade(out[i],color_texel(value,ground_pal),d.v,0,256);
           }
           continue;
         }
@@ -1323,7 +1324,7 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
             if (d.kind==MIST_MAP) out[x]=PIX_MIX_GRAY(out[x],165,value,256);
             else if (d.kind==LAMP_MAP) out[x]=PIX_SCALE(out[x],256-value);
             else if (d.kind==ADD_MAP) out[x]=PIX_ADD(out[x],value);
-            else out[x]=shade(out[x],color_texel(value,ART(ground)->palette),d.v,0,256);
+            else out[x]=shade(out[x],color_texel(value,ground_pal),d.v,0,256);
 #else
       DemoPixel *out=px+STRIP_WIDTH*((unsigned)(y-first)>>row_shift);
 #if ILI_FULLSCREEN
@@ -1337,6 +1338,7 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
 #endif
       if (d.kind>=GROUND_MAP) {
         const uint8_t *src=saved ? 0 : plane(d.w)+W*j;
+        const uint32_t *const ground_pal=d.kind==GROUND_MAP ? ART_PAL(ART(ground)) : 0;
 #if ILI_FAST_SPANS && ILI_EXACT
         if(scale==256) {
           for(int i=0;i<W;++i) {
@@ -1347,7 +1349,7 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
             if(d.kind==MIST_MAP){p[0]=PIX_MIX_GRAY(p[0],165,value,256);p[1]=PIX_MIX_GRAY(p[1],165,value,256);}
             else if(d.kind==LAMP_MAP){p[0]=PIX_SCALE(p[0],256-value);p[1]=PIX_SCALE(p[1],256-value);}
             else if(d.kind==ADD_MAP){p[0]=PIX_ADD(p[0],value);p[1]=PIX_ADD(p[1],value);}
-            else {const uint32_t c=ART(ground)->palette[value];p[0]=shade(p[0],c,d.v,0,256);p[1]=shade(p[1],c,d.v,0,256);}
+            else {const uint32_t c=ground_pal[value];p[0]=shade(p[0],c,d.v,0,256);p[1]=shade(p[1],c,d.v,0,256);}
           }
           continue;
         }
@@ -1368,7 +1370,7 @@ static void render_commands(DemoPixel *px,int first,int count,unsigned start,uns
             if (d.kind==MIST_MAP) out[x]=PIX_MIX_GRAY(out[x],165,value,256);
             else if (d.kind==LAMP_MAP) out[x]=PIX_SCALE(out[x],256-value);
             else if (d.kind==ADD_MAP) out[x]=PIX_ADD(out[x],value);
-            else out[x]=shade(out[x],ART(ground)->palette[value],d.v,0,256);
+            else out[x]=shade(out[x],ground_pal[value],d.v,0,256);
 #endif
           }
         }

@@ -14,6 +14,10 @@
 
 Before anything plays, `movie_open()` must still accept the bound movie. The integrated player below implements this gate; standalone build independence and full parity remain R6 work.
 
+## Taking a new movie (`MOVIE_COPY=1`)
+
+By default all of this only looks. The player that `./movie.sh --player` builds has `MOVIE_COPY=1`: a valid movie at `/show` that is not in the cache is checked completely and copied in with `stage-model.c`, once per start. `player/boot.c` erases and programs only inside the cache slot, whatever it is asked for. Not tried on a real board.
+
 ## Packed or as a folder
 
 The path can hold the movie in two ways:
