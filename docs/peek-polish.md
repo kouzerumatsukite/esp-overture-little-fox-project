@@ -66,6 +66,8 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
   Done: the sheets came with pixels of very different sizes and with slightly different furs, scarves and boots. Every drawing of both foxes, and of the bush around Kouzy, is now on one grid (0.34 dots to a pixel at its usual size), in one palette for each, with a thin outline. Curves have in-between pixels, half way between crisp steps and a plain average. The big faces of the close-ups stay as they are.
 - [x] **The proud bush on the bridge** · `tiptoe` · 00:08.6–00:12.5
   Done: he crosses [in the bush kit](../studio/rigs/kouzy-bush-bridge.rig.json) and his eyes tell the story: sly, happy, starry-eyed about his disguise, then he hears something, sweats, and looks anywhere but back. Each foot stays where it stands while the other one steps. His paws hold the bush up at the sides, apart from the legs that walk under it. When she says he has feet, the leaves snap shut and the foot in the air comes down very, very slowly.
+- [x] **Words that act** · every scene
+  Done: CutieDot's words stand on the left, Kouzy's on the right, and what belongs to both in the middle. "Kouzy?" swings in like a sign, "Run!" runs off the picture, "Are you okay?" glides over letter by letter, "I can see your..." stretches until TAIL!, and "Perfectly... calculated!" takes all the room it wants.
 - [x] **One size for his glasses** · `peek`, `tiptoe`, `tail`
   Done: his glasses and his bush are measured against Kouzy himself, so they no longer shrink when he jumps out. Glasses, eyes, drop and the flying bush are on the same half-soft pixel grid as the foxes, and the older bush no longer slips in between at 00:04.5.
 - [x] **The telltale tail swishes** · `tail` · 00:41.2–00:45.5

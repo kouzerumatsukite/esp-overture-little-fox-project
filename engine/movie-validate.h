@@ -409,8 +409,8 @@ static uint32_t check(In *m, Layout *L) {
     uint32_t l[8];
     for (uint32_t k = 0; k < 8u; ++k) l[k] = F(line, k);
     const uint32_t before = i ? F(line - 32u, 5) : 0;    // the style of the line before
-    if (l[0] >= l[1] || l[1] > 4000000u || l[2] > MOUSE || l[4] > 12u || (l[5] & ~511u) ||
-        (l[5] & 255u) > FLOAT_TEXT || l[6] > 3u || ((l[6] & 1u) && (!i || (!(l[5] & 256u) && (before & 256u)))) || ((l[6] & 2u) && i+1u == s[3]) ||
+    if (l[0] >= l[1] || l[1] > 4000000u || l[2] > MOUSE || l[4] > 12u || (l[5] & ~(uint32_t)LOOK_ALL) ||
+        (l[5] & 255u) >= TEXT_STYLES || (l[5] >> 9 & 3u) == 3u || (l[5] >> 11 & 3u) == 3u || l[6] > 15u || ((l[6] & 4u) && !i) || ((l[6] & 8u) && i+1u == s[3]) || ((l[6] & 1u) && (!i || (!(l[5] & 256u) && (before & 256u)))) || ((l[6] & 2u) && i+1u == s[3]) ||
         !valid_text(m, stry, l[7], l[5] & 256u ? 1u : 32u, l[5] & 256u ? s[1] : 126u)) return BAD(MOVIE_BAD_RECORD);
     if (l[2] >= KOUZY) {
       const uint32_t who = l[2] == KOUZY ? ROLE_kouzy_faces : l[2] == CUTIEDOT ? ROLE_cutiedot_faces : ROLE_friend_faces;

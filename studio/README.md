@@ -97,6 +97,21 @@ Flash white % is a keyframed tint for artwork, rigs, pictures, maps and text (0 
 
 The story and all scenes count in **beats of the song**: "Rows in a beat" says how many rows of the tracker that is, usually 4. The timeline shows how loud the song is, and the little meters show its voices, 0 to 15, which rings and flying notes can follow.
 
+**The words act, too.** In a `say` line, words in square brackets say how: `say 28-32 none - [left spaced run] Run!`
+
+| Word | What it does |
+| --- | --- |
+| `left` `center` `right` | where the line stands |
+| `spaced` | its letters move apart |
+| `spread` | they move apart more and more: gl i  d   e |
+| `swing` | hangs and swings like a sign |
+| `glide` | sails in and out, letter after letter |
+| `run` | runs in from the left, and off to the right |
+| `big` | the big letters |
+| `wave` `bounce` `shake` `tremble` `drop` `slide` `fade` `sink` `pop` `float` `still` | as before |
+
+One move, one place and one kind of spacing go together. Place and spacing are for lines without a frame (speaker `none`, or `big`).
+
 **The music goes on from scene to scene.** A scene can bring a song of its own: open it with "Keep it for single scenes" (or choose "Another song" at Music in the tab Scene). It begins with that scene and plays on until another scene brings one, and "The song of the show" starts the first one again. The beats just go on counting. A scene that is not in the story goes on with the music from where you last heard it, also while it loops.
 
 ## Sounds

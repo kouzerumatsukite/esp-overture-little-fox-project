@@ -763,11 +763,11 @@ static int32_t aside(int32_t b) {
 // Portrait nods and letters share the same clock, including on short replies.
 static int32_t characters(const Say *s) {
   int32_t n = 0;
-  for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(s->text), i)); ++i) if (c != ' ' || s->look >> 8) ++n;
+  for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(s->text), i)); ++i) if (c != ' ' || s->look & LOOK_BIG) ++n;
   return n;
 }
 static int32_t letter_step(const Say *s, int32_t count) {
-  return most(1, least(s->look >> 8 ? 28 : 16, (int32_t)(s->to - s->from) / (4 * most(1, count))));
+  return most(1, least(s->look & LOOK_BIG ? 28 : 16, (int32_t)(s->to - s->from) / (4 * most(1, count))));
 }
 static int32_t speaks(const Say *s, int32_t b) {
   const int32_t n = characters(s), since = b - (int32_t)s->from;
@@ -1884,21 +1884,57 @@ static int32_t bubble(const Say *s) {                    // how wide the frame a
   for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(s->text), i)); ++i) n += (int32_t)(title_font[c - 32u][1] >> 24);
   return least(n, W);
 }
+// Where a line without a frame stands: its left end, how wide its letters are, and how much air goes between them
+typedef struct { int32_t x, wide, air, last; uint32_t spread; } Line;
+// Words that stand or move in one of the new ways get a wider space. All others stay as they always were
+static int32_t space_more(const Say *s) { return s->look >> 9 || (s->look & 255u) >= SWING_TEXT; }
+#define WORD_AIR 3                                       // between two words there is this much more of it
+static Line line_of(const Say *s, int32_t open) {        // open: 0 to 256, how far the letters have moved apart
+  Line l = {2, 0, 0, 0, s->look & LOOK_SPREAD};
+  for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(s->text), i)); ++i) {
+    if (s->look & LOOK_BIG) { l.wide += (int32_t)byte_at(letter_widths, c - 1u); ++l.last; }
+    else { l.wide += (int32_t)(title_font[c - 32u][1] >> 24) + (c == ' ' && space_more(s)); l.last += c == ' ' ? WORD_AIR : 1; }
+  }
+  l.last = most(l.last - 1, 1);
+  if (s->look & (LOOK_SPACED | LOOK_SPREAD)) l.air = most(least(l.last * (l.spread ? 4 : 3), W - 6 - l.wide), 0) * open >> 8;
+  if (s->look & LOOK_CENTER) l.x = (W - l.wide - l.air) / 2;
+  if (s->look & LOOK_RIGHT) l.x = W - 2 - l.wide - l.air;
+  return l;
+}
+static int32_t air_before(const Line *l, int32_t i) { return l->spread ? l->air * i / l->last * i / l->last : l->air * i / l->last; }
+// swing: the line hangs like a sign. glide: letter after letter sails in and out. run: in from the left, and off to the right
+static Move move_line(uint32_t style, const Say *s, int32_t b, uint32_t t, int32_t n, int32_t age, int32_t pace, int32_t side, int32_t half) {
+  Move m = {0, 0, 256, 256};
+  const int32_t since = b - (int32_t)s->from, rest = (int32_t)s->to - b, far = s->who == NOBODY ? W : 24;
+  if (style == SWING_TEXT) {
+    const int32_t wide = most(110, 420 - since / 3), now = sn((uint32_t)since * 2u) * wide >> 15;   // 256 = 4 pixels at its ends, less and less
+    m.y = now * side / (half * 64); m.x = -now / 90;
+    if (!(s->pages & 4u)) m.y -= (256 - spring(since * 2)) * 15 >> 8;
+    if (!(s->pages & 8u)) m.y -= (256 - smooth(rest * 3)) * 15 >> 8;
+  } else if (style == GLIDE_TEXT) {
+    const int32_t in = most(256 - age, 0), out = s->pages & 8u ? 0 : most(208 - rest - n * least(pace, 5), 0);   // from the right, so that it can be read while it comes
+    m.x = ((far * in >> 8) * in >> 8) - ((far * out >> 8) * out >> 8);
+  } else {                                               // run
+    const int32_t in = s->pages & 4u ? 0 : most(256 - since * 2, 0), all = (int32_t)(s->to - s->from), out = s->pages & 8u ? 0 : most(since * 2 - all, 0) * 256 / most(all, 1);
+    m.x = ((far * out >> 8) * out >> 7) - ((far * in >> 8) * in >> 8); m.y = 1 - (size_of(sn(t * 2u + (uint32_t)n * 190u)) * 3 >> 15);
+  }
+  return m;
+}
 void demo_scroller(uint32_t rows[16][4], const Sync *s) {
   for (uint32_t r = 0; r < 16u; ++r) for (uint32_t w = 0; w < 4u; ++w) rows[r][w] = 0;
   if (off(s)) return;
   const int32_t b = beat_now(s);
   const Say *say = saying(b);
   if (!say) return;
-  const uint32_t style = say->look & 255u, large = say->look >> 8;
-  int32_t edge = W, x = large ? 2 : say->who == NOBODY ? 2 : 7, y = large ? 0 : 4, n = 0;
+  const uint32_t style = say->look & 255u, large = say->look & LOOK_BIG, moves = style >= SWING_TEXT;
+  int32_t edge = W, start = 0, x = large ? 2 : say->who == NOBODY ? 2 : 7, y = large ? 0 : 4, n = 0;
   if (!large && say->who != NOBODY) {                   // a frame around the words, on the speaker's side; its middle stretches
     const uint32_t which = say->who == KOUZY ? 0u : say->who == VOICE ? 2u : 1u;
     int32_t wide = bubble(say);
     if (say->pages & 1u) { const int32_t before = bubble(say - 1); wide = before + ((wide - before) * smooth(least((b - (int32_t)say->from) * 3, 256)) >> 8); }
     wide = most(wide * arrive(say, b) >> 8, 12);
     const int32_t left = on_the_left(say, b) ? 0 : W - wide;
-    x = left + 7; edge = left + wide - 5;                // the words stay inside while it grows
+    x = left + 7; edge = left + wide - 5; start = left + 6;                // the words stay inside while it grows
     Row row = {0};
     for (int32_t j = 0; j < 16; ++j) for (int32_t k = 0; k < wide; ++k) {
       if (!k) { row = row_of(ART(frame_text), which, j); if (ROW_POLL(j)) demo_poll(); }
@@ -1909,39 +1945,50 @@ void demo_scroller(uint32_t rows[16][4], const Sync *s) {
     if ((say->pages & 2u) && (int32_t)say->to - b < 700 && (b & 128)) for (int32_t j = 0; j < 3; ++j) for (int32_t k = -2 + j; k <= 2 - j; ++k) dot(rows, left + wide - 9 + k, 8 + j, 256);   // there is more
     demo_poll();
   }
-  const int32_t end = say->pages & 8u ? 256 : least(((int32_t)say->to - b) * 4, 256);
+  const int32_t end = say->pages & 8u || style == SWING_TEXT ? 256 : least(((int32_t)say->to - b) * 4, 256);
   const int32_t there = say->pages & 4u ? characters(say - 1) : 0;    // a line that goes on: these letters stand there already
   const int32_t pace = letter_step(say, characters(say) - there);
+  const int32_t since = b - (int32_t)say->from, goes = smooth(least(since * 3, 256));
+  const Line now = line_of(say, say->pages & 4u ? 256 : smooth(least(since * 512 / (int32_t)(say->to - say->from), 256))), was = say->pages & 4u ? line_of(say - 1, 256) : now;
+  const int32_t half = most((now.wide + now.air) / 2, 20), frame = !large && say->who != NOBODY;
+  int32_t along = 0, steps = 0;                          // how wide the letters before this one are, and how much air is between them
   for (uint32_t i = 0, c; (c = byte_at(TEXT_OF(say->text), i)); ++i) {
-    const int32_t age = b - (int32_t)say->from + (n < there ? 1024 : (there - n) * pace);
+    int32_t age = since + (n < there ? 1024 : (there - n) * pace);
+    if (style == SWING_TEXT || style == RUN_TEXT) age = 1024;       // they come as a whole
     if (age < 0) break;
+    int32_t at_x = x + along;
+    if (!frame) {                                         // without a frame it stands where it wants to. A line that goes on glides over to its new place
+      const int32_t from = was.x + air_before(&was, steps), to = now.x + air_before(&now, steps);
+      at_x = along + from + ((to - from) * goes >> 8);
+    }
     if (large) {
       const int32_t wide = (int32_t)byte_at(letter_widths, c - 1u);
-      Move m = move_letter(style, n, age, s->ms, style == DROP_TEXT ? 220 : 170);
-      m.y = most(-1, least(m.y, 1));
+      Move m = moves ? move_line(style, say, b, s->ms, n, age, pace, at_x + wide / 2 - now.x - half, half) : move_letter(style, n, age, s->ms, style == DROP_TEXT ? 220 : 170);
+      if (!moves) m.y = most(-1, least(m.y, 1));
       if (c > 1u) for (int32_t j = 1; j < 17; ++j) {
         const Row row = row_of(ART(letters), c - 1u, j);
-        for (int32_t k = 0; k <= wide; ++k) { const uint32_t p = dot_of(&row, k); if ((p&255u) >= 0x80u && (p & 15u) > 7u) dot(rows, x + k + m.x, y + j - 1 + m.y, m.see * end >> 8); }
+        for (int32_t k = 0; k <= wide; ++k) { const uint32_t p = dot_of(&row, k); if ((p&255u) >= 0x80u && (p & 15u) > 7u) dot(rows, at_x + k + m.x, y + j - 1 + m.y, m.see * end >> 8); }
       }
-      x += wide; ++n; demo_poll();
+      along += wide; ++n; ++steps; demo_poll();
       continue;
     }
     const uint32_t *glyph = title_font[c - 32u];
+    const int32_t wide = (int32_t)(glyph[1] >> 24);
     if (c != ' ') {
-      Move m = move_letter(style, n, age, s->ms, 150);
+      Move m = moves ? move_line(style, say, b, s->ms, n, age, pace, frame ? 0 : at_x + wide / 2 - now.x - half, half) : move_letter(style, n, age, s->ms, 150);
       // A dotted fade takes too much of a short cue on a one-bit text strip.
       if (style == FADE_TEXT) m.see = least(256, age * 3);
       else if (style != FLOAT_TEXT) m.see = least(256, age * 8);
       if (style == SLIDE_TEXT) m.x = (256 - smooth(age)) >> 3;
       if (style == SHAKE_TEXT) { m.x = 0; m.y = m.y / 2; }   // small letters must stay readable
-      m.y = most(-2, least(m.y, 2));
-      for (int32_t k = 0; k < (int32_t)(glyph[1] >> 24); ++k) {
+      if (!moves || frame) m.y = most(-2, least(m.y, 2));
+      for (int32_t k = 0; k < wide; ++k) {
         const uint32_t bits = glyph[k >> 2] >> ((k & 3) * 8) & 255u;
-        for (int32_t j = 0; j < 8; ++j) if (bits >> j & 1u && x + k + m.x < edge) dot(rows, x + k + m.x, y + j + m.y, m.see * end >> 8);
+        for (int32_t j = 0; j < 8; ++j) if (bits >> j & 1u && at_x + k + m.x < edge && at_x + k + m.x >= start) dot(rows, at_x + k + m.x, y + j + m.y, m.see * end >> 8);
       }
       ++n;
     }
-    x += (int32_t)(glyph[1] >> 24);
+    along += wide + (c == ' ' && !frame && space_more(say)); steps += c == ' ' ? WORD_AIR : 1;
   }
 }
 #ifdef LIVE
