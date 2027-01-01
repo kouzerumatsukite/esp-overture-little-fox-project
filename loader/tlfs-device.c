@@ -42,7 +42,11 @@ typedef struct {
   char path[PATH];
 #if MOVIE_COPY
   TlfsStageWork stage;
-  uint32_t told;
+  const TlfsSource *movie;                           // what is being looked at or copied
+  uint32_t from, to, work, moved;                    // the part of the bar that this step has, and how far it is, in bytes read
+  uint32_t part, drawn;                              // of the bar, 0 to 256; and when it was drawn
+  uint32_t names, names_many, name_next, name_start, name_end;   // the list of names in the movie, how many are passed, and where its section lies
+  char name[44];
 #endif
 } Loader;
 static Loader *ld;
@@ -90,7 +94,33 @@ static uint32_t file_bytes_at(uint32_t at, void *to, uint32_t n) {
   ld->file_at = at + n;
   return 1;
 }
-static int file_read(void *ctx, uint32_t at, void *to, uint32_t n) { (void)ctx; return file_bytes_at(at, to, n); }
+#if MOVIE_COPY
+// ---- What the screen says meanwhile ------------------------------------------------------------
+#ifndef TFT
+#define BAR_US 300000u                                  // a picture on the OLED takes three planes, and the copy waits for it
+#else
+#define BAR_US 100000u
+#endif
+static void bar(uint32_t now) {
+  if (!now && (cycles() - ld->drawn) / CPU_MHZ < BAR_US) return;
+  ld->drawn = cycles();
+  screen_loading("Loading...", ld->name, ld->part);
+}
+static void say(const char *name) { uint32_t i = 0; for (; name[i] && i < sizeof ld->name - 1u; ++i) ld->name[i] = name[i]; ld->name[i] = 0; }
+static void step(const char *name, uint32_t to, uint32_t work) {        // the bar goes on from where it is, up to `to`, while `work` bytes are read
+  ld->from = ld->part; ld->to = to > ld->part ? to : ld->part; ld->work = work | 1u; ld->moved = 0;
+  say(name); bar(1);
+}
+static void moved(uint32_t n) {
+  ld->moved += n;
+  if (ld->to <= ld->from) return;
+  const uint32_t at = ld->moved < ld->work ? ld->moved : ld->work, part = ld->from + (at >> 4) * (ld->to - ld->from) / ((ld->work >> 4) + 1u);
+  if (part > ld->part) { ld->part = part; bar(0); }
+}
+#else
+#define moved(n) ((void)0)
+#endif
+static int file_read(void *ctx, uint32_t at, void *to, uint32_t n) { (void)ctx; moved(n); return file_bytes_at(at, to, n); }
 
 // ---- A movie folder ---------------------------------------------------------------------------
 static uint32_t le(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -118,7 +148,7 @@ static uint32_t open_piece(uint32_t i) {
 }
 // The folder as one movie: each piece from its own file, zero bytes between them, as the packer writes them.
 static int folder_read(void *ctx, uint32_t at, void *to, uint32_t n) {
-  (void)ctx;
+  (void)ctx; moved(n);
   uint8_t *d = to;
   while (n) {
     uint32_t i = 0;
@@ -217,10 +247,48 @@ static uint32_t pieces_changed(const TlfsSource *copy, uint32_t movie) {
 #if MOVIE_COPY
 // ---- A new movie: into the cache ---------------------------------------------------------------
 static int copy_erase(void *ctx, uint32_t at) { (void)ctx; return !flash_movie_erase(at); }
-static int copy_write(void *ctx, uint32_t at, const void *from, uint32_t n) {
+static int copy_write(void *ctx, uint32_t at, const void *from, uint32_t n) { (void)ctx; return !flash_movie_write(at, from, n); }
+// Names are for people only: a list that is missing or wrong just says nothing.
+static uint32_t word(uint32_t at, uint32_t *v) { return ld->movie->read_at(ld->movie->ctx, at, v, 4u) == 1; }
+static void find_names(void) {
+  uint32_t count, e[6];
+  ld->names = ld->names_many = 0;
+  if (!word(20u, &count)) return;
+  for (uint32_t i = 0; i < count && i < TLFS_SOURCE_MAX_SECTIONS; ++i) {
+    if (ld->movie->read_at(ld->movie->ctx, 64u + i * 24u, e, sizeof e) != 1) return;
+    if (e[0] != 0x454d414eu) continue;                                  // "NAME"
+    if (e[3] < 16u || e[4] > (e[3] - 16u) / 8u) return;
+    ld->names = e[2] + 16u; ld->names_many = e[4]; ld->name_start = e[2]; ld->name_end = e[2] + e[3];
+    if (!ld->names_many || !word(ld->names, &ld->name_next)) ld->names_many = 0;
+    return;
+  }
+}
+static void name_at(uint32_t at) {                                      // the last thing that begins before `at`
+  uint32_t found = 0;
+  while (ld->names_many && ld->name_next < at) {
+    found = ld->names; ld->names += 8u;
+    if (!--ld->names_many || !word(ld->names, &ld->name_next)) ld->names_many = 0;
+  }
+  uint32_t text, w[sizeof ld->name / 4u];
+  if (!found || !word(found + 4u, &text) || (text & 3u) || text < ld->name_start || text >= ld->name_end) return;
+  uint32_t n = ld->name_end - text;
+  if (n > sizeof w) n = sizeof w;
+  if (ld->movie->read_at(ld->movie->ctx, text, w, n) != 1) return;
+  for (uint32_t i = 0; i < n; ++i) {
+    const uint32_t c = w[i >> 2] >> ((i & 3u) * 8u) & 255u;
+    ld->name[i] = c < 32u || c > 126u || i == n - 1u ? 0 : (char)c;
+    if (!ld->name[i]) break;
+  }
+}
+static void copy_progress(void *ctx, uint32_t at) {
   (void)ctx;
-  if (!((ld->told++) & 63u)) { print("."); uart_pump(); }                 // every 16 KB
-  return !flash_movie_write(at, from, n);
+  if (at >= ld->movie->bytes) { ld->part = 208; step("almost ready", 256, ld->movie->bytes); return; }
+  if (!at) { ld->from = ld->part; ld->to = 0; find_names(); }           // from here on, the bar follows the copy
+  const uint32_t from = ld->from;
+  ld->part = from + (at >> 8) * (208u - from) / (ld->movie->bytes >> 8);
+  if (at && (cycles() - ld->drawn) / CPU_MHZ < BAR_US) return;
+  name_at(at + 4096u); bar(1);
+  print("  "); print_number(ld->part * 100u / 256u, 1); print("% "); print(ld->name); print("\r\n"); uart_pump();
 }
 static int copy_check(void *ctx, const TlfsSource *source) {             // all that movie_open() asks, before anything is erased
   (void)ctx;
@@ -229,12 +297,13 @@ static int copy_check(void *ctx, const TlfsSource *source) {             // all 
   return !bad;
 }
 static uint32_t copy_in(const TlfsSource *source, const TlfsSource *flash, uint32_t image_end, TlfsDeviceView *view) {
-  const TlfsStageFlash target = {*flash, copy_erase, copy_write, image_end, 1};
+  const TlfsStageFlash target = {*flash, copy_erase, copy_write, image_end, 1, copy_progress};
   TlfsStageStats stats;
-  print("  a new movie, copying ");
+  print("  a new movie, loading it\r\n");
+  step("checking", 96, source->bytes * 4u + source->bytes / 2u);
   view->copy = (uint32_t)tlfs_stage_model(&target, source, copy_check, 0, &ld->stage, &stats);
   view->erased = stats.erased; view->written = stats.programmed;
-  print(view->copy <= TLFS_STAGE_REUSED ? " done\r\n" : " FAILED\r\n");
+  print(view->copy <= TLFS_STAGE_REUSED ? "  done\r\n" : "  FAILED\r\n");
   return view->copy <= TLFS_STAGE_REUSED;
 }
 #endif
@@ -279,6 +348,9 @@ uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, Tlfs
   *ld = (Loader){.open_piece = PIECES, .last = from};
   uint8_t *p = (uint8_t *)ld->scratch, *q = (uint8_t *)ld->other;
 
+#if MOVIE_COPY
+  say(""); bar(1);
+#endif
   // The cache slot: only its own region of the chip may be read.
   Region slot = {TLFS_LAYOUT_CACHE_START, TLFS_LAYOUT_CACHE_END};
   TlfsSource flash = {&slot, region_read, TLFS_LAYOUT_FLASH_BYTES};
@@ -307,10 +379,16 @@ uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, Tlfs
     if (opened == 1) {
       view->file_bytes = source.bytes;
       static const uint32_t from_source[] = {TLFS_FILE_VALID, TLFS_FILE_SIZE, TLFS_FILE_IO, TLFS_FILE_HEADER, TLFS_FILE_DIRECTORY, TLFS_FILE_CHECKSUM};
+#if MOVIE_COPY
+      ld->movie = &source; step("", 64, source.bytes * 2u);
+#endif
       const TlfsSourceResult r = tlfs_source_probe(&source, TLFS_LAYOUT_PACK_MAX, p, &found);
       view->file = (uint32_t)r < sizeof from_source / sizeof from_source[0] ? from_source[r] : TLFS_FILE_IO;
       if (view->file == TLFS_FILE_VALID && view->cache == TLFS_CACHE_OK + 1u) {
         TlfsSource copy = tlfs_cache_source(&cache);
+#if MOVIE_COPY
+        if (found.checksum == cached.checksum) step("", 256, source.bytes);
+#endif
         const int same = found.checksum == cached.checksum ? tlfs_source_equal(&source, &copy, p, q) : 0;   // bytes, not CRCs
         if (same < 0) view->file = TLFS_FILE_IO;
         view->state = same > 0 ? TLFS_READY : TLFS_CACHED_NEW_WAITS;

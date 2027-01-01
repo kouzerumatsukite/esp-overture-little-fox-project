@@ -144,7 +144,7 @@ int main(int argc,char **argv) {
   // Non-erased garbage in every other cache byte tests the erase ranges.
   memset(initial+DATA+old.n,0x35,END-DATA-old.n);
   Gate gate={&newer,0,1};
-  TlfsStageFlash t={{&f,fr,FLASH},er,pg,START,1};
+  TlfsStageFlash t={{&f,fr,FLASH},er,pg,START,1,0};
   reset(&f,initial);
   assert(tlfs_stage_model(&t,&src,semantic,&gate,&w,&stats)==TLFS_STAGE_OK);
   unsigned ops=f.ops,reads=f.reads,source_reads=input.reads;

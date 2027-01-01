@@ -54,6 +54,9 @@ typedef struct {
 // the serial line and returns view->state. `path` 0 means TLFS_DEVICE_PATH.
 uint32_t tlfs_device_boot(const char *path, uint32_t *work, uint32_t bytes, TlfsDeviceView *view);
 uint32_t tlfs_device_work_bytes(void);
+#if MOVIE_COPY
+void screen_loading(const char *title, const char *name, uint32_t part);   // engine/main.c: part of 256. title 0: make the screen dark again
+#endif
 const char *tlfs_device_why(uint32_t state);
 const char *tlfs_device_chip_why(uint32_t chip);
 const char *tlfs_device_file_why(uint32_t file);

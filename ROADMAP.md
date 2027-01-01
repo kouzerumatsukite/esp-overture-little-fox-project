@@ -193,7 +193,8 @@ Update this file as each milestone passes, with WITA date/time, commit/PR, test 
 - **Slim movies:** a movie leaves out the pictures of the engine that its show never uses. Peek! in colour: 919,968 bytes to 300,252; the Overture 799,932 to 745,116, of 782,336.
 - **R5 on the chip, opt-in (`MOVIE_COPY=1`):** `loader/tlfs-device.c` runs `loader/stage-model.c` with ROM erase and program calls that `player/boot.c` limits to the cache slot. The complete checker (`movie_check_source`) reads the folder before anything is erased. Sectors that already hold the right bytes stay. Host: every cut point for a new movie and for a one-byte edit. espemu: empty chip, unchanged start, another show in the folder, one word of the story changed (12 KB rewritten), and power lost in the middle of a copy.
 - **`./movie.sh`** makes the folder, and the player with `--player`: 242 KB for the ST7735 in colour, 212 KB for the SSD1306. The default builds do not change; the grey ones are byte for byte the same.
-- Open: real boards, a picture on the screen while it copies, ILI9341 with double artwork, choosing between several shows, one file per picture, and the export in TLFS Studio.
+- **Loading screen:** a title, a bar and the name of the piece that is being loaded, on the TFT and the OLED. The names come from an optional section `NAME`.
+- Open: real boards, ILI9341 with double artwork, choosing between several shows, one file per picture, and the export in TLFS Studio.
 
 ### R4 host preflight foundation (29 December 2026 WITA)
 

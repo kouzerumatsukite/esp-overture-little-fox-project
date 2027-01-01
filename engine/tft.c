@@ -13,6 +13,9 @@
 // A TFT keeps its picture by itself, so unlike grey.c there is no timetable: what is sent is simply shown, and the sound goes first.
 // One picture is 16 KB (ST7735, as big as the demo) or 64 KB (ILI9341, twice as big): 6.5 ms at 20 MHz, 13 ms at 40 MHz.
 #include "tft.h"
+#if MOVIE_COPY
+#include "loading.h"
+#endif
 #include "board.h"
 #if TFT_COLOR
 #include "color332.h"
@@ -1301,3 +1304,35 @@ void tft_start(void) {
   begin(0); while (sending) tft_poll();                 // all dark
   command(0x29, 0, 0); sleep_ms(20);                    // on
 }
+
+#if MOVIE_COPY
+// ---- Before the show: what the player is loading -------------------------------------------------
+// Sent right away, in small windows, with nothing but the stack: the picture buffers are somebody else's now.
+static void loading_row(uint32_t y, const uint8_t columns[128], uint32_t rgb565) {      // 8 rows of dots, one byte a column
+  window(X0, Y0 + y * TFT_SCALE, 128u * TFT_SCALE, 8u * TFT_SCALE);
+  for (uint32_t j = 0; j < 8u * TFT_SCALE; ++j) for (uint32_t x = 0; x < 128u * TFT_SCALE; x += 32u) {
+    uint8_t pixels[64];
+    for (uint32_t i = 0; i < 32u; ++i) {
+      const uint32_t c = columns[(x + i) / TFT_SCALE] >> (j / TFT_SCALE) & 1u ? rgb565 : 0u;
+      pixels[2u * i] = (uint8_t)(c >> 8); pixels[2u * i + 1u] = (uint8_t)c;
+    }
+    send(pixels, sizeof pixels);
+  }
+  idle();
+}
+void tft_loading(const char *title, const char *name, uint32_t part) {
+  static const char *shown_title;
+  if (title != shown_title) {                             // everything black, also around the 128 x 64
+    window(0, 0, TFT_W, TFT_H);
+    const uint8_t black[64] = {0};
+    for (uint32_t i = 0; i < TFT_W * TFT_H * 2u; i += 64u) send(black, 64);
+    idle(); shown_title = title;
+  }
+  if (!title) { begin(0); while (sending) tft_poll(); return; }
+  uint8_t columns[128];
+  loading_columns(columns, title, 0); loading_row(LOADING_TITLE_Y, columns, 0xFEA0u);    // the yellow of the words in the show
+  for (uint32_t x = 0; x < 128u; ++x) columns[x] = loading_bar(x, part);
+  loading_row(LOADING_BAR_Y, columns, 0xFD20u);
+  loading_columns(columns, name, 1); loading_row(LOADING_NAME_Y, columns, 0xBDF7u);
+}
+#endif

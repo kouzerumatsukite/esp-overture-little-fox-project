@@ -189,3 +189,34 @@ uint32_t grey_start(void) {
   step = spi ? WAIT : 0u; plane = 0; parked = cycles();
   return oled_kind;
 }
+
+#if MOVIE_COPY
+#include "loading.h"
+// The same dots in every plane, so it does not matter which one the panel shows while nobody has time for it. This ends in the part
+// of a cycle where the panel scans all 64 rows, and there it can stay as long as it wants.
+static void loading_dots(Planes *p, uint32_t x, uint32_t y, uint32_t column) {
+  for (uint32_t j = 0; j < 8u; ++j) if (column >> j & 1u) {
+    const uint32_t up = 63u - (y + j), page = up >> 3, bit = 1u << ((x & 3u) * 8u + (up & 7u));   // the panel is upside down, quant.c
+    if (page >= 6u) p->top[(page - 6u) * 32u + (x >> 2)] |= bit;
+    else for (uint32_t k = 0; k < 4u; ++k) p->planes[k][page * 32u + (x >> 2)] |= bit;
+  }
+}
+void grey_loading(const char *title, const char *name, uint32_t part) {
+  const uint32_t from = cycles(), before = grey_shown;
+  Planes *p;
+  if (!oled_kind) return;
+  while (!(p = grey_next())) { grey_poll(); if (age_us(from) > 200000u) return; }
+  for (uint32_t i = 0; i < sizeof(Planes) / 4u; ++i) ((uint32_t *)p)[i] = 0;
+  uint8_t columns[128];
+  if (title) {
+    loading_columns(columns, title, 0); for (uint32_t x = 0; x < 128u; ++x) loading_dots(p, x, LOADING_TITLE_Y, columns[x]);
+    for (uint32_t x = 0; x < 128u; ++x) loading_dots(p, x, LOADING_BAR_Y, loading_bar(x, part));
+    loading_columns(columns, name, 1); for (uint32_t x = 0; x < 128u; ++x) loading_dots(p, x, LOADING_NAME_Y, columns[x]);
+  }
+  grey_commit();
+  while (age_us(from) < 300000u) {
+    if (grey_shown != before && !left && (oled_kind == OLED_GPIO ? step == 8u && !queued() : step == PARK && !(SPI_CMD & SPI_BUSY))) return;
+    grey_poll(); if (oled_kind == OLED_GPIO) (void)oled_poll();
+  }
+}
+#endif

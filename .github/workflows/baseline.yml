@@ -4,7 +4,7 @@ name: R0 baseline
 on:
   pull_request:
     branches: [main]
-    paths: ['.github/workflows/baseline.yml','workshop/test/build-report.py','workshop/test/show-hashes.py','workshop/test/frame-profile.py','workshop/test/stack-depth.py','workshop/baseline/**','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/**']
+    paths: ['.github/workflows/baseline.yml','workshop/test/build-report.py','workshop/test/show-hashes.py','workshop/test/frame-profile.py','workshop/test/stack-depth.py','workshop/baseline/**','.github/workflows/prepare-tools.yml','.github/actions/restore-tlfs-tools/**','workshop/ci/prepare-tools.sh','workshop/ci/tool-env.sh']
   workflow_dispatch:
     inputs:
       sampling:
@@ -16,6 +16,10 @@ permissions:
   contents: read
 env:
   SAMPLING: ${{ inputs.sampling || 'nearest' }}
+concurrency:                                             # a new push makes the run before it useless
+  group: baseline-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tools:
     uses: ./.github/workflows/prepare-tools.yml

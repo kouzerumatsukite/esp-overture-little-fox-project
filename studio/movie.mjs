@@ -7,7 +7,7 @@ export const LOGICAL_W = 128, LOGICAL_H = 48, BEAT_UNITS = 256;
 // Every section: its tag, the bytes of one record, and whether a movie must have it. The order is the order in the file.
 export const SECTIONS = [
   ['META', 64, true], ['ARTS', 24, true], ['PART', 20, true], ['ROLE', 16, true], ['WRLD', 32, true], ['TIME', 32, true], ['STRY', 64, true],
-  ['SCEN', 96, true], ['PLAY', 32, true], ['SONG', 8, true], ['CUES', 12, false],
+  ['SCEN', 96, true], ['PLAY', 32, true], ['SONG', 8, true], ['CUES', 12, false], ['NAME', 8, false],
 ];
 export const tagWord = t => (t.charCodeAt(0) | t.charCodeAt(1) << 8 | t.charCodeAt(2) << 16 | t.charCodeAt(3) << 24) >>> 0;
 export const FEATURE_RGBA = 1;                           // required_features, bit 0: pictures and parts have RGBA8888 palettes, one byte a dot
@@ -25,13 +25,13 @@ const word = v => { if (!Number.isInteger(v) || v < -0x80000000 || v > 0xFFFFFFF
 
 // A section that is being made: records of equal size, and words after them that the records point at. Where a field points into its words it
 // holds an Offset, which becomes a file offset when the file is laid out. The same words twice are kept once.
-export class Offset { constructor(at) { this.at = at; } }
+export class Offset { constructor(at, section, more = 0) { this.at = at; this.section = section; this.more = more; } }   // more: bytes behind it
 export class Section {
   constructor(tag, stride) { this.tag = tag; this.stride = stride; this.records = []; this.words = []; this.kept = new Map(); this.blocks = []; }
   put(list) {                                            // words; returns an Offset, or 0 for an empty list
     if (!list.length) return 0;
     const key = list.map(v => v instanceof Offset ? '@' + v.at : v).join(','); if (this.kept.has(key)) return this.kept.get(key);
-    const at = new Offset(this.words.length);
+    const at = new Offset(this.words.length, this);
     // Offset-free payload blocks can be stored verbatim in a shared library,
     // independent of their eventual position in any movie.
     if (!list.some(v => v instanceof Offset)) this.blocks.push({at: at.at, words: list.length});
@@ -49,7 +49,7 @@ export function writeMovie(sections, {durationMs, required = 0, optional = 0, on
   let at = dirAt + dirBytes; const placed = sections.map(s => { const start = at, table = start + PREFIX_BYTES, words = table + s.records.length * s.stride, end = words + s.words.length * 4; at = end; return {s, start, table, words, end}; });
   if (!Number.isSafeInteger(at) || at > maxBytes) throw Error(`movie: package is ${at} bytes; target cache limit is ${maxBytes} bytes`);
   const out = new Uint32Array(at / 4), file = new Uint8Array(out.buffer), put = (byte, v) => { out[byte / 4] = word(v); };
-  const resolve = (p, v) => v instanceof Offset ? p.words + v.at * 4 : v;
+  const wordsOf = new Map(placed.map(p => [p.s, p.words])), resolve = (p, v) => v instanceof Offset ? (wordsOf.get(v.section) ?? p.words) + v.at * 4 + v.more : v;
   for (const p of placed) {
     put(p.start, SCHEMA); put(p.start + 4, p.s.stride); put(p.start + 8, p.s.records.length); put(p.start + 12, p.s.records.length ? p.table : 0);
     p.s.records.forEach((r, i) => r.forEach((v, k) => put(p.table + i * p.s.stride + k * 4, resolve(p, v))));

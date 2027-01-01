@@ -10,6 +10,10 @@ on:
         default: false
 permissions:
   contents: read
+concurrency:                                             # a new push makes the run before it useless
+  group: color-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tools:
     uses: ./.github/workflows/prepare-tools.yml
