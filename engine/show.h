@@ -19,6 +19,9 @@ const Art *show_art(int32_t what);                       // a picture of the sce
 #define FOX_DEMO(px, q) do { if ((q)->kind == FOX_ART) demo_art(px, show_art((q)->what), q); else demo_layer(px, q); } while (0)
 #if MOVIE
 #define FOX_FAR(word) movie_far(word)
+#if COLOR_ART
+#define FOX_PALETTE(palette) movie_colors((const uint32_t *)(const void *)(palette))
+#endif
 #ifdef MOVIE_TRACK
 #define FOX_SEEN(art, pic) MOVIE_SEEN(pic)
 #endif

@@ -49,10 +49,21 @@ static uint32_t far_own[FAR_OWN * FAR_LINE];
 static uint32_t far_own[FAR_OWN * FAR_LINE] SPARE;         // the OLED player has less ordinary memory left, and more of the other
 #endif
 static uint32_t *far_lines = far_own, far_mask = FAR_OWN - 1u;
+#if COLOR_ART
+static uint32_t *colors; static const uint32_t *colors_of;
+const uint32_t *movie_colors(const uint32_t *palette) {
+  if (!colors || palette == colors_of) return colors;
+  for (uint32_t i = 0; i < 256u; ++i) ((volatile uint32_t *)colors)[i] = rgb565_to888(palette[i]);
+  colors_of = palette; return colors;
+}
+#endif
 void movie_far_room(uint32_t *room, uint32_t words) {
   uint32_t many = FAR_OWN;                                 // a power of two: the chip cannot divide
   if (!room || words < FAR_OWN * FAR_LINE) room = far_own; else while (many * 2u * FAR_LINE <= words) many *= 2u;
   if (far_lines == room && far_mask == many - 1u) return;
+#if COLOR_ART
+  colors = room != far_own && words >= many * FAR_LINE + 256u ? room + words - 256u : 0; colors_of = 0;
+#endif
   far_lines = room; far_mask = many - 1u; for (uint32_t i = 0; i < many; ++i) room[i * FAR_LINE] = 0;
 }
 #ifdef MOVIE_TRACK
@@ -85,6 +96,9 @@ static uint32_t far_at(uint32_t off) {                     // a word of the movi
 #else
 static uint32_t far_at(uint32_t off) { return movie.base[off >> 2]; }   // the movie lies inside the program: all of it can be looked at
 void movie_far_room(uint32_t *room, uint32_t words) { (void)room; (void)words; }
+#if COLOR_ART
+const uint32_t *movie_colors(const uint32_t *palette) { (void)palette; return 0; }
+#endif
 #endif
 uint32_t movie_far(uint32_t word) { return far_at(movie.far + word * 4u); }
 #include "movie-validate.h"

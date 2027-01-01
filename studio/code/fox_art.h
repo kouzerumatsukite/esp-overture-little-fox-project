@@ -51,6 +51,10 @@ typedef struct {
 #define FOX_AT(p) ((p)->at)
 #define FOX_DOTS(px, far, word) ((void)(far), (px)[word])
 #endif
+// Optional, in colour: const uint32_t *FOX_PALETTE(const fox_u16 *palette) gives its 256 colors as 0xRRGGBB in quick memory, or 0
+#ifndef FOX_PALETTE
+#define FOX_PALETTE(palette) ((const uint32_t *)0)
+#endif
 // All of it is read as whole words: the flash of an ESP8266 allows nothing else
 static inline uint32_t fox_byte_(const uint32_t *w, uint32_t i) { return w[i >> 2] >> ((i & 3) * 8) & 255u; }
 static inline uint8_t fox_shade(uint8_t light, int x, int y, uint8_t bits) {        // 0 to 2^bits - 1
@@ -127,6 +131,79 @@ static inline uint32_t fox_mix_channel_(uint32_t old,uint32_t sum,uint32_t cover
   return (uint32_t)((int32_t)old+delta*(int32_t)alpha/(256*256*(FOX_AA?4:1)));
 }
 #endif
+#if COLOR_ART && (AA || SERIAL_CONTROL)
+// Antialiasing in colour, the quick way. Each pixel looks at four places of the picture, a quarter of a pixel away from its middle. In seven of ten pixels
+// they all show the same color, or nothing: only the others are mixed, with red and blue together in one word.
+typedef struct { const uint32_t *px, *ready; const fox_u16 *pal; uint32_t far, alpha, white, c, col; } FoxSoft_;
+#define FOX_INLINE_ static inline __attribute__((always_inline))
+static __attribute__((noinline)) uint32_t fox_soft_make_(FoxSoft_ *s, uint32_t c) {
+  if (c == s->c) return s->col;
+  const uint32_t col = s->ready ? s->ready[c] : rgb565_to888(s->pal[c]); s->c = c;
+  return s->col = s->white ? rgb888_toward_gray(col, 255, (int)s->white, 255) : col;
+}
+FOX_INLINE_ uint32_t fox_soft_color_(FoxSoft_ *s, const uint32_t *ready, uint32_t c) { return ready ? ready[c] : fox_soft_make_(s, c); }
+FOX_INLINE_ void fox_soft_put_(FoxSoft_ *s, const uint32_t *ready, uint32_t alpha, uint32_t *to, uint32_t c0, uint32_t c1, uint32_t c2, uint32_t c3) {
+  uint32_t col;
+  if (c0 == c1 && c2 == c3 && c0 == c2) { if (!c0) return; col = fox_soft_color_(s, ready, c0); }
+  else {
+    uint32_t rb = 0x20002u, g = 0x200u, k;                  // rounded
+    k = c0 ? fox_soft_color_(s, ready, c0) : *to; rb += k & 0xff00ffu; g += k & 0xff00u;
+    if (c1 != c0) k = c1 ? fox_soft_color_(s, ready, c1) : *to;
+    rb += k & 0xff00ffu; g += k & 0xff00u;
+    if (c2 != c1) k = c2 ? fox_soft_color_(s, ready, c2) : *to;
+    rb += k & 0xff00ffu; g += k & 0xff00u;
+    if (c3 != c2) k = c3 ? fox_soft_color_(s, ready, c3) : *to;
+    rb += k & 0xff00ffu; g += k & 0xff00u;
+    col = (rb >> 2 & 0xff00ffu) | (g >> 2 & 0xff00u);
+  }
+  *to = alpha >= 255 ? col : rgb888_mix256(*to, col, alpha);
+}
+// n pixels of one row. Two words of dots are at hand, as the four places lie in two rows of the picture most of the time
+FOX_INLINE_ void fox_soft_(FoxSoft_ *s, const uint32_t *ready, uint32_t alpha, uint32_t *to, int32_t n, uint32_t base, uint32_t wide, uint32_t w, uint32_t h,
+                      int32_t u, int32_t v, int32_t du, int32_t dv, int32_t eu, int32_t ev) {
+  const int32_t dx1 = du / 4, dy1 = dv / 4, dx2 = eu / 4, dy2 = ev / 4; const uint32_t *const px = s->px; const uint32_t far = s->far;
+  uint32_t ha = UINT32_MAX, hb = UINT32_MAX, a = 0, b = 0;
+#define FOX_LOOK_(have, four, i) (((i) >> 2 != have ? (void)(have = (i) >> 2, four = FOX_DOTS(px, far, have)) : (void)0), four >> ((i) & 3u) * 8u & 255u)
+  if (!dv && !eu) {                                        // not turned: the rows of the picture stay the same
+    const int32_t va = v - dy2, vb = v + dy2; const uint32_t up = (uint32_t)va < h, down = (uint32_t)vb < h, one = va >> 16 == vb >> 16;
+    if (!up && !down) return;
+    const uint32_t ra = base + (uint32_t)(va >> 16) * wide, rb = base + (uint32_t)(vb >> 16) * wide; int32_t ua = u - dx1, ub = u + dx1;
+    for (; n; n--, ua += du, ub += du, to++) {
+      const uint32_t l = (uint32_t)ua < w, r = (uint32_t)ub < w; if (!(n & 31)) FOX_POLL();
+      if (!l && !r) continue;
+      const uint32_t xa = (uint32_t)(ua >> 16), xb = (uint32_t)(ub >> 16); uint32_t c0 = 0, c1, c2 = 0, c3;
+      if (l && up) c0 = FOX_LOOK_(ha, a, ra + xa);
+      if (xa == xb) c1 = c0; else c1 = r && up ? FOX_LOOK_(ha, a, ra + xb) : 0;
+      if (one) { c2 = c0; c3 = c1; }
+      else {
+        if (l && down) c2 = FOX_LOOK_(hb, b, rb + xa);
+        if (xa == xb) c3 = c2; else c3 = r && down ? FOX_LOOK_(hb, b, rb + xb) : 0;
+      }
+      fox_soft_put_(s, ready, alpha, to, c0, c1, c2, c3);
+    }
+    return;
+  }
+  for (; n; n--, u += du, v += dv, to++) {
+    if (!(n & 31)) FOX_POLL();
+    const int32_t u0 = u - dx1 - dx2, v0 = v - dy1 - dy2, u1 = u + dx1 - dx2, v1 = v + dy1 - dy2, u2 = u - dx1 + dx2, v2 = v - dy1 + dy2, u3 = u + dx1 + dx2, v3 = v + dy1 + dy2;
+    uint32_t c0 = 0, c1 = 0, c2 = 0, c3 = 0, i;
+    if ((uint32_t)u0 < w && (uint32_t)v0 < h) { i = base + (uint32_t)(v0 >> 16) * wide + (uint32_t)(u0 >> 16); c0 = FOX_LOOK_(ha, a, i); }
+    if ((uint32_t)u1 < w && (uint32_t)v1 < h) { i = base + (uint32_t)(v1 >> 16) * wide + (uint32_t)(u1 >> 16); c1 = FOX_LOOK_(ha, a, i); }
+    if ((uint32_t)u2 < w && (uint32_t)v2 < h) { i = base + (uint32_t)(v2 >> 16) * wide + (uint32_t)(u2 >> 16); c2 = FOX_LOOK_(hb, b, i); }
+    if ((uint32_t)u3 < w && (uint32_t)v3 < h) { i = base + (uint32_t)(v3 >> 16) * wide + (uint32_t)(u3 >> 16); c3 = FOX_LOOK_(hb, b, i); }
+    fox_soft_put_(s, ready, alpha, to, c0, c1, c2, c3);
+  }
+#undef FOX_LOOK_
+}
+// Twice: for what is drawn most, a whole picture in the colors that are ready, and for all the rest
+static __attribute__((noinline)) void fox_soft_plain_(FoxSoft_ *s, uint32_t *to, int32_t n, uint32_t base, uint32_t wide, uint32_t w, uint32_t h, int32_t u, int32_t v, const int32_t *d) {
+  const uint32_t *const ready = s->ready; if (!ready) return;
+  fox_soft_(s, ready, 255u, to, n, base, wide, w, h, u, v, d[0], d[1], d[2], d[3]);
+}
+static __attribute__((noinline)) void fox_soft_any_(FoxSoft_ *s, uint32_t *to, int32_t n, uint32_t base, uint32_t wide, uint32_t w, uint32_t h, int32_t u, int32_t v, const int32_t *d) {
+  fox_soft_(s, 0, s->alpha, to, n, base, wide, w, h, u, v, d[0], d[1], d[2], d[3]);
+}
+#endif
 // One picture through the matrix m: 1/65536 pixel of the screen for a pixel of the picture
 static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m, uint32_t alpha, const FoxCut_ *cut, uint8_t white) {
   FOX_POLL();
@@ -155,6 +232,14 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
   int64_t U = ((du * dx + eu * dy) >> 16) + (int64_t)p->ox * 65536, V = ((dv * dx + ev * dy) >> 16) + (int64_t)p->oy * 65536;
   const uint32_t w = (uint32_t)p->w << 16, h = (uint32_t)p->h << 16; const uint32_t *px = g->a->pixels; const fox_u16 *pal = g->a->palette; const uint32_t halves = g->a->halves;
   const uint32_t base = FOX_AT(p), far = FOX_IS_FAR(p); uint32_t have = UINT32_MAX, four = 0;
+#if COLOR_ART
+  const uint32_t *const ready = pal ? FOX_PALETTE(pal) : 0;
+#if AA || SERIAL_CONTROL
+  // All of it lies where 32 bits are enough, and the dots do not fall exactly on the pixels
+  const int soft = FOX_AA && !FOX_LINEAR && pal && !halves && !cut && ((du != 65536 && du != -65536) || dv || eu || (ev != 65536 && ev != -65536) || (U & 65535) != 32768 || (V & 65535) != 32768);
+  FoxSoft_ s = {px, ready, pal, far, alpha, white, 0, 0}; const int32_t steps[4] = {du, dv, eu, ev};
+#endif
+#endif
   for (int64_t y = t; y < b; y++, U += eu, V += ev) {
     FOX_POLL();
     if (U < -2000000000LL || U > 2000000000LL || V < -2000000000LL || V > 2000000000LL) continue;
@@ -164,6 +249,9 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
 #endif
 #if COLOR_ART
     uint32_t *rgb = (uint32_t *)g->to + at;
+#if AA || SERIAL_CONTROL
+    if (soft) { (ready && !white && alpha >= 255 ? fox_soft_plain_ : fox_soft_any_)(&s, rgb, n, base, p->w, w, h, u, v, steps); continue; }
+#endif
     for (; n; n--, u += du, v += dv, rgb++) {
 #else
     uint8_t *o8 = (uint8_t *)g->to + at; uint16_t *o16 = (uint16_t *)g->to + at;
@@ -206,13 +294,17 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
       else { if (i >> 2 != have) { have = i >> 2; four = FOX_DOTS(px, far, have); FOX_SEEN(g->a, p); } c = four >> ((i & 3) * 8) & 255u; if (!c) continue; }
       if (cut) { const int32_t row = ((v >> 8) - cut->top) / cut->high; if (row > cut->row || (row == cut->row && (u >> 16) >= cut->stop)) continue; }
       if (!pal && white) c += ((255u - c) * white + 127u) / 255u;
+      #if COLOR_ART
+      const uint32_t color = pal && !ready ? (uint32_t)pal[c] : 0;
+#else
       const uint32_t color = pal ? (uint32_t)pal[c] : 0;
+#endif
 #if !COLOR_ART
       uint32_t lit = color;
       if (pal && white) { const uint32_t r = color >> 11, g = (color >> 5) & 63u, b = color & 31u; lit = (r + ((31u-r)*white+127u)/255u) << 11 | (g + ((63u-g)*white+127u)/255u) << 5 | (b + ((31u-b)*white+127u)/255u); }
 #endif
 #if COLOR_ART
-      const uint32_t col=pal?rgb565_to888(color):rgb888_gray(c);
+      const uint32_t col=ready?ready[c]:pal?rgb565_to888(color):rgb888_gray(c);
       const uint32_t source=pal && white ? rgb888_toward_gray(col,255,white,255) : col;
       *rgb=alpha>=255 ? source : rgb888_mix(*rgb,source,(int)alpha,256);
 #else

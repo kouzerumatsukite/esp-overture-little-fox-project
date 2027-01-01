@@ -156,7 +156,7 @@ The ESP8266 can look at the first MiB of its flash directly. Behind the player t
 
 - A picture of a scene (`FoxPic`) whose first word has the highest bit set lies in `DOTS`. The other 31 bits are the place of its first dot, counted from the first word of the section behind its prefix, in dots (one byte each, or half a byte with `halves`).
 - All other sections must end within 782,336 bytes of the start of the file. The whole file may have 1,830,912 bytes. The movie is still one piece in the cache, from 0x041000 on; only its end may lie behind 0x100000.
-- The player reads far dots with `movie_far()` (engine/movie.c) in lines of 128 bytes and keeps the last ones. While no scene changes into another one, the 24 KB picture of that change lends its memory (128 lines in colour, 32 in grey); otherwise there are four lines.
+- The player reads far dots with `movie_far()` (engine/movie.c) in lines of 128 bytes and keeps the last ones. While no scene changes into another one, the 24 KB picture of that change lends its memory (128 lines in colour, 32 in grey); otherwise there are four lines. In colour the end of that room also holds the 256 colors of the scene, ready to use.
 - `movie.sh` chooses them: the PC plays the show and counts how often the words of every picture are read (`host --dots FILE`), and `export-movie.mjs --dots FILE` moves the pictures that are read least for their size, just as many as it must. A movie that fits stays byte for byte as it was. `FAR_REPORT=1` tells how many lines the chip would fetch.
 
 Peek! with its close-ups: 1146 KB, 390 KB of them in `DOTS`. 504 of 3281 pictures fetch anything, 16 lines on average and 120 at most.

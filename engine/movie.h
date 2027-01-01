@@ -120,6 +120,8 @@ uint32_t movie_far(uint32_t word);
 // More room for such lines, as long as nobody else wants it: whole words, also in instruction RAM. What is in it stays valid until the next call
 // with another place; 0 takes the room back before something else is written there.
 void movie_far_room(uint32_t *room, uint32_t words);
+// The 256 colors of a palette as 0xRRGGBB. They lie at the end of that room, for the palette that was asked for last; 0 if there is no room.
+const uint32_t *movie_colors(const uint32_t *palette);
 #ifdef MOVIE_TRACK                                        // the PC host can count: which pictures were read how much, and what the chip would fetch
 extern uint32_t *movie_seen_words, movie_far_lines;       // one number for every word of the movie (at the picture's record); lines that were fetched
 #define MOVIE_SEEN(p) ((void)(movie_seen_words && ++movie_seen_words[(const uint32_t *)(const void *)(p) - movie.base]))
