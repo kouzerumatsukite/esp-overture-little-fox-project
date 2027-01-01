@@ -473,8 +473,9 @@ static uint32_t check(In *m, Layout *L) {
   }
   for (uint32_t i = 0; i < cues->count; ++i) {
     const uint32_t r = rec(cues, i), r1 = F(r, 1), r2 = F(r, 2), id = r1 & 65535u, flags = r1 >> 16;
-    if (flags > 2u || (i && F(r, 0) < F(r - 12u, 0))) return BAD(MOVIE_BAD_RECORD);
+    if ((flags > 2u && flags != 4u) || (i && F(r, 0) < F(r - 12u, 0))) return BAD(MOVIE_BAD_RECORD);
     if (flags == 1u) { if (id >= L->songs_many) return BAD(MOVIE_BAD_RECORD); }
+    else if (flags == 4u) { if (id > 256u || r2 > 4096u) return BAD(MOVIE_BAD_RECORD); }   // the song gets quieter, or comes back
     else if (!mt[3] || id >= bank_macros || (flags == 2u && (r2 & 255u) >= bank_macros) || (r2 >> 8 & 255u) > 15u) return BAD(MOVIE_BAD_RECORD);
   }
   return MOVIE_OK;

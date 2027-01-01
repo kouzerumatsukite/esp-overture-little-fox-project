@@ -1,5 +1,12 @@
 #include "sounds.h"
 static uint32_t next;
+static int32_t loud = 65536, louder; static uint32_t samples;   // the song: 65536 = as loud as it is, so much more with every sample, for so many samples
+static void hush(int32_t mix[SIDES][AUDIO_BLOCK], uint32_t count) {
+  for (uint32_t i = 0; i < count; ++i) {
+    if (samples) { --samples; loud += louder; }
+    for (uint32_t side = 0; side < SIDES; ++side) mix[side][i] = (mix[side][i] >> 8) * (loud >> 8);
+  }
+}
 #if SOUNDS_ROOM
 static uint32_t space[(__builtin_offsetof(Player, v) + SOUNDS_ROOM * sizeof(Voice) + 3u) / 4u] __attribute__((aligned(8)));
 static uint32_t until[SOUNDS_ROOM];
@@ -14,7 +21,7 @@ static uint32_t goes_on(uint32_t i, uint32_t block) {   // is there a cue that f
 }
 #endif
 void cues_start(uint32_t rate_num, uint32_t rate_den, uint32_t volume) {
-  next = 0;
+  next = 0; loud = 65536; samples = 0;
 #if SOUNDS_ROOM
   for (uint32_t i = 0; i < SOUNDS_ROOM; ++i) until[i] = 0;
   if (!SOUNDS_ACTIVE) return;
@@ -32,6 +39,10 @@ int32_t cues_block(uint32_t block) {
   for (; next < cues_many && cues[next].at <= block; ++next) {
     const Cue *c = &cues[next];
     if (c->what & CUE_SONG) song = (int32_t)(c->what & 0xFFFFu);
+    else if (c->what & CUE_HUSH) {
+      const int32_t to = (int32_t)(c->what & 0xFFFFu) << 8;
+      samples = (c->how ? c->how : 1u) * AUDIO_BLOCK; louder = (to - loud) / (int32_t)samples; loud = to - louder * (int32_t)samples;
+    }
 #if SOUNDS_ROOM
     else if (SOUNDS_ACTIVE && !(c->what & CUE_ON)) {
       uint32_t v = 0;
@@ -44,11 +55,11 @@ int32_t cues_block(uint32_t block) {
   return song;
 }
 void sounds_add(int32_t mix[SIDES][AUDIO_BLOCK], uint32_t count) {
+  if (samples || loud != 65536) hush(mix, count);
 #if SOUNDS_ROOM
   uint32_t any = 0;
   for (uint32_t i = 0; i < SOUNDS_ACTIVE; ++i) any |= until[i];
   if (any) player_add(SOUNDS, mix, count);
 #else
-  (void)mix; (void)count;
 #endif
 }

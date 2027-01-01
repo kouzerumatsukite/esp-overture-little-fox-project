@@ -25,6 +25,7 @@ fs.writeFileSync(path.join(here, 'overture-project.js'), HEAD + 'window.OVERTURE
 const songs = fs.readFileSync(path.join(out, 'songs.list'), 'utf8').trim().split('\n').length, hits = bank ? box.STORY.blocks(box.STORY.hits(tale, main), bank.list) : [], cues = [];
 for (const q of load(path.join(out, 'music.json')).slice(1)) cues.push([Math.round(q.ms / 9.984), 65536 | q.song, 0]);
 for (const h of hits) { cues.push([h.at, h.macro, h.note | h.vol << 8 | h.len << 16]); if (h.rest) cues.push([h.at + h.len, 131072 | h.next, h.macro | h.rest << 16]); }
+for (const q of box.STORY.hushes(tale)) cues.push([q.at, 262144 | q.loud, q.blocks]);
 cues.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
 SHOW.sounds = {room: hits.length ? 3 : 0, bank: hits.length ? songs : -1, cues, songs};   // the bank follows the songs
 fs.writeFileSync(path.join(out, 'cues.h'), HEAD + `#define SOUNDS_ROOM ${hits.length ? 3 : 0}\n`);
