@@ -6,13 +6,16 @@
 #                                                          build/movies/peek/peek.tlfsmovie the same in one file
 #   ./movie.sh --player                                ->  build/movies/fox-player-st7735.bin, the player without a show, for 0x0
 #
-# In colour for the ST7735; TFT= ./movie.sh ... makes it in greys for the SSD1306. The movie has only the pictures that the show uses:
+# In colour for the ST7735; TFT=ili9341 ./movie.sh --player makes the player for the bigger ILI9341, which takes the same folder.
+# TFT= ./movie.sh ... makes it in greys for the SSD1306. The movie has only the pictures that the show uses:
 # the PC plays all of it once, sees which ones that are, and then checks that the small movie looks and sounds the same as the whole one.
 # Needs what ./build.sh needs for PC=1. Only --player needs the compiler for the ESP8266. Your project file is only read.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; movies="${MOVIES_DIR:-$here/build/movies}"; screen="${TFT-st7735}"
-case "$screen" in st7735) look=(COLOR_ART=1 ST_PALETTE=3); chip=(COLOR_ART=1 TFT=st7735); sub=/palette-rgba;; "") look=(COLOR_ART=0 ST_PALETTE=0); chip=(TFT=); sub=;;
-  *) echo "movie.sh: TFT is st7735, or empty for the SSD1306" >&2; exit 2;; esac
+# The players in colour smooth their pictures (AA=0 ./movie.sh --player: not). The show is packed the same way for all of them.
+case "$screen" in st7735) look=(COLOR_ART=1 ST_PALETTE=3); chip=(COLOR_ART=1 TFT=st7735 AA="${AA-2}"); sub=/palette-rgba;;
+  ili9341) look=(COLOR_ART=1 ST_PALETTE=3); chip=(COLOR_ART=1 ST_PALETTE=3 TFT=ili9341 ILI_DOUBLE=0 AA="${AA-2}"); sub=/palette-rgba;; "") look=(COLOR_ART=0 ST_PALETTE=0); chip=(TFT=); sub=;;
+  *) echo "movie.sh: TFT is st7735 or ili9341, or empty for the SSD1306" >&2; exit 2;; esac
 [ $# = 1 ] || { sed -n '2,8p' "$0" | cut -c3- >&2; exit 2; }
 work="$movies/.work${sub:-/grey}"; mkdir -p "$work"
 # ./build.sh takes a project by putting it into overture/studio, and the Studio's copy of the show follows; both come back whatever happens.
@@ -37,6 +40,6 @@ node "$here/studio/export-movie.mjs" "$out" --roles "$work/roles" --dots "$work/
 rm -rf "$to/show"; node "$here/loader/tools/split-movie.mjs" "$to/$name.tlfsmovie" "$to/show" >/dev/null
 tool="$movies/.work/provision"; [ "$tool" -nt "$here/loader/tools/provision.c" ] || gcc -O2 -I"$here/engine" -I"$here/loader" "$here"/loader/tools/provision.c "$here"/engine/tlfs-{source,cache}.c "$here"/loader/littlefs/{lfs,lfs_util}.c -o "$tool"
 "$tool" --folder "$to/show" --path /show --no-cache --out "$work/chip" >/dev/null; mv "$work/chip-littlefs.bin" "$to/littlefs.bin"; rm -f "$work"/chip-*
-echo "$name: $(($(wc -c <"$to/$name.tlfsmovie") / 1024)) KB of 764, $(wc -l <"$work/roles") pictures of the engine, same pictures and sound as the whole show"
+echo "$name: $(($(wc -c <"$to/$name.tlfsmovie") / 1024)) KB of 1788, $(wc -l <"$work/roles") pictures of the engine, same pictures and sound as the whole show"
 echo "  $to/show/          the folder"
 echo "  $to/littlefs.bin   flash it at 0x200000"

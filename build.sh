@@ -16,15 +16,15 @@ if [[ ${COLOR_ART:-0} = 1 && ${TFT:-} = st7735 && $ST_RGBA = 0 && ${PC:-0} != 1 
   default_palette=3
 fi
 export ST_PALETTE="${ST_PALETTE:-$default_palette}"
-if [[ $ST_PALETTE != 0 && ( $ST_PALETTE != [123] || $ST_RGBA != 0 || ( ${TFT:-} != st7735 && ! ( ${PC:-0} = 1 && $ST_PALETTE = 3 ) ) ) ]]; then
-  echo "ST_PALETTE=1, 2 or 3 needs a compiled ST7735 build without ST_RGBA (or PC=1 with ST_PALETTE=3)" >&2; exit 2
+if [[ $ST_PALETTE != 0 && ( $ST_PALETTE != [123] || $ST_RGBA != 0 || ( ${TFT:-} != st7735 && ! ( $ST_PALETTE = 3 && ( ${PC:-0} = 1 || ( ${TFT:-} = ili9341 && ${MOVIE:-0} = 1 && ${ILI_DOUBLE:-1} = 0 ) ) ) ) ) ]]; then
+  echo "ST_PALETTE=1, 2 or 3 needs a compiled ST7735 build without ST_RGBA (or ST_PALETTE=3 with PC=1, or with MOVIE=1 TFT=ili9341 ILI_DOUBLE=0)" >&2; exit 2
 fi
 export COLOR_ART="${COLOR_ART:-$((ST_RGBA || ST_PALETTE))}"
 if [[ $ST_PALETTE != 0 && $COLOR_ART != 1 ]]; then echo "ST_PALETTE requires COLOR_ART=1" >&2; exit 2; fi
 if [[ $ST_RGBA = 1 && $COLOR_ART != 1 ]]; then echo "ST_RGBA requires COLOR_ART=1" >&2; exit 2; fi
 [[ "$COLOR_ART" = 0 || "$COLOR_ART" = 1 ]] || { echo "COLOR_ART must be 0 or 1" >&2; exit 2; }
 if [ "$COLOR_ART" = 1 ]; then
-  [[ "${MOVIE:-0}" = 0 || $ST_PALETTE = 3 ]] || { echo "A movie in colour needs TFT=st7735, or PC=1 ST_PALETTE=3" >&2; exit 2; }
+  [[ "${MOVIE:-0}" = 0 || $ST_PALETTE = 3 ]] || { echo "A movie in colour needs TFT=st7735, ST_PALETTE=3 with PC=1, or TFT=ili9341 ILI_DOUBLE=0 ST_PALETTE=3" >&2; exit 2; }
   [[ "${PC:-0}" = 1 || "${TFT:-}" = st7735 || "${TFT:-}" = ili9341 ]] || { echo "COLOR_ART=1 needs PC=1 or a TFT" >&2; exit 2; }
   export TFT_COLOR=1
 fi
