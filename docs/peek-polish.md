@@ -64,6 +64,8 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
   Done: [they run up, hang in the air and CLAP](../studio/rigs/big-high-five.rig.json) in front of [rays](../studio/rigs/clap-rays.rig.json), and it blows both of them onto their bottoms. Kouzy's glasses land back on his nose.
 - [x] **One pixel size, one palette** · every scene
   Done: the sheets came with pixels of very different sizes and with slightly different furs, scarves and boots. Every drawing of both foxes, and of the bush around Kouzy, is now on one grid (0.34 dots to a pixel at its usual size), in one palette for each, with a thin outline. Curves have in-between pixels, half way between crisp steps and a plain average. The big faces of the close-ups stay as they are.
+- [x] **The bush wakes up** · `peek` · 00:00–00:02, 00:04–00:07.5
+  Done: the opening is played by a [bush kit](../sheets/kouzy-bush-kit.png) with leaves that really open and close. [In the dark](../studio/rigs/hit-bush-wakes.rig.json) two sleepy eyes open, look around and have an idea, the paws come up, he ducks, and PEEK! His eyes are drawn by hand in nineteen feelings. In the garden [the same bush](../studio/rigs/kouzy-bush-kit.rig.json) is shocked, [worried](../studio/rigs/hit-bush-worries.rig.json), and very pleased with itself when it tiptoes off.
 - [x] **Gone** · `tiptoe` · 00:14–00:16
   Done: both stay the same size during the whole chase. Kouzy speeds up and leaves the picture, CutieDot speeds up after him, and the camera only strolls behind until she is gone too. They leave a [puff of dust](../studio/rigs/take-off-dust.rig.json) where they take off.
 - [x] **CutieDot, cut clean** · `tiptoe + tail` · 00:09–00:14.5, 00:40–00:47
