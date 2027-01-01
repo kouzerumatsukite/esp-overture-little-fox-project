@@ -66,12 +66,14 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
   Done: the sheets came with pixels of very different sizes and with slightly different furs, scarves and boots. Every drawing of both foxes, and of the bush around Kouzy, is now on one grid (0.34 dots to a pixel at its usual size), in one palette for each, with a thin outline. Curves have in-between pixels, half way between crisp steps and a plain average. The big faces of the close-ups stay as they are.
 - [x] **The proud bush on the bridge** · `tiptoe` · 00:08.6–00:12.5
   Done: he crosses [in the bush kit](../studio/rigs/kouzy-bush-bridge.rig.json) and his eyes tell the story: sly, happy, starry-eyed about his disguise, then he hears something, sweats, and looks anywhere but back. Each foot stays where it stands while the other one steps. His paws hold the bush up at the sides, apart from the legs that walk under it. When she says he has feet, the leaves snap shut and the foot in the air comes down very, very slowly.
-- [x] **A slip in time with the song** · `slip` · 00:16.3–00:20.5
-  Done: he runs for three seconds, and [the branch snaps](../studio/rigs/branch-snaps.rig.json) exactly when the long note begins. He falls in slow motion while it falls, and lands when it is at its lowest. Then he skids on, and the song waits (`pause 40-52`) while he looks for his glasses.
+- [x] **La la la** · `tiptoe` · 00:10.5–00:12.5
+  Done: the bush stops and looks back, very slowly, and [CutieDot is just standing there](../studio/rigs/cutiedot-pretends.rig.json), humming. He is relieved, and she goes on sneaking.
+- [x] **A slip in time with the song** · `slip` · 00:18.3–00:20.5
+  Done: [the branch snaps](../studio/rigs/branch-snaps.rig.json) exactly when the long note begins. He falls in slow motion while it falls, and lands when it is at its lowest. Then he skids on, and the song waits (`pause 40-56`) while he looks for his glasses.
 - [x] **The hero has his own sounds** · `slip` · 00:23.8–00:26
-  Done: a slam, a gleam, a slash, a ting, a flourish and a fanfare, which a needle scratch cuts off. Then the song goes on from where it stopped.
-- [x] **What goes up** · `slip` · 00:26–00:30
-  Done: the other half of the branch flew out of the picture, and [comes back down](../studio/rigs/branch-returns.rig.json) on the hero's head.
+  Done: a slam, a gleam, a slash, a ting, a flourish and a fanfare, which a needle scratch cuts off.
+- [x] **What goes up** · `slip` · 00:26–00:32
+  Done: a silence, a whistle, and the other half of the branch [comes back down](../studio/rigs/branch-returns.rig.json) on the hero's head. On that bonk the song goes on from where it stopped. CutieDot is worried, tries to hold it in, [bursts out laughing](../studio/rigs/hit-dot-haha.rig.json), and needs a while to calm down.
 - [x] **No more colour steps** · every close-up
   Done: the rings and stripes behind the close-ups, the hero's sky, the sunset in the clearing and the light around the firefly melt into each other in a pixel dither.
 - [x] **Words that act** · every scene

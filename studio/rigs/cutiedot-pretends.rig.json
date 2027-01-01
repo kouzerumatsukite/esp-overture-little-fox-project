@@ -1,0 +1,2057 @@
+{
+ "id": "cutiedot-pretends",
+ "name": "CutieDot? Oh, she is just standing here",
+ "fps": 24,
+ "loop": false,
+ "ease": "even",
+ "layers": [
+  {
+   "id": "tail",
+   "name": "Tail",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "legs",
+   "name": "Legs",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "chest",
+   "name": "Chest, scarf and paws",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "head",
+   "name": "Head",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "halo",
+   "name": "Halo",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "fox",
+   "name": "Pose",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "bits",
+   "name": "Marks",
+   "smooth": true,
+   "parent": null
+  }
+ ],
+ "frames": [
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 168.7,
+     "y": 302.4,
+     "r": 5.62,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 212.6,
+     "y": 307.0,
+     "r": 0.0,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 214.2,
+     "y": 309.4,
+     "r": 11.23,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 229.0,
+     "y": 245.0,
+     "r": 5.93,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 254.8,
+     "y": 75.2,
+     "r": 3.56,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 172.1,
+     "y": 300.5,
+     "r": 8.01,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 215.8,
+     "y": 306.9,
+     "r": 2.39,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 217.3,
+     "y": 309.3,
+     "r": 13.62,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 234.7,
+     "y": 245.6,
+     "r": 8.32,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 267.6,
+     "y": 77.0,
+     "r": 5.95,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 169.7,
+     "y": 301.8,
+     "r": 6.3,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 213.5,
+     "y": 307.0,
+     "r": 0.68,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 215.1,
+     "y": 309.4,
+     "r": 11.91,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 230.6,
+     "y": 245.2,
+     "r": 6.61,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 258.4,
+     "y": 75.7,
+     "r": 4.24,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 166.1,
+     "y": 304.0,
+     "r": 3.78,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 210.2,
+     "y": 307.2,
+     "r": -1.84,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 211.8,
+     "y": 309.5,
+     "r": 9.39,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 224.6,
+     "y": 244.7,
+     "r": 4.09,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 244.9,
+     "y": 74.1,
+     "r": 1.72,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 167.2,
+     "y": 303.3,
+     "r": 4.53,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 211.2,
+     "y": 307.1,
+     "r": -1.09,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 212.8,
+     "y": 309.5,
+     "r": 10.14,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 226.4,
+     "y": 244.8,
+     "r": 4.84,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 249.0,
+     "y": 74.5,
+     "r": 2.47,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 170.4,
+     "y": 301.4,
+     "r": 6.84,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 214.2,
+     "y": 306.9,
+     "r": 1.22,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 215.8,
+     "y": 309.4,
+     "r": 12.45,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 231.9,
+     "y": 245.3,
+     "r": 7.15,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 261.3,
+     "y": 76.1,
+     "r": 4.78,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 170.4,
+     "y": 301.4,
+     "r": 6.83,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 214.2,
+     "y": 306.9,
+     "r": 1.21,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 215.8,
+     "y": 309.4,
+     "r": 12.44,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 231.9,
+     "y": 245.3,
+     "r": 7.14,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 261.3,
+     "y": 76.1,
+     "r": 4.77,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 167.8,
+     "y": 302.9,
+     "r": 4.99,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 211.8,
+     "y": 307.1,
+     "r": -0.63,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 213.4,
+     "y": 309.4,
+     "r": 10.6,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 227.5,
+     "y": 244.9,
+     "r": 5.3,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 251.4,
+     "y": 74.8,
+     "r": 2.93,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 167.2,
+     "y": 303.3,
+     "r": 4.53,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 211.2,
+     "y": 307.1,
+     "r": -1.09,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 212.8,
+     "y": 309.5,
+     "r": 10.14,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 226.4,
+     "y": 244.8,
+     "r": 4.84,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 248.9,
+     "y": 74.5,
+     "r": 2.47,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 169.0,
+     "y": 302.3,
+     "r": 5.8,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 212.8,
+     "y": 307.0,
+     "r": 0.18,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 214.4,
+     "y": 309.4,
+     "r": 11.41,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 229.4,
+     "y": 245.0,
+     "r": 6.11,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 255.8,
+     "y": 75.3,
+     "r": 3.74,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 169.8,
+     "y": 301.7,
+     "r": 6.41,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-near-1",
+     "x": 213.7,
+     "y": 306.9,
+     "r": 0.79,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 215.2,
+     "y": 309.4,
+     "r": 12.02,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-happy",
+     "x": 230.9,
+     "y": 245.2,
+     "r": 6.72,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 259.1,
+     "y": 75.8,
+     "r": 4.35,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 271.3,
+     "y": 314.7,
+     "r": 10.96,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.5,
+     "y": 362.8,
+     "r": 4.15,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 234.4,
+     "y": 32.7,
+     "r": 4.15,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 273.4,
+     "y": 306.8,
+     "r": 12.3,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 218.4,
+     "y": 353.6,
+     "r": 5.49,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 243.0,
+     "y": 24.0,
+     "r": 5.49,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 274.1,
+     "y": 315.3,
+     "r": 13.2,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 218.4,
+     "y": 361.2,
+     "r": 6.39,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 248.2,
+     "y": 32.1,
+     "r": 6.39,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 273.2,
+     "y": 333.1,
+     "r": 13.52,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.3,
+     "y": 378.7,
+     "r": 6.71,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 248.9,
+     "y": 49.7,
+     "r": 6.71,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 272.9,
+     "y": 333.0,
+     "r": 13.21,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.3,
+     "y": 378.9,
+     "r": 6.4,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 247.1,
+     "y": 49.7,
+     "r": 6.4,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 272.1,
+     "y": 332.8,
+     "r": 12.31,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.2,
+     "y": 379.6,
+     "r": 5.5,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 241.9,
+     "y": 50.0,
+     "r": 5.5,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 270.9,
+     "y": 332.6,
+     "r": 10.98,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.1,
+     "y": 380.6,
+     "r": 4.17,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 234.1,
+     "y": 50.5,
+     "r": 4.17,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 269.5,
+     "y": 332.1,
+     "r": 9.41,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.0,
+     "y": 381.6,
+     "r": 2.6,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 225.0,
+     "y": 51.2,
+     "r": 2.6,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 268.1,
+     "y": 329.6,
+     "r": 7.87,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.9,
+     "y": 380.5,
+     "r": 1.06,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 216.0,
+     "y": 50.0,
+     "r": 1.06,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 266.8,
+     "y": 327.5,
+     "r": 6.58,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.8,
+     "y": 379.5,
+     "r": -0.23,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 208.5,
+     "y": 49.1,
+     "r": -0.23,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 266.0,
+     "y": 326.2,
+     "r": 5.75,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.7,
+     "y": 378.9,
+     "r": -1.06,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 203.6,
+     "y": 48.7,
+     "r": -1.06,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 265.7,
+     "y": 325.8,
+     "r": 5.53,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.7,
+     "y": 378.7,
+     "r": -1.28,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 202.3,
+     "y": 48.5,
+     "r": -1.28,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 266.2,
+     "y": 326.4,
+     "r": 5.93,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.7,
+     "y": 379.0,
+     "r": -0.88,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 204.6,
+     "y": 48.7,
+     "r": -0.88,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 267.1,
+     "y": 327.9,
+     "r": 6.9,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.8,
+     "y": 379.7,
+     "r": 0.09,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 210.3,
+     "y": 49.3,
+     "r": 0.09,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 268.5,
+     "y": 330.3,
+     "r": 8.28,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.0,
+     "y": 380.8,
+     "r": 1.47,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 218.4,
+     "y": 50.3,
+     "r": 1.47,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 269.9,
+     "y": 332.3,
+     "r": 9.86,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.0,
+     "y": 381.4,
+     "r": 3.05,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 227.6,
+     "y": 51.1,
+     "r": 3.05,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 271.3,
+     "y": 332.6,
+     "r": 11.38,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.1,
+     "y": 380.3,
+     "r": 4.57,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 236.4,
+     "y": 50.4,
+     "r": 4.57,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 272.4,
+     "y": 332.9,
+     "r": 12.62,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.2,
+     "y": 379.4,
+     "r": 5.81,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 243.6,
+     "y": 50.0,
+     "r": 5.81,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 273.1,
+     "y": 333.0,
+     "r": 13.36,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.3,
+     "y": 378.8,
+     "r": 6.55,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 248.0,
+     "y": 49.7,
+     "r": 6.55,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 273.2,
+     "y": 333.1,
+     "r": 13.49,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.3,
+     "y": 378.7,
+     "r": 6.68,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 248.8,
+     "y": 49.7,
+     "r": 6.68,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 272.7,
+     "y": 333.0,
+     "r": 13.0,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.2,
+     "y": 379.1,
+     "r": 6.19,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 245.9,
+     "y": 49.8,
+     "r": 6.19,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 271.8,
+     "y": 332.8,
+     "r": 11.96,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.1,
+     "y": 379.9,
+     "r": 5.15,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 239.8,
+     "y": 50.2,
+     "r": 5.15,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 270.5,
+     "y": 332.4,
+     "r": 10.54,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.0,
+     "y": 380.9,
+     "r": 3.73,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 231.5,
+     "y": 50.7,
+     "r": 3.73,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 269.1,
+     "y": 331.4,
+     "r": 8.95,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.0,
+     "y": 381.3,
+     "r": 2.14,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 222.3,
+     "y": 50.8,
+     "r": 2.14,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 267.7,
+     "y": 328.8,
+     "r": 7.45,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.9,
+     "y": 380.1,
+     "r": 0.64,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 213.6,
+     "y": 49.6,
+     "r": 0.64,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 266.5,
+     "y": 327.0,
+     "r": 6.28,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.8,
+     "y": 379.3,
+     "r": -0.53,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 206.7,
+     "y": 48.9,
+     "r": -0.53,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 265.8,
+     "y": 325.9,
+     "r": 5.62,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.7,
+     "y": 378.8,
+     "r": -1.19,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 202.8,
+     "y": 48.6,
+     "r": -1.19,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 265.8,
+     "y": 325.8,
+     "r": 5.58,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.7,
+     "y": 378.7,
+     "r": -1.23,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 202.6,
+     "y": 48.5,
+     "r": -1.23,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 266.4,
+     "y": 326.8,
+     "r": 6.16,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.8,
+     "y": 379.2,
+     "r": -0.65,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 206.0,
+     "y": 48.9,
+     "r": -0.65,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 267.5,
+     "y": 328.6,
+     "r": 7.27,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 216.9,
+     "y": 380.0,
+     "r": 0.46,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 212.5,
+     "y": 49.5,
+     "r": 0.46,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 268.9,
+     "y": 331.0,
+     "r": 8.73,
+     "sx": -3.956,
+     "sy": 3.9245,
+     "o": 1
+    },
+    "fox": {
+     "img": "own-dot-thinks",
+     "x": 217.0,
+     "y": 381.1,
+     "r": 1.92,
+     "sx": -3.9402,
+     "sy": 3.9088,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 221.0,
+     "y": 50.6,
+     "r": 1.92,
+     "sx": -3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 168.7,
+     "y": 302.4,
+     "r": 5.62,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-far-1",
+     "x": 212.6,
+     "y": 307.0,
+     "r": 0,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 214.2,
+     "y": 309.4,
+     "r": 11.23,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-open",
+     "x": 229.0,
+     "y": 245.0,
+     "r": 5.93,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 254.8,
+     "y": 75.2,
+     "r": 3.56,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 174.3,
+     "y": 301.1,
+     "r": 7.66,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-far-2",
+     "x": 218.1,
+     "y": 307.0,
+     "r": 0,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 219.6,
+     "y": 309.4,
+     "r": 12.83,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-open",
+     "x": 236.2,
+     "y": 245.5,
+     "r": 6.49,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 260.9,
+     "y": 76.3,
+     "r": 3.89,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 178.5,
+     "y": 299.2,
+     "r": 10.1,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-far-3",
+     "x": 222.0,
+     "y": 307.0,
+     "r": 0,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 223.4,
+     "y": 309.5,
+     "r": 15.32,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-open",
+     "x": 242.8,
+     "y": 246.3,
+     "r": 7.36,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 268.2,
+     "y": 77.5,
+     "r": 4.42,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 180.8,
+     "y": 297.1,
+     "r": 12.52,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-far-4",
+     "x": 223.9,
+     "y": 306.9,
+     "r": 0,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 225.2,
+     "y": 309.4,
+     "r": 17.99,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-open",
+     "x": 247.5,
+     "y": 247.2,
+     "r": 8.3,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 275.7,
+     "y": 78.8,
+     "r": 4.98,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 180.6,
+     "y": 294.5,
+     "r": 14.52,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-far-5",
+     "x": 223.3,
+     "y": 305.9,
+     "r": 0,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 224.5,
+     "y": 308.5,
+     "r": 20.13,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-open",
+     "x": 249.0,
+     "y": 247.2,
+     "r": 9.04,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 282.0,
+     "y": 79.9,
+     "r": 5.43,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "tail": {
+     "img": "own-dot-tail",
+     "x": 177.1,
+     "y": 292.3,
+     "r": 15.7,
+     "sx": 3.9403,
+     "sy": 3.9403,
+     "o": 1
+    },
+    "legs": {
+     "img": "own-creep-legs-far-6",
+     "x": 219.6,
+     "y": 304.4,
+     "r": 0,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "chest": {
+     "img": "own-creep-chest",
+     "x": 220.8,
+     "y": 306.9,
+     "r": 21.0,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "head": {
+     "img": "own-creep-head-open",
+     "x": 246.3,
+     "y": 246.0,
+     "r": 9.35,
+     "sx": 5.3213,
+     "sy": 5.3213,
+     "o": 1
+    },
+    "halo": {
+     "img": "own-dot-halo",
+     "x": 285.5,
+     "y": 80.3,
+     "r": 5.61,
+     "sx": 3.9244,
+     "sy": 3.9244,
+     "o": 1
+    }
+   },
+   "tween": 0
+  }
+ ],
+ "pivots": {},
+ "maps": [],
+ "own": [
+  {
+   "id": "own-creep-chest",
+   "name": "CutieDot creeps: chest",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    19,
+    19
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACIAAAAYCAYAAACfpi8JAAAE9UlEQVRIx+1WeWwUZRT/fbMze3ePlt1i2pUupd1SClTlkitgSpCCilwCEVMgiEENmBCv6D9GTAmQ2CgJipKoCWAiBJEQomiDEg1ylVjSFrSpFLS02+52z9ndOXyzNZSe2BKPP5xkMl9m5n3v937vvd/7GIZ5FTlK8odqUx+s/WWgb2w4IHxZE8NKdpZ1qHacP4CG1ov9+uSHRYdOZ409Pn/IZpaPDg0MEv+R638gdw2kyD7uoKLjoEbjUMVEV+4PnYD59zbwsvLPAKGWnSmZTE8EinxIXroKpten30fnzYJypgZSKAIo6oD2yamlKHDdp/qc49W7Y0RVt4W9o7rWegFqTOxa2ywQF88D7BmDmqeK8hGYUAKF54enI8TEFJXjzoRG58HSfAPBsT7AoIdhYgEgdG3K3WwHU2RacFAyHVCFXs5SEqTzdXCcrwFT04Q00X26vvPymr8EhECUyXr9V52TS6HEEhorcF6uQyjfC9loBG8QYLtUi2K3EyajAZqLxt/8aCmbATknu5v6tg7kHq/GBy+vh3fCSKiKghXPVaHxur+pLljrZXcozN2KxbwpuvqxdOQJikiLTBcX4ayrh0A1Isky9m/fiKIpxeB5nYYT4fYQlq6rxHVKVXzBHHCdYXi++Br7Nlcgv7zkVvhiJI75j76KjmhsKjcIiJPxOdM2RZ9cTGkQKCQGw+Ti9DfrtWbw1DlPz3gQM0vGoGR2KXgjFS4BYYIONrcD723fBDNJOguGIRyrhsthgXdeUY8cGC1G7Hhrg8byar6fVMymoI7EHilzyrnZ6ZzfVqxgxICQTKJq7Sp4sjPxzKJV/fQiQ17BSLj0OqQOHoXAOGxcsgCcvpc7xiCY9H27xucsOSs5bKeia5c75Xvv6QlCaz8anhmNTcigyF02K7yLiCFd/6Ry9A9HgN5eswR2kwGTHyjopwsBWZS6hx6x4KJoG6JLy500VfvPFRWXGhXBpVIQpRSCagoKbcIoIEZOe5d9uD2KBNWTb8E44PAJ+H9th7UgC7zddAtExB/Ci6/v1Zg5zPsyJ9xUjAZ3vHwu9N+dRWLpfKisbw2rKTkNRpdMYOea5ajcfxSVOSZkc3YINiOsxW4CxKXTJ/ojeP6F3TCYjMjKssHjysS2w8fxjtf9UMXOHd8o2vayinhnDP7OyDk6p3zLw2p2i+tXgLX4wQU6gdZ2IHtEXzGqb4JOTEyyCPxnHo8r791dz2LLK3ugSAo+3LoBgTPNlA4OUlLCxl37EJWSOPDxazBmWDFujAfVZ2vLnauWVQ8kGcznKlVVswlcMJQWoeDE8bBf/RmRFQup5hhUTUFprqQuNjS1nTrgrVz4VM7mNyuu82YDAh1h3GiLYN36NyDfJu1j8nLw/p6tsNu60pBoDcM66+FBpYJpXUJ0HqG1M1qxDAiEYPn8SyhZjnQ6xDnTILZ0IKP+alVj8w9bNCPpyveFKtVUV+HT/pyu9yggwZJvaw7m5guntw069LT8kMxmpruipgHmYyeh0iyILSsHF4nCRGpIMgV9KNR9rCucfkXwzdAi/FTVnMpSz7sbxF7tvzuB6HlUZCzXWfNTJa3M4cLRS5TTF2h2KOci3lGTdPePBX680MeYnKykx0piyEPP3D9fayiukfOWocxTNoCqfkKPEQTuJdlguCSRZhha/VXE3JZ/7eRENTRXG3x/t58/AEFG4v8q+4jYAAAAAElFTkSuQmCC"
+  },
+  {
+   "id": "own-creep-head-happy",
+   "name": "CutieDot creeps: head happy",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    19,
+    34
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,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"
+  },
+  {
+   "id": "own-creep-head-open",
+   "name": "CutieDot creeps: head open",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    19,
+    33
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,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"
+  },
+  {
+   "id": "own-creep-legs-far-1",
+   "name": "CutieDot creeps: far foot 1",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    10,
+    7
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAWCAYAAADeiIy1AAADmElEQVRIx7VWW2gTQRQ9m9cmadK0iU1FY7ClaNGIKAjWR6uiaFER6YfiC0Ur6ocWRVDqAwURBH/64xNUsP1RKlYQUVGj0vbDB0Kt9Z1oqk20bTZN0212kzgz0bQxiaaCF2b3bmZ3zr3nnjsTDhmsNM9R9tPNRSx2i3kct4RcA9Tt8Le1YATGpQGYQxY+YbXmlzkmjWe/bVy7iN0v1t9h97Z2F3y+3sYO4WXVPwERkHKeVzsbGw7DYjYiR69N+1F/SERvbxAr1xyBKIYrSHYP/wakGA5iNOicVy8fhN1WkBGEGp2zjR2Fs3W7QLJ3ZpNRAoh+sG/3Koy3F2bNu32cFYRijAxohCYE+rG9pg47qpej1DTZ+9+AVCol5EgUJ+uu0kdr9kAcV3Gx4U7WQLROjfWH0HBhP3itJq7WbICocj66ujBzwS68ufsKiMTi4y9Ga0pVSlviT+8phz+YNQWXpLBUev3R05JZhTZohQhUJqI+OYqYFAWnVqbpvDiNTTdbx+miube/iz5PVg37S+oGndZZU7UY1x4/wdndm+NR6dWMA32JBRyfFCOev3iHDdUnOkkT2/4IRBYfy3HwqMiF1AtqlQqckoOC+HpeAzEsMUCDlmf14fUaGKaOTiwUDsuoWncULrfXTsrwOSXrIS3AU2bPg4VETUGWlc/HxPIi6H827rM2Fw6cuQKhbwC5Wh3O792CnMEIy6zL40VEkjHJooPbjU8k6CIC5krJiCpGpeAeVU4clRTFtp2rMcaWrNxufxBrak7hwp5qmPONaHLeQ0f7W8gEiM2HJDS7em8RCitTVReL1ZYXZ9fhljwDTEYd1h8/DUEIwufxJUCoGXlGkimTvKeoFZl7N0oUN9gnseH9KmDFwunoCQTb99edga+7O90nZWS3aCJMTUtQR8+dXF7VPLconxQ++e18swmVs+ehtv46ljocaHr6An3iIHr6gjdIUTcbeaVvXrE5OSjSen5RYn6L20+f55J6PWZAo42a5hk2U9psqDC+CCG0uv3nCO9bh8/NKJwa+x1ouIUIE/ffd1Ow6YyvUDgKkTRlOpNkGcp4qtUj3Q/1agWsBg11tQp6JAdEqfP1t350BkQ2vgQGs1pogETcH45knJdJKv4BeaiPWDdzDm+nIDIt0ygG5EiC8zckCLrpplmo4sGHHueEgpyU+lJ79z2EsBylR35Lpv8Mtcn7B3eMFjTDdpX6/pB1EZBN1PkBTB9t9bgqw3MAAAAASUVORK5CYII="
+  },
+  {
+   "id": "own-creep-legs-far-2",
+   "name": "CutieDot creeps: far foot 2",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    11,
+    7
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAXCAYAAAARIY8tAAADf0lEQVRIx61WaWgTQRT+9kg2adOmiWk9UktLEcVaD0S0KgYFsYL9oYJC9Yf+UFDEgoh4IB4ggqB4oghe0PrH44eKVuNBVPSHFanWWkVMK6bG2DQ1bZJNdpN1JmmiOU3BB7M7OzPvfe99M+/NMsghk0qm1A13i6EordEew9STp5d2uwY6XuIfwmQxPJ8YPFJWZqibMrkyOrZuzeLo+3KLNfru6OyGy+W52fXr/coRARDjCwRBZbt5dR9GGYtQWKDJqOjzi/B4hrC88QBEMWQh0TzNtI5NNV6k09quN+9FRXlpVuNU6Fy52YTzJ5tAorVlW5cEQBfu3LYalRWjkY/QKNz9gyBUIj+AEYosh3HgcDO8g35M0tf8+O8A+uJCPHtwFOeOb0V19bgyQnFlbgCGsVy+ah0x0MwZE3Dp7HZKsT0VJAmAngR7txNzFjXh08MPQFiJtTyjqZs9mXbH5qSI8FrlGwq0Nu4/jY67b+Ft60V4MISIT0o0JRhO55ploNUKaeNc6kCf6BroC/5sMahNT+6/erfepNdh77EWmLkCGGUVQi4fZLcfUn8AalMBpTWh22ptg73HeYHY+BYf4xM5oK+5wXPsivhyQaPG7s0NmDO9GufuPsaei9cgqHhEFAX+QAgntqxFjRSBbvqYnNTx8Zqj4dkVC6uN4NkYxIYtqzC+IqZsvbIjoUCNL990AhI5onJQgsPuiFGh4rOXCuL9t3lVBrNRq0pMaEmm7tq/MaPSm84eBL/LaG9/DYfTGfOUAHzwhtHV7Zr7dxFkiffjdQJvLtGo8jotYUJLQJTQdKYZPb3OP4dDklHKSNTjF0kUkT36OnVsEVgmS7aK4ahRKg63B+22Lzh47U70m+7H3/WyRMNDJ3CU8iXk8yOJpJupNdYq9RNN6ZvDcygwlODFpz4sm1aLW6/b0Tc4BJ8YpNO3SWtYMrEUai7ZM18ojE7XEIJyBJ6AXMXnqjMDLjcMXAin7j+hScgkXUSK0pCxyqo5zCrXk+iAp/Z+O0vD9AZliAQxNWcpbeZiAaps/OWQuApLKoHlud2DHk8Ajl8iHF4RUiR3eRg+JY58gHhaf0jIls9uv42CjtNrINJNJR8qlgVHXCGArgy61kef3etohIVCWkFArzeIkKxY0q9Mfc294W59vAKQe3dp1h+DP+tTMow5RJx/nuuPYkam+j5S+Q1hqmvHFE1azAAAAABJRU5ErkJggg=="
+  },
+  {
+   "id": "own-creep-legs-far-3",
+   "name": "CutieDot creeps: far foot 3",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    13,
+    7
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAXCAYAAAD+4+QTAAADg0lEQVRIx61WW0gUURj+Zne2UTddd3W10MzcorLsShchtAuBvQQVFRVRFEFEFFhIEJE+RFD00pV6sIwKovIpKjJCu/lSBGE3K9ospTR33dn77M5s/5nNZWtm1aUOzJz/n/P/5zv/9QyHEYwpudMrf5M5iMXuqRTH1dBbZOS7gY72ofS5YTZfRJseKyiwVk4vL1W/bd20XJ0vXW1R5443TvT2upvfeV6vSRuEAKoEwdTWfO0w8mzZMGdl6Mr5AyG43T6s2tiAUEiqJqse/S1jSAWQPTqz7eaVQygptqcEYIOtFRfl48LJvSCr2/RkdEGY8IHa9SgtKRxJyFRr+l1ekFsxcpA0RzQqo+HoFYjeAKZYprn+Xuf/B4glx4zH90/gxcsPcHb9sNYfuXyXEmHF0JZwXPWlay1pg82dPQlLq2cxsobiWjokCMuQz87vWLh0LzofvAXkWPwZoVWVC8oZOXbYmJCfJ/h9wXsb60+j484riM97IHslKP5I4omFZd34uNze9GISliLYcaIRhdYcla9duwKzHOPjJzQZwAlGmKfaieESmfa+8ytzuT7IzLwZVcrvXDcYDTjdsAWOkoLE+ro9Z3Cw8QYEEw+SQ4ElBxdqt1PKa87Wntxq+GSA3Ey+bf44i8pbbRaUO8YiK6kQW5rqErTb48eOukZ4vCJEZwwcWWK1J+rEo3EX61EyWTAIoG7i8uD8yevYvW8TTCatV3cdboLo86HpVjMCwaD6zWa3YfP+rdCvE2qCVWU2bSX7AlBkBTDFeYUyTIpEEQxL6OrphwAlAcCGq8+FVRvqtSCsjWfwhkrBqE20bTvXgJM5hL0RdPe7cfzUbXx3i3D2/uzmjYaiZZPzNTrBoMSmCrbvYFw4xozJHvVsXrFFo9DpU6izAivnzEBj61P4w5J6hzDlCltFrEYHZCAUVZPixTcRoYisXgF83Fv66VuWRVYICs62tL6Rldhi2rxvuJTPzYhHYInDhocfXaupl11UfSSGowhEZESUP9F4yhizyQi72cRKeGI6LYbpLnaocR5jYKYHJbn7iXMAH3/60S2G0COGh++8ZH5/IDKkTJ9f+vNmpNiMI6aLFa4jP0s9SeFoQS3c1k8u8jPm0IFeJskX0dK3srxMCLw2afzUcr4MhNykY+NS3etEDv48tBNSHQk/0ZEtJdlzqSxJbvcp/1CS/lL+afwCcGt7x3afXvIAAAAASUVORK5CYII="
+  },
+  {
+   "id": "own-creep-legs-far-4",
+   "name": "CutieDot creeps: far foot 4",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    14,
+    7
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAXCAYAAAARIY8tAAADqUlEQVRIx61Wb2hTVxT/vSSvL61pYmyaqolZB6Kl6zbWiRgVq4hW2BCcYEXpVnFTP0yUTtkmiFbpF0EUBaX1S6n/voiCylQiSIu4DxNBrZsIW7NptiWtTZMm5iUvec9zb5rS5p8peOC9e3Pveefc8zu/c24ElCh1Mxvc41MzNO02nwnCOnqH2fT56MCv+b4TSjC8nAwes9ut7ob6Wr7WtnUNH3suevg48LsXgUDw6vPQs43TckDGV0iS2Hf10iFUzarEjApjXr3oGxnBYAQbtnRAlhNNFE1/Zk9XzHilqbzvyoWDcDmrCxpnwvacDhu6T+0BRds3ea+gA6b4U3sLal01paYJrnl2EJQozcE0ZSwSw8atRzESHEOd5SP/e3dAcKKnax86DrTCIBrsBHFtcQeC0NRzyTMtJwzO9V+4M7k4+04WNdg+1YhF6D2wCwtW1aUX9e9kNkLhKFZ/+SPicaWxKERJJXlj06JGtB45g4FfniD88F+kxhJQo0r6iSl5vys3ShlyGIVixbVt5TL36sX1eGNJob3zMmqsZhjLRHS3b0+jSMfTVYiomF8FQdJPfB8cjWDF2nYfFZ7TkGXYL+oEu0bz499swufNC4jjElRouH5uL9fZvOcMvjp8cpzJwLWOvdCS6hQHjFEkT9lrwgFR61ajw2x3mCX+u//RfXyy6gOqIomYIMBqmcHX7/Ts5+PfvmG07evG/0MBlL9MQTRJmO1M10zL152MJJ0TSeaU0rTB5oXVKJuURMe8Guzc3ZIDITPe+kMXPrYZUUUQ8ZOKBuz4+Vv4QzF89/0JPB1+LExEQLNBd611ivFskWUFg7/9h91dlxGJxYkhCVQ6TJMJgevnb+LuiwCUZMqVWTfQ6ZtNhF/mJJNFVVT85Q3gdK8HXu8QvIFhHy17KPxuGh9k64+MjiEUirJpPdnVU9PzCoS99pnDDKclt5klNT36B0cQjSd438/0fH43aNqDbEjjKRXRRAovhqIYiiRYHj7kdaCNP9miQwoLbdxxb/aFUm0qy4FU0uswq1zEEtdMLCXIGfQ64qrwzB/BP6MxfoIpDkiDsYpRN9t5PKlB1QoXKYOcQc8jUJLqjT8CUbwKyfCFZSjFvhy/HsOy4ksW0WNQxSiHnEUUxXqeVLVhZK7FaJVpQ6Tw55qN8BOW5DCQx4bn3p+v2+bbKnLJQX5ZHmhsyuElKzga1lUaDWAnjCVSvOQL3nxp/XzduJMivV+oF7FePqfYv4VS5S0ddW9+9hOj+QAAAABJRU5ErkJggg=="
+  },
+  {
+   "id": "own-creep-legs-far-5",
+   "name": "CutieDot creeps: far foot 5",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    14,
+    7
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAXCAYAAAARIY8tAAAD00lEQVRIx61Vb2xTVRT/vffava7rn63dupSOZsICBIZmEKMz4NDEsMWgERIgkhAQMVE+jCwaQRRi+GAiMTH7IBETWYw0UWGSsMgC+7CBsi/AhJSNP9EVkUEnW7tKu9f3Xvs890IrXVfWRU9y373vnfPO79x7fudcAUXKovL6xodLBwyjm68EoZmeMba8Gg32T/efUITjFeTwU4+norF+cS3/tmXTS3zuOHKaz8HBEEZHI51XJ66smxUAOX9els19nYF9cLvsKLNaprWLJxREIvfx2usfQ1HUJtrNmYxOfJxzu6207+i3H8FfU1XQOROmq/FV4lB7K2i3fY/qCgIww11tG1Drry42TfDP9YCOEsUBzFImYnG8vbMd72xfg0XOJeH/HcBkkqCn0vis/Sh79cwMIAhNHYHTRQOwPHQe2YvA4d2QLSUP2Pc4AMaE4dBdPPtiK673DAEp48GYQVjOGOsYtWdkkSxJeG9rCzbvP4jgT5cROz+C1N8q0nGNDxTAI/axqZEVp2kax7WEfnD5fH/zBztfRS3RzzenAtv3f43qCgcsJWYcatvGbSWrmYdorXNDkKWprm6z6hamOA+bRMHz/iursXpdA+zlVv49bRjEkgRfb2z9gj4ASlLDd3t3oKLSibJ6T07JfhPowYHPv++gyt6ahSVq/bmsxuld5nMgPHYHAxcGsXLV8of5FlBKiWNjw8vP4OKlEMaoclcsngdNV2GptsNMO2MS+iOMd/d8heDY5QbOrozzBp/T57XL2Sg0VcPtW2H45v5baMmYip7zQzg7cA0Oixk/dHVBpMhdp1wodzvx5q5taNv9JW8XWfqyM7eVSL45DpkbZ0TXU+g63ou3dqxHdCKBcyeH8MmP3UgoSa5f6rVl7cf/GodC/Yg1Pca8nF5ENsNPeu05znkCRQmqauDUsV/R/MYBfBg43h1Xkk8MRYOCSRIhS7kEVDUNwzfD0DX9BAXdkC2netdSo2VhZX4roqxVeepwuPeXE5SEfRTVQEb3dPVTxqp5rhz7NFE2qmh83X8zyt5X0j8/ixmlkdfHDVwLDbIEr3nUeSHhuSg18/HCfDd7P8t2IhIF+2/ci2MkpuSBuInnNuI3K7rZ9CWrWYTHVsKWFnEwEnzut7EERu+ruBWdhKKnc4zr3Na8Hj+ppRFXUwUBdDqS6KSOLE2vRIJCKr3k2EgsubbGqfOo/c5SvqMb9xKsEPxTHDT1/j7et6CqLI8c/MgJQNFS7Artz1NTTZykqblMNiGe5FF0k2FLgbt6T4FN3GVVXPBO5v0I8NK4QwkO/Zd74h9X3X7MHf7euQAAAABJRU5ErkJggg=="
+  },
+  {
+   "id": "own-creep-legs-far-6",
+   "name": "CutieDot creeps: far foot 6",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    14,
+    7
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABcAAAAXCAYAAADgKtSgAAADw0lEQVRIx61WX2xTVRz+7p+2l7XrXdkosm61iWQsbHGOBxIWw9SE0D2MBE0UNTGggQjGoCQqYlQMMSY+EMODJJDoXHQPwlCDgcX5wHgQjWBgKWWTEIrM6ZqWdt16197dP/7OKSPrWLuSeJJz77m/nvPdc77f9/tuBVTYmmtaN9wdemHbA3wkCGG6ZthwJB25sHCNUAHo4wT2qd/v29C6NsRj21/cxO893wzyeyQaQzyeOjUyefWZisEJeKPL5Rg61fchapdXw12lLDovq+WQSk1j6wsfIZfTO+kU51lcLAdc7Vk2dPLr9xFsWFESmDX2W0OgDseO7AWdcmguXhKcTdq/7zmEgisrTQuCjX4QfVga/AHbZCaL3W8cwZ6d3WhWWyb+V3BZlpC8M4WDH/eyR395cEHo7OkbrBic8f5t73voPf42lGWupdXSWtdmk1rQe+BVND3ZXAhKS6oXY38n0LX1QE9ZtbgkCW/t6MJLh44icmYYmYvjMKd0WNlZ2IZV+hRurqyH5EVAQ6SUo+2hxvCu8Easf6oJgXofdh76Ait9XihOB47tewWiIkGQRSihGkhu5+LMLgCekEXB/86Wzeh+fj2cigxBFGDZNqlB43O27f0cxqyJvG7g5MHX4fOrcLf4y9NC8hlbF/D6u9bUYXj0EuKJJAfmWRcE+FQ376ePv4m62mpkZ3JgxLCdz2+xvyZ4pZIV7JDmgNsDaqDe6yKRFCYN/zGC1U0Pw6t67i3MZ3T8/GsUJ878Bq/ioLpP4MqlCH4fuojHOtogUY5e3nOYfCbdmcjFb8mMY49T4sDiPJIMw8SP35/DrteeRXpSwy9nr+GT7wag5fJoq/eiQVWQSCaB5F1/mdIwNpHCzdi/mPMWmfBuPrqqugiYK06UoOs2fuq/jA/6foA+awzQsXbTwpjH1WYHa4q95vC7nyGqiWxTHffKXyLU2irHfZk2LItEo2L/V/2ndcNcRxx2MeBS8tNmdIz+eZt50gmi+Uu+c3axbHCuhSIZ2RiNRSkudF9LR7YsVThOKq7Na1awYeDcjTvb6QUQSWYXrieyGM/kCK64sRN5XBIvqEosgL2A9SceWc4eN4nRVKTjRlJDfFrH7fQMcgsqb3VtVZFHP5CZscvVVEQwrZb+8Uz+6QbVIJnJaFQLCbue0BhnwfmLpvMmovFpKFShRBsvsgKVBWJNi29w8D4XIq7Oup1SWJYo86aFrG4OsGQuZhFUZGH2ghnd5HGHXKjJWcPi31OhhGmxL/Eq6v+UUwjNa2dFujA+90/gPybHaTmJFUDTAAAAAElFTkSuQmCC"
+  },
+  {
+   "id": "own-creep-legs-near-1",
+   "name": "CutieDot creeps: near foot 1",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    10,
+    7
+   ],
+   "k": 1.7353,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABoAAAAWCAYAAADeiIy1AAADfklEQVRIx62WW0gUURjH/7NXXd1VV3etNFG7Wa1UktVCZQRRPZoQZUFGVEQPPRWURTe60ENBVFKBFKQRiNGFCoxqS7SHKAgzjS6bZOnu5o7rXsbZ2ZnOmcrrTK7SB7PnO3vmnN/5Luc7w0BFClIdzj+qBZL0SNYYZg35DVC1jW1pxjiEUQAsJQufsdvTnI45ufJ/FZtWye21mga5bWl1w+Px17f1viubEIhAlhuNeld97WGkW81IMiUoTgqFOfj9QZSWHwXH8SXEuudjgTRDIebkRFfdjUPIybapQqjQseysDFw5vwfEelc8Fmn/KhlGm/vw/s1YXFwQt98NBh3stlS0v/GuzkjMbPdxno4xLZqIpFstuH2/CYyGcSabjC8cGfMk4pms/w76K7PyJ+PFrYO4fLwCOp3mG4HlqoMYpuRabcO4AO6ObnR19eDS0S1yv4isX3WsgsatShVEM+eLuwtLVu7Bh8fvgZhEJigDNm07jda2DmzYchJnD2xEisU0MDYtxz52jAQhlhcKRh6VH7mAlgdvEW71KsIiHI/yracwf8ZULCzMg4ZhEHd6/7HKTQ7h2v6oUHKwug5CkAfE0aSzp3bCkpSIvWtW4fsrDyRRwnjOUdbsNIdUaC2U9FqNyxcI4nO3V3FSbk4mBEnEvut14Pp4Aho7nrrBXMA3Z04q0k16GPR6bF6/DlOc08hJU3aLKEnoFwRZ7/7hg8T8tspgSlQH0fqmJSQKocJHo6iuuYXd03fBlGz65059rB8PLz5HTIzJfbM15R+uk6TK5flpcac1rXU0LjFRRFPL6wEIlZ9eljYpajEq1GvUz64kiBBDUfnx/vCj/k4jwmGu1ZYQQ09fr9IUZ0HK3LvEUwsGQkPvHYtR17QsL42k6fC3rTYrystKsfvcdWxYugg3nzQjEIrAywbukaBuMxu1nhX51hGxA1guKuvNX1naX0ayuVEGTTIbmoqzlX1r0BvQyQbx8it7laT+jqFjxZnzpJGgoRKOinj66SeFFcn+CvMiOEE5R/koD+1vU7ePtwaa9BrYkw1UTdDQKznARTvbvSF0Bjj5+R7oj2uhCNlxiI+pjgvEFDYiDKY3cUk2GEd3Zy8nFyq6i4gQG/D5B7IJWnQVFip59rnHNdOWNCq+VD76wuAFkV75zWrfDJXDL3zmBA2oykfM6PcHpYtAtlLlF4msdd8jYTCQAAAAAElFTkSuQmCC"
+  },
+  {
+   "id": "own-dot-halo",
+   "name": "Sneaky CutieDot: halo",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    14,
+    15
+   ],
+   "k": 2.6144,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAOCAYAAAA8E3wEAAAC0klEQVQ4y7WUX0hTURjAz71X3f1na6Zsubmyq5uKburyz8WcoMuYLxlEPfQQQUQPghAE+VA9RUIF+lYYlFnaPxNB0pAQoYcS8y/RWsZUKE1Yq6ayv/fr3KmxciJKHTj3nHO/832/73zn+w5C22i8STSwggl4c5mwVV1yO0CgyNeq7nYkSaGprepSW1VQVR5uY+tOl6TnZiMPSSImpFD5XB/60P9onLHQqqo5DvveO8AR8EPazAxwucXAZuab/imINRTYmAwTaLq6weh0wojfB+5gIAIVMFx9vwPoNKOXzysVtw1RaDOE1VHkrYdANzoG+vk5OPrNDQsY5l7t/d6foHO5QDc8ApxYCWt6mxk34W6T54n5B0xcWRXs7ukFWm8clP8pSw9aaH1WWHnhImgnJ6EWQ2WYPCb3PAdlwyXAUfh9Qt5SbmeEvHcbwazqx52gvvcAdhRXirxYBbrxCdB0PIGkqiNN0XuZPdkiu78csqanwSXf4dQUcJZy4HKKbH9cgVn07mp/BHxRBawdAnPsESH2/I6muwc0T7sAZ2CTuuUupPb1y7C2mPeZYf6qunkb9HNzoGy8DrgeB2Ptw3a92uG3QGsze7mCMtA5HMDszXGRvlnHqe9155o99ef7CJJ6FtlNEPI3OSbQmHMi0NKKwouLKNj6EC1/mqiIWavh0CsiLh4RCQkIfL7h4NAIYgTD5PrUN4th7ZuhSIhZYyEkFlrt0fKU2pMpSfZjXs5aHYnIOv0si0DrDL07r16D1JcDcvZ2RsuJmPWWV+JV3mrmZe+kz1+wh37kc36M9h9BKIyIuDikyBTwPIj807MrBikKcTXVSHJ7kOds/bjPOZ6/KXA1mWxkgqJfeeUyNkwh4Ni1UEc9jCSiWBZJwQACf2DFlfkF9KPxBn4ziZZl59iZv+0Sm5UMk54rghSOJ2m6QV5LS0sIQNr4reQSm5adoy82kv8CMYQxUj/cAbkAAAAASUVORK5CYII="
+  },
+  {
+   "id": "own-dot-tail",
+   "name": "Sneaky CutieDot: tail",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    30,
+    26
+   ],
+   "k": 2.3435,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAiCAYAAAA3WXuFAAAGjElEQVRYw7WYWUxUVxjH/3NnY5lhWGZgQBAQsIJVqqBpbVxKq1Z5UtLoQ9EmtqZLTJvaxfQFU32wptYladLGWmPSPpkYEx+k+2Jq02hckDEILiAiMMAMMNuduVu/c4d1ZhgG0C85nDv3nnvO737rOWgwA1lkWSxRx8UZ4qV2HhrNZy2DzZ2YhWgShkl/9gWDlru8vMCG6gXPoKqyFMlGI6zL5kGj12KouRdtLQ/R7R7EicbfIcsKe+1vgttHcP8+ESCCWAhFuUSX2TQxyuzZOFxfhwXbV0ObZAhPoNOq0yiiCJnnIQ+74RcliLKM9uZWfHrgR/QMemgaxUlzrCa41lkBEYyNZukst1uM21atRc2eWlisVmi14xAxRQxB9rrD14oCKSjCcf4Grrd14MsLP59rGXLUzRhI1QxwpzzHgoPvvYHi9VUwZphoNJeA0hUoBKSIwtgd3stjzeaPEQiG8klDXfHe1sWAWUPdX9WFNpw4+TnMdis4o35Obtna0Y0AH7xN2uma7m1dBIydwawszMaO2k2wzM9JUCthzUCRoXhcqqnG8Mj3TNYcmoarSGQW7cQfVqPtTHFWavkndVvw3NZVMKSlsBnjzyAJUPxDZBc/FN43CUYF0uqQlZcHqy0Djssd8/qDfRfiTcdN0E4Vfc3W12teRuWODUgtyE5MO0wr5C+KLEUbj2A05kz1euOrq6DT695SgyURIPqyq2+vXY1NtS9CZzYm7jI6A3Fr48CENWyxmHHk6EdsnT8TAyJZt6wc5mXFNBk3MyeOMCtHIBpzVpSDr6tZAUu6uYK0tDQuEJUEJcuUgor6deCSDZitMAfm0ghEGzsqdTodvju9n2np+pRARFti0HHYu3k9OIKaQTUJiyxCkUTVbBoGw0VkEkWivOSi6BtQ+4qKYjQceJcjJVyJa7LSfPvIAjJEtwfDl5rVJgdCU0QXZeTBXioVA2HtpFqY40RlbYWeq05P0GpPv1+pqYLJnFLNlDFlHpIECS3fXsSgzw+Xxw89+dHSJQtgHPLBGMuMEeEtU/5RHTnZFH7s98SMPKppSNdLOPX1h9i24+DdSJNo+3mnO9OYvb/pwV2c/e8mtWv46abD2XjTkeq49wjPUw5JK7OHE99oGmCh7huMglLvh3i1RT2LEJvVgrS0VNy55syg3NQ4yWT0am6rc/h4v9dX6XA1aSjFU4pGo8GSgtyXFqtmYRlYNRFrQ320toy5Su3GldAb9O9H+RAVvB6C+ID6pkluIgvQSL6Rj587QKRkpJtw+MCbLMovxsxDkWLXSPA7evE0ZWFZPus2JAQk0a5P8ovwNXWTX0hx6+psZX6+bRJHPKDOW93DzE8hBWQCCyFhIrZ9lZTpQdkYGpuUbMT0QBrNaV4QEOJD6oKBuy5IXgHiMB9rrBpVikjgQ0F4rj7GMDXvjdiaVQQZvlu96hg21pKcxIr7oqjtx6StSFJ2gSyLuzJhQEmhXf1avtuDkNMHvdmgMoS3smEJtLkQuO+G0B+YkKQVCE4vdJYkcIbwWJkXVRg5NB4k9kwLfrvmkFj466YCYicF8v7bX/3yR8XS0kKk0qaeIwBrXib8d1zgkrTqIqPpRvYL4RzHbkwotszkPkcfwWvGzBSZogx6FaNgWqemVLBYlCS5Z2iIdhl62mhlhBejJgepxHgE1YysKfIE88XyMlEJtxh+lZuVzrrl0wKNyKlD5xvhV0S1mj8NMSWpTl2UEBBpaXe/x3t155GT6Ha6Eo5xmRIpCwiJzmvTidWShoTy0ASoFXxI+KH+i2/Q3tmjLiJLU+elvs5+9D8agLtnEK7H7pgfIVAE+6iIj0q6OZVFWknCW0OCqg+ExHO7jn2Py3T49PpGCuhIGystdJ01LxNaFoFkYY52DazCu3soAoMC+rsG4Ozow0CXG8aR0y8fCsHHB1kg3ZvJXpVB1fGCVL3v1Nn2K/faIYTCeWrgsQsu0obfF1BNxXEcBUAmcuhsx4D6OgcQ8AXR1d6L5PQUmLPTYMvPZJt+dd5/HG2kMbERM98ejssSa6WSQWpmsve1TXjQ+gg2kwlLygpholMux4WnHh7wgqNgCAmiqqnCslwKjnE99LgGUddwnH2sZk5AI0enkhEz7aG/u1jARB38CCwvKwOHdm9HkT36BLSl4Ric7uH1ZK5f5ww0A/A1BH0myWgomp+dhYadW1CUY0PT/Yd45+hpL2nHPOP/Dz1pOL1ep+YdQZRKmTOPPv8f/5gJjgkGW5YAAAAASUVORK5CYII=",
+   "colours": 40
+  },
+  {
+   "id": "own-dot-thinks",
+   "name": "Sneaky CutieDot: thinks",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    28,
+    87
+   ],
+   "k": 2.3529,
+   "png": "data:image/png;base64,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",
+   "colours": 40
+  }
+ ]
+}
