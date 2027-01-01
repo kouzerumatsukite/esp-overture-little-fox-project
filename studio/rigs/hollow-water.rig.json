@@ -1,0 +1,191 @@
+{
+ "id": "hollow-water",
+ "name": "Running water in the hollow",
+ "fps": 10,
+ "loop": true,
+ "ease": "even",
+ "layers": [
+  {
+   "id": "water",
+   "name": "Water",
+   "smooth": true,
+   "parent": null
+  },
+  {
+   "id": "splash",
+   "name": "Splash",
+   "smooth": true,
+   "parent": null
+  }
+ ],
+ "pivots": {},
+ "frames": [
+  {
+   "p": {
+    "water": {
+     "img": "own-hollow-run-1",
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1.427,
+     "sy": 1.427,
+     "o": 0.8
+    },
+    "splash": {
+     "img": "own-hollow-splash-1",
+     "x": 212.7,
+     "y": 342.8,
+     "r": 0,
+     "sx": 1.427,
+     "sy": 1.427,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "water": {
+     "img": "own-hollow-run-2",
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1.427,
+     "sy": 1.427,
+     "o": 0.8
+    },
+    "splash": {
+     "img": "own-hollow-splash-1",
+     "x": 212.7,
+     "y": 342.8,
+     "r": 0,
+     "sx": 1.427,
+     "sy": 1.427,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "water": {
+     "img": "own-hollow-run-3",
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1.427,
+     "sy": 1.427,
+     "o": 0.8
+    },
+    "splash": {
+     "img": "own-hollow-splash-2",
+     "x": 212.7,
+     "y": 342.8,
+     "r": 0,
+     "sx": 1.427,
+     "sy": 1.427,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "water": {
+     "img": "own-hollow-run-4",
+     "x": 217,
+     "y": 300,
+     "r": 0,
+     "sx": 1.427,
+     "sy": 1.427,
+     "o": 0.8
+    },
+    "splash": {
+     "img": "own-hollow-splash-2",
+     "x": 212.7,
+     "y": 342.8,
+     "r": 0,
+     "sx": 1.427,
+     "sy": 1.427,
+     "o": 1
+    }
+   },
+   "tween": 0
+  }
+ ],
+ "maps": [],
+ "own": [
+  {
+   "id": "own-hollow-run-1",
+   "name": "Running water 1",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    29,
+    64
+   ],
+   "k": 6.47,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADoAAABACAYAAABLAmSPAAAD90lEQVR42t1avW4aQRAeT4BDODJKZJAoSOEidSQKJ0rn2kWKPElewMoLRHmdPEGsSNfwAC5MYQkQFpZ84YSMU0RLlr3d29nd2ePIND5z3Nx+883fDnv08t3359bFObQ+vQUAgPejE/jafgEAAFerJ1BF3AMAuLzNttfrSb7zvR8fX22vhZ50msOon4BO5Hdepw+F+8u71fb6+vOgsAZV73X6APfjBQAAHN/MAcWN5jCB5rC4iHSaQzrNC59frZ5gPcl3AC7vVrC8WxX0CBAmkKqoz8sg1TWYRH0G5X/KFiKDvbzNtlZvDpMCmy4Lkr9j+95mlkF30CbpUwXLXmxiUrZYKEjBtvAc3Ts5pMGlyOReVJG9KRRsOs1hM8tojFYBTk1UamITMW/zBpMc38zh+GZuBuoTA3IchTLKqdfIqLCsi/twMOuj00SILm80XC1rtVyv4/WcnMWpLm8iozlMAMZ/rx/PTnfraIh0B20WBu/HC5j/WhrdVsSbTQSjj2en4cmoO2jvAOQAy6mHXEdjiC3+sdcxZloqm6b4ZgWqskwFKT7bzLLg7GoyDPowsp7kcD9eaC0XkoGx1ykkM1fgcrNgraMuNVMFxh1jvlmc1AKm03+7Emq615WoshJgMpwrsPUkJ63Ri1FZcRmDthYtFntRm/qQVnI9yb3YLJPFtw9HrFk3RvtXW0aLYE/+P6CFfZ+n+8WMz8o7oxCR+9aoQEW5kUuPTVyzbm0YpQDczLJt7XTZwIe0f+tJvtO1VeK6MWLNVaduA4D7rqEh4xlqCEUDGjqloDLq0p6ia2y6WPEgGa1jB8TOaAywHBN5F0YbVfe3In7Fzw/c8Szk9Zefz9GSka0MjPpJoYmgMqsrGVFcl2MCn05zbdnhjn9du4hVTf72rRO5Zq+xdx8umZfUGcX6fdK3/qohI9xcXmdzmGxDpDlM4Pf5m4L7Yh2mCqa5k09eMGVxdHlQHm+Gzl+5vUQekG9mGW2AzeVmVbaNtnqMrvEZmznqvlQYTx4IHOQoxQbWdbCOId3PvkqKer6J0kYezHDMxKj46xSjNmWxYtSnXMkxSjmfhHWbv8ZqRvCQ3dYF9EEB1e1K1MOaJiNgzD41Bki1XdStrdJxZ90EhbVG/STaWKM2QOVMWga2qoyrO7TBAlStjaaA1tVQnwWV1Ty18+ICjJwT9yprbPRe17URr0vcY10ZKzvt4mM85D4KxzXBo/a/VBdGqjLBpg1g2X1b4xHTY5BzfqpbaKypoqsrY13rHjfTDdiTjPrJzsEP7HUKbs85VsW6nJa26TKxqrpt6TbN1zU4LU7RFeLC2Lo4Z+k8qNlb3jxU2Uxglb+GcQKjntMV8gcXe0cKr80fkwAAAABJRU5ErkJggg=="
+  },
+  {
+   "id": "own-hollow-run-2",
+   "name": "Running water 2",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    29,
+    64
+   ],
+   "k": 6.47,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADoAAABACAYAAABLAmSPAAAEO0lEQVR42t1bPWvbQBh+fLITybTQhtgU4S4ZCl7a0ikt3bIWQunv6NTFPyFLodDfk6VTSSGQLt5KIUaDHZJAwJJjRDqUE+fTSbpP5drbElun932f5/28c+fByy936cE+nn58DrqSWQYAiEchxsMejk9vsHV2CQAIBv3ie/liCX4Fgz7evBsUf0/n69J+9P90XZ1cC/cSrdsXO4hHYbEn3RcAxsMepvM1zr/+LD1HACDa28V42CuEkF2s0r4vwgusqqyLFQz61o1IRBSkVHCFKkvbuv1sKkvqPvQFXdFSAaNRURvLB2O1oqgvxiM6NErjEGkcVqYYXf/UWbIUJrKbsUrqBiM293lFXVXri5S2jaAulYntvMcjbiPC2kgz1oNRlGRKKFA6B4N+4ftsDFBdVe5hXVETRHXQlo3A5F+qWU3kJOnBvpXKQzZ6s81Dm8UEaTPvNSkm69/UF1XA6NB+NHj/DABw8OohjrYDAMBklZceoJ8BwOF5VgoCUZIhjUP8eP2o+IzuM52vK5Vl33l8elNrhG8fnpRk4Pdle+j01wW6TVSliPIbTVb5RkPNCsPvdbQdYLLKpanKN9Z033yx3PBTERBFg/52p3NbRd06QVgKH55nhdV5oUSrTiD2O5NV3ugqaRxK7Sfto1UvpS+hVjZVklJ2Ol87raK6bRcKMoHKVGHR88S2cqrdDBuoRIGtzoBsYNSirqoPmKIpk3pUDdioKLWsCX1stGMyxqsCRPT+ru3RRzDoa1VVbBSXpXwVGPEoxG8XRb2NQj5KMmydXeLq5LqEJqVt+utCm1Fd37oUuq8Nv3fSpskoLuP/VZFWFs0qI7U2BaxTcjpfF/Q0ja5WEKVCJrO//sRbzgWddaaMome6pkJEnIJpHOKx5XmRDsrBp+93jYryR326yV+mSOeRU50iyPalxOXQWKVEc3GC5qSoNyklk1mGLU1EKxnyeb/jLOqa5j6XiBJbClIlbSd6b6jLR0RdVFyPXL05NmxKIdHebjuK0nTDph7bUdcbRGUUzBfLIneqNPD5Yqld/iWzbKNqE9XF5D6a6rb83kjRpmKBCqWCJhup+dltnf+qGN0JoqpTCrZWFqFn42YK8f1IvnVEfS0EnFDXprJt3G0wroyiJEMO/fktO21wdUbK96PEVadfpeTRdqB1/KAyM7r3K3LT+VqYdlRdghqnKuqKykXS1lCsrZnRf3UXsCmXSpWArqKhTi4WoUlpzsrJXmGPRyGivd0Sfb1A1OaYdDzsCSspohJM8sXSq8KBZQmbsvLFskRfokoznbGkKm1dTOuJjn/qCCLLBNHRhCi4UOPJGpG0Nd8x8UPTMYpxMLI1/lD1ex7F1u7r3mf+ZH/FpF3Us5tdnPmlqMhH65Qlvs1fXRUjxIc61ObcyskN7LbRFUXfeBRuKB6PQv1xZ5WV2kSUKsmnKV62Kln/AGiTXosw+tq4AAAAAElFTkSuQmCC"
+  },
+  {
+   "id": "own-hollow-run-3",
+   "name": "Running water 3",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    29,
+    64
+   ],
+   "k": 6.47,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADoAAABACAYAAABLAmSPAAAEUUlEQVR42tVbPWvbQBh+crE+EMZdXFTtgUyBeih46xI6Zsrf6NbdZO/QH9I/0E71likOZCpkDAgTk0EYR5IJ6VDOvJFOug+dbOkgQ6To7p57v573fS9Hw48/XrfnU3z4eobJ2AUALFY5spsEWeRjFLlI4hzs9glOGCCLfHhxiu1yA9FwwgDTL+Pd74tV/uY9XYOP7CYpzeeEwZtn6/tHAEBweYpR5GIydrFY5Uji//PwZ/O7NTY//5b2xdCz4cWp9G+GJ+/lQIsSsDX4ydsafJ+jyC2949LvhUSrTEM0KNhR5KpJtE+Dagm3/cnYhRMGJbBMpA5VarZdbpRsRLQhk+/qVLFKlRerHNvlpvSNVKL8pChYHbXahzRVBrN5ql0GrAy0qPNOGPTKntk+vGLbUiyal1WgXZOoDCzTjVNdHItVLo0YvY6jOg6JmUpS10azyDcGImI6uhGCHYKnHtTrdh3M8OT9TrJFTVPxIawvDqepCQz4aRUT4izy4VWElS5QQOmBfJ8e1dqoSvB1wqB3zGhwqLinSkZsaQ+rCysy6bYh1eKcKms0jqNdHsWqgsyp9hKoih9RAipThSzyjdx8Eucl+9SJ301yYtbEadhWQRMqSL+v269W9tKG87HByKzmo1Ug+XPT2Eol0vQgJ2O33TStyQb5xvgcItu3oUlM126apFsydeNz64BV9cCsS2URL04b1X9rKeD2fLq38gnveFFpzCtsinftTJ2Y9+36VctGaWuua2mYjjCOeH80uDwFAHw+G+LKPwYAzNKX0gf8HQBcPDwL2w5Z5OPPp3e7d3yexSqvtCm65vxuLWwVbpcbOGGAXxdhaQ/Fea9/r3YJwfr+8W3iLTohWmGjY5a+IInz3U/d4CBUHYeqpESCUPK6dRuhYC8enkunXrdRlQ3N0hfM0hclNqYDUJqPVi3KF6FqWteJlm3qyj8urcU1pKkHptz4IIm3LB4uGlJD3jq0yozoqZu0FKmjqgsdOvOKvheWO3VtgINtQjyK/kFFbWkE0KaAtHMMww5bm3GXxlkjr2vKhOjCTSQ6v1vvforSpPFQ5iyLWHgOO2ijuOUZHBq/pGWDdydxXlJVZqMeYyujsT0XrUiwJtk/3VTdBjm7UrH/Ki+uUy8SOTLjtiEFphPYRSBp3KPgmqix9vWbqntI7PYJ7PYJXpxKUyoTc7BBFtb3jzvAgzZsy9tjaSaJc6WIMZDloDphh0uXS1CVpKOr12+qwBcdkg5zUe29mBL9Vkm9KnMRxb3W+6NtXxpGn/ujtNThAcDZsD9AuWPp8lW5vdwF7BtwppvM6pQ/db1uXfysu1RlveOtUvGjDEo3gac0UJf0U9amdXPMZhZhqvo2zYAdOoaKwpIqBdSpZFi/C+iEgTaJr9Iem80v1kUy0Ib6Mh1g/Nk+QduSKjvkrWkVydqS6OAQFXnVkmqTC5ba/VGbtjIZu7jyj5WL1aJ/qzQd/wCyuotxEtaobwAAAABJRU5ErkJggg=="
+  },
+  {
+   "id": "own-hollow-run-4",
+   "name": "Running water 4",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    29,
+    64
+   ],
+   "k": 6.47,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADoAAABACAYAAABLAmSPAAAETUlEQVR42tVbPW/TQBh+enGcNKrKYmRlRHRhqCADFYKBpWLsxI9gYWOvujPwbyqY6ILYUqlrx0puROgQRW3i0pYBznp9Pvs+7Tiv1KGWc3fPvd8f3th68eVhc38Pg4/PMYpCAMB4mmKWpACA7eG/Z5xGUYjxNMX8+BIA0I0HWA77uXfe7m7hqN8BABxc3EBGfC++H11PpNvJNdj5BADQefMEr95FuXNuD8Pc2efHl9n7nALUSIeLO633ZkkK5nnvX59fb9D/va7fSxZoKwU+Ad5OrtEDgN2t9QHaSxYF3ZPR7eQa60C+VaO1wLWBcitMLbKKuOXVJZnF5XS/EyvP5o2js0QP5HiaGlldURqqpKJMnfiesyQtuJZKoDr6WYe1piBVaqArWbXoqKkPNRXhWnXU5Oa68SAX9ehQmfT4BMzaGAyYiK8zUBkw/qxJ0L64yrAi4lZSxVlfHA2aBsizHx2w3XhgDfTxpx8PVhz1cbOjKMRRv1MwVmWqQPeU+cbWiu54mjq5HVHsxVy5VaLrJbhQALzfifH7w9PqfFTHSNiQiS925apRCLhqMrEJFOz2MJQmAAxrTFRKuIEbRaHU97KyDKDslm2ChVmSOgUZOhaXuiyZNDAdl1CXE29S55nPW20zYG2gooLXkUq1sma0SvEVuaiTFrI2Jceu4aUzUJNQa1WZkMpjrLUf9VYFrOKkqY66FNuqSp26HiJYVROobirNR30H3b7pfifOOCtKmo4NYeticFxVgPHbGkVhzkQ3UYJcacCg43y78WDtAAdtrADSS6y1rsv1VcXdOrgqrqmzh/duWptIrCqojOpaAjXt7ZQCVYnCcti3MvOzJC3op1HrzyEnZq5tA58iaBMK0t9Xndcoe3ExPmU1Ix8Rmdd8tAwkf67yrWWiTjniasVHUVhvmqZzQBVH+RqyC/Hhxpip3tjGmuLvZOLG3zEBq2uBWZvi116yqK3JzDb39xorn/ApTFpVt5Uc73VdkwGqptMwE2Zs8HndP++fAcjP2sp6mXQajM7i0rbDctjH95ePII7ijKdpKRfpnidn89Khym48wNeDuHAGcd2f36ZZQsDOJ/nEW3ZDtMIGYY6IT5KpOM5B6BoOXU7pNJV5NMV0LRgFe3BxU7j1qoPqHOhwcYfDxZ1WNGbSNefRVFC1WBknqThxnSqzlqpDHfU7hb24hLhaYBobB23MSMaOoSFvHTKfkRH1fTYtRWqoqlyHybqy30vLnbaTIy6Bh+5Iju08MKvqHMOyw1an36V+1oQhznVdurELR0/O5tmfyE3qD1XGUsSitLoumUzP4tJ6ySILCOCh6cR81HXrnNb2uRatSDCXwJkequqAPLrS0X9x7Fwmtja5r3XbkAIzcewykHRkhoJzEWPxYphNhX2WpGCnV2CnV9mHQFVgbdTBNVjIgvn/gIM6dKvX4NQ1/9oQNr2Xqs8qVbqxHPYzDuoG6U3QX9W9gBV5GBLvAAAAAElFTkSuQmCC"
+  },
+  {
+   "id": "own-hollow-splash-1",
+   "name": "Splash 1",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    72,
+    54
+   ],
+   "k": 6.47,
+   "png": "data:image/png;base64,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"
+  },
+  {
+   "id": "own-hollow-splash-2",
+   "name": "Splash 2",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    72,
+    54
+   ],
+   "k": 6.47,
+   "png": "data:image/png;base64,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"
+  }
+ ]
+}

@@ -16,6 +16,7 @@
  "rigs/cutiedot-walks-downhill.rig.json",
  "rigs/cutiedot-walks-uphill.rig.json",
  "rigs/cutiedot-waves.rig.json",
+ "rigs/falling-petals.rig.json",
  "rigs/firefly-bay.rig.json",
  "rigs/firefly-sneeze.rig.json",
  "rigs/flower-bush.rig.json",
@@ -42,6 +43,7 @@
  "rigs/hit-kouzy-stars.rig.json",
  "rigs/hit-last-peek.rig.json",
  "rigs/hit-peek.rig.json",
+ "rigs/hollow-water.rig.json",
  "rigs/kouzy-adjusts-glasses.rig.json",
  "rigs/kouzy-blushes.rig.json",
  "rigs/kouzy-catches-glasses.rig.json",
@@ -57,5 +59,6 @@
  "rigs/kouzy-walks-downhill.rig.json",
  "rigs/kouzy-walks-uphill.rig.json",
  "rigs/lantern-light.rig.json",
- "rigs/waterfall.rig.json"
+ "rigs/mill-sails.rig.json",
+ "rigs/scenery-props.rig.json"
 ]
