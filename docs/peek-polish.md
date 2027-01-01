@@ -66,6 +66,10 @@ Times run from the start of the show. In Studio’s **Scene** tab, select the sc
   Done: the sheets came with pixels of very different sizes and with slightly different furs, scarves and boots. Every drawing of both foxes, and of the bush around Kouzy, is now on one grid (0.34 dots to a pixel at its usual size), in one palette for each, with a thin outline. Curves have in-between pixels, half way between crisp steps and a plain average. The big faces of the close-ups stay as they are.
 - [x] **The proud bush on the bridge** · `tiptoe` · 00:08.6–00:12.5
   Done: he crosses [in the bush kit](../studio/rigs/kouzy-bush-bridge.rig.json) and his eyes tell the story: sly, happy, starry-eyed about his disguise, then he hears something, sweats, and looks anywhere but back. Each foot stays where it stands while the other one steps. When she says he has feet, the leaves snap shut and the foot in the air comes down very, very slowly.
+- [x] **One size for his glasses** · `peek`, `tiptoe`, `tail`
+  Done: his glasses and his bush are measured against Kouzy himself, so they no longer shrink when he jumps out. Glasses, eyes, drop and the flying bush are on the same half-soft pixel grid as the foxes, and the older bush no longer slips in between at 00:04.5.
+- [x] **The telltale tail swishes** · `tail` · 00:41.2–00:45.5
+  Done: cut again with the magic wand from [his parts](../sheets/kouzy-parts.png), outline included. It [slips out of the bush, swishes from the base to the tip](../studio/rigs/telltale-tail.rig.json), and puffs up when she spots it.
 - [x] **Perfectly... calculated!** · `slip` · 00:21.2–00:23.5
   Done: he trips, loses his glasses, and comes back as [the hero of a different show](../studio/rigs/hit-kouzy-protagonist.rig.json), from [his own sheet](../sheets/kouzy-protagonist.png). The picture slams shut, his glasses light up in the dark, a slash of light cuts it open and he glides in. The glasses glint, and only then he says it: "Perfectly", and "Perfectly... calculated!" with a burst. This one shot keeps its fine detail on purpose, while everything else is on the pixel grid.
 - [x] **The bush wakes up** · `peek` · 00:00–00:02, 00:04–00:07.5
