@@ -3,20 +3,62 @@
 // OUT is the folder of ./build.sh (build/overture): it reads only plain content there, never C. overture/gen.py writes OUT/movie/art.json
 // (pictures, parts, the world, the beats), studio/build.mjs OUT/movie/show.json (story, scenes, cues), music/song-of-show.mjs the songs.
 // The same inputs always give the same bytes. --c writes the movie as a C array too, for a firmware that carries its movie inside.
+// --dots FILE: how often the words of every picture of a scene were read (host --dots FILE). If the movie is too big for the part of the flash that
+// the chip can look at directly, the pictures that are read least go into the section DOTS, which may lie behind it.
 // --roles FILE: the numbers of the roles that the show uses (host --roles FILE writes them after it has played it); all other pictures stay out.
 import fs from 'node:fs'; import path from 'node:path';
-import {Section, Offset, writeMovie, bytesToWords, halvesToWords, ROLE_ART, ROLE_PART, ROLE_WORDS, FEATURE_RGBA, NONE} from './movie.mjs';
+import {Section, Offset, writeMovie, bytesToWords, halvesToWords, ROLE_ART, ROLE_PART, ROLE_WORDS, FEATURE_RGBA, FEATURE_FAR, FAR_AT, NONE} from './movie.mjs';
 import {ROLES} from './movie-roles.mjs';
 import {songWords, bankWords} from '../music/esptb.mjs';
 import {readUnpacked, writeUnpacked} from './unpacked-movie.mjs';
 
-export const LIMITS = {items: 48, rigs: 16, grounds: 8, tiles: 8, triggers: 8, songs: 8, sfx: 3, ms: 3600000, textBytes: 256, keys: 65535, cameraKeys: 255, packBytes: 782336};   // what the player has room for, engine/movie.h
+export const LIMITS = {items: 48, rigs: 16, grounds: 8, tiles: 8, triggers: 8, songs: 8, sfx: 3, ms: 3600000, textBytes: 256, keys: 65535, cameraKeys: 255, packBytes: 782336, allBytes: 1830912};   // what the player has room for, engine/movie.h
 
 const hex = v => typeof v === 'object' && v && 'hex' in v ? Buffer.from(v.hex, 'hex') : v;
-export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anySize} = {}) {
+// Which dots are far away? For each scene a list of pieces of its dots, in the order of the file. See farPieces() below.
+export function packMovie(content, options = {}) {
+  if (options.anySize || !options.dots) return packOnce(content, options);
+  const pieces = farPieces(content.show.scenes, options.dots); let far = 0;   // the first `far` of them, the coldest, are far away
+  for (let want = 0;;) {
+    try { return packOnce(content, {...options, far: new Set(pieces.slice(0, far))}); }
+    catch (e) {
+      if (!e.over || far === pieces.length) throw e;
+      for (want = e.over; want > 0 && far < pieces.length; far++) want -= pieces[far].bytes;
+    }
+  }
+}
+// The dots of a scene in pieces: what belongs to one picture, or to several that overlap. Scenes may share all of their dots, and then also the pieces.
+// Sorted by how often a byte of them is read while the show plays: pictures that fill the screen for a moment come before the foxes, which are always there.
+function scenePieces(scenes) {
+  const shared = new Map();
+  for (const [si, s] of scenes.entries()) {
+    const a = s.art, key = a.pixels.join() + (a.halves ? 'h' : ''); let q = shared.get(key);
+    if (!q) shared.set(key, q = {pixels: a.pixels, unit: a.halves ? 2 : 1, spans: [], scenes: []});
+    q.scenes.push(si); a.pics.forEach(([at, w, h], pic) => { if (w * h) q.spans.push({from: at, to: at + w * h, scene: si, pic}); });
+  }
+  const list = [];
+  for (const q of shared.values()) {
+    q.spans.sort((a, b) => a.from - b.from || a.to - b.to); let p = null;
+    for (const s of q.spans) { if (!p || s.from >= p.to) list.push(p = {of: q, from: s.from, to: s.to, pics: []}); p.to = Math.max(p.to, s.to); p.pics.push(s); }
+  }
+  for (const p of list) p.bytes = Math.ceil((p.to - p.from) / p.of.unit / 4) * 4;
+  return list;
+}
+function farPieces(scenes, dots) {
+  const reads = new Map(dots.map(([scene, pic, n]) => [scene + ' ' + pic, n])), list = scenePieces(scenes);
+  for (const p of list) { const arrays = new Map(); for (const s of p.pics) arrays.set(s.scene + ' ' + s.pic, reads.get(s.scene + ' ' + s.pic) ?? 0); p.heat = [...arrays.values()].reduce((a, v) => a + v, 0) / p.bytes; }
+  return list.sort((a, b) => a.heat - b.heat || b.bytes - a.bytes || a.from - b.from);
+}
+// The bytes of one piece. Two dots may share a byte
+const pieceBytes = (p, from = p.from, to = p.to) => {
+  const u = p.of.unit, out = new Uint8Array(Math.ceil((to - from) / u));
+  for (let i = from; i < to; i++) { const byte = Math.floor(i / u), v = p.of.pixels[byte >> 2] >>> (byte & 3) * 8 & 255, k = i - from; if (u === 1) out[k] = v; else out[k >> 1] |= (i & 1 ? v >> 4 : v & 15) << (k & 1) * 4; }
+  return out;
+};
+function packOnce({art, show, music, songs, bank}, {onBlock, roles, anySize, far} = {}) {
   const color = art.color_art ?? 0;
   if (color && color !== 3) throw Error('movie: a movie in colour needs artwork with RGBA palettes (COLOR_ART=1 ST_PALETTE=3)');
-  const S = {}; for (const [t, n] of [['META', 64], ['ARTS', color ? 28 : 24], ['PART', color ? 28 : 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12], ['NAME', 8]]) S[t] = new Section(t, n);
+  const S = {}; for (const [t, n] of [['META', 64], ['ARTS', color ? 28 : 24], ['PART', color ? 28 : 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12], ['NAME', 8], ['DOTS', 4]]) S[t] = new Section(t, n);
   const fail = m => { throw Error('movie: ' + m); };
   // What lies where, in words for people: the player shows them while it loads. ASCII only, as its font has nothing else.
   const names = [], called = (at, name, more = 0) => {
@@ -140,16 +182,27 @@ export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anyS
     T.put(st.heavens.flat()), st.heavens.length, T.put(st.effects.flat()), st.effects.length]);
   // ---- Scenes of the TLFS Studio, for fox_scene.h and fox_art.h ----
   const C = S.SCEN, list = l => l.length ? C.put(l.flat()) : 0, kept = new Map();   // scenes that share their dots: once
-  for (const s of show.scenes) {
+  // Far pictures: the hottest first, as the section may begin where the chip can still look directly. What is left of a scene moves together.
+  const moved = new Map();                               // the dots of a scene -> {near: its words, at: old place -> new place}
+  if (far?.size) {
+    const all = scenePieces(show.scenes), same = p => `${show.scenes.findIndex((s, i) => p.of.scenes.includes(i))} ${p.from}`, away = new Map([...far].map((p, i) => [same(p), i]));
+    const put = [...all].filter(p => away.has(same(p))).sort((a, b) => away.get(same(b)) - away.get(same(a)));
+    for (const p of all) for (const si of p.of.scenes) if (!moved.has(si)) moved.set(si, moved.get(p.of.scenes[0]) ?? {near: [], spans: []});
+    for (const p of put) { const at = S.DOTS.put(bytesToWords(pieceBytes(p))); moved.get(p.of.scenes[0]).spans.push([p.from, p.to, FAR_AT + at.at * 4 * p.of.unit]); called(at, show.scenes[p.pics[0].scene].art.names?.[p.pics[0].pic] ?? ''); }
+    for (const p of all) if (!away.has(same(p))) { const m = moved.get(p.of.scenes[0]); m.spans.push([p.from, p.to, m.near.length * 4 * p.of.unit]); m.near.push(...bytesToWords(pieceBytes(p))); }
+  }
+  for (const [si, s] of show.scenes.entries()) {
     if (s.items.length > LIMITS.items) fail(`the scene "${s.name}" has ${s.items.length} things, the player takes ${LIMITS.items}`);
     if (s.triggers.length > LIMITS.triggers) fail(`the scene "${s.name}" has more than ${LIMITS.triggers} triggers`);
     if (s.rigs.length > LIMITS.rigs || s.grounds.length > LIMITS.grounds || s.art.tiles.length > LIMITS.tiles) fail(`the scene "${s.name}" has too many rigs or maps`);
     for (const i of s.items) if (!i.key.length) fail(`"${i.name}" in the scene "${s.name}" has no key`);
     const items = s.items.map(i => [C.put(i.key.flat()), i.key.length, i.what, i.on, i.trigger, i.depth, i.speed, i.start, i.letters, i.kind, i.repeats, i.leans, i.glides, i.glide, i.screen]);
-    const grounds = s.grounds.map(g => [C.put(g.columns.flat()), g.columns.length, g.w, g.bottom]), a = s.art;
+    const grounds = s.grounds.map(g => [C.put(g.columns.flat()), g.columns.length, g.w, g.bottom]), m = moved.get(si);
+    const place = ([at, w, h, ...rest]) => { const q = w * h ? m.spans.find(q => at >= q[0] && at < q[1]) : [0, 0, 0]; return [q[2] + at - (w * h ? q[0] : at), w, h, ...rest]; };
+    const a = m ? {...s.art, pixels: m.near, pics: s.art.pics.map(place)} : s.art;
     const tiles = a.tiles.map(t => [C.put(t.cells), t.cells.length, C.put(t.kinds), t.kinds.length, t.w, t.h, t.layers, t.wide, t.up, t.down, t.side]);
     const key = a.pixels.join(), dots = kept.get(key) ?? C.put(a.pixels), placing = C.put(a.placed), again = kept.has(key); kept.set(key, dots);
-    if (!again) a.pics.forEach((p, i) => called(dots, a.names?.[i] ?? '', (a.halves ? p[0] >> 1 : p[0]) & ~3));
+    if (!again) a.pics.forEach((p, i) => p[0] < FAR_AT && called(dots, a.names?.[i] ?? '', (a.halves ? p[0] >> 1 : p[0]) & ~3));
     called(placing, 'scene: ' + s.name.replace(/^studio /, ''));
     const fa = C.put([dots, a.pixels.length, list(a.pics), a.pics.length, placing, a.placed.length, C.put(a.steps), a.steps.length, C.put(a.rig_from), a.rig_from.length,
       list(tiles), tiles.length, list(a.big), a.big.length, list(a.words), a.words.length, C.put(a.ends), a.ends.length, a.palette ? C.put(a.palette) : 0, a.palette ? a.palette.length : 0, a.back, a.fine, a.halves]);
@@ -186,7 +239,8 @@ export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anyS
     const here = place([at]); if (had.has(here)) continue; had.add(here);
     S.NAME.record([at, S.NAME.put(bytesToWords([...new TextEncoder().encode(text), 0]))]);
   }
-  return writeMovie(Object.values(S), {required: color ? FEATURE_RGBA : 0, durationMs: music.ms, onBlock, maxBytes: anySize ? undefined : LIMITS.packBytes});
+  if (!S.DOTS.words.length) delete S.DOTS;
+  return writeMovie(Object.values(S), {required: (color ? FEATURE_RGBA : 0) | (S.DOTS ? FEATURE_FAR : 0), durationMs: music.ms, onBlock, ...(anySize ? {} : {maxBytes: LIMITS.allBytes, nearBytes: LIMITS.packBytes})});
 }
 
 export function loadInputs(out) {
@@ -205,17 +259,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url
   const opts = {}, anySize = a.includes('--any-size'); if (anySize) a.splice(a.indexOf('--any-size'), 1);   // only for the PC
   while (a.length) {
     const key = a.shift(), value = a.shift();
-    if (!['--out', '--c', '--unpacked', '--roles'].includes(key) || !value || value.startsWith('--') || opts[key]) {
+    if (!['--out', '--c', '--unpacked', '--roles', '--dots'].includes(key) || !value || value.startsWith('--') || opts[key]) {
       console.error('movie: invalid option ' + key); process.exit(2);
     }
     opts[key] = value;
   }
   if (!out || out.startsWith('--') || (unpacked && opts['--unpacked'])) {
-    console.error('node studio/export-movie.mjs OUT [--unpacked DIR] [--out FILE] [--c FILE] [--roles FILE]\n' +
+    console.error('node studio/export-movie.mjs OUT [--unpacked DIR] [--out FILE] [--c FILE] [--roles FILE] [--dots FILE]\n' +
       'node studio/export-movie.mjs --from-unpacked DIR [--out FILE] [--c FILE] [--roles FILE]'); process.exit(2);
   }
   try {
-    const input = unpacked ? readUnpacked(out) : loadInputs(out), bytes = packMovie(input, {anySize, ...(opts['--roles'] ? {roles: fs.readFileSync(opts['--roles'], 'utf8').trim().split(/\s+/).map(Number)} : {})});
+    const input = unpacked ? readUnpacked(out) : loadInputs(out), bytes = packMovie(input, {anySize, ...(opts['--dots'] ? {dots: fs.readFileSync(opts['--dots'], 'utf8').trim().split('\n').map(l => l.split(' ').map(Number))} : {}), ...(opts['--roles'] ? {roles: fs.readFileSync(opts['--roles'], 'utf8').trim().split(/\s+/).map(Number)} : {})});
     if (opts['--unpacked']) writeUnpacked(opts['--unpacked'], input);
     const file = opts['--out'] || (unpacked ? path.resolve(out) + '.tlfsmovie' : path.join(out, 'overture.tlfsmovie'));
     fs.writeFileSync(file, bytes);

@@ -30,8 +30,8 @@ project="$work/project.json"; cp "$1" "$project"
 env "${look[@]}" TFT= PC=1 MOVIE=1 OUT_DIR="$work/pc" "$here/build.sh" "$project" >"$work/pc.log" 2>&1 || { tail -20 "$work/pc.log" >&2; exit 1; }
 out="$work/pc$sub/overture"; host="$out/host"
 played() { "$host" "$@" >(sha256sum >"$work/picture.sum") >(sha256sum >"$work/sound.sum") 0; wait; sleep .2; cat "$work/picture.sum" "$work/sound.sum"; }
-whole="$(played --roles "$work/roles")"
-node "$here/studio/export-movie.mjs" "$out" --roles "$work/roles" --out "$to/$name.tlfsmovie" >/dev/null
+whole="$(played --roles "$work/roles" --dots "$work/dots")"
+node "$here/studio/export-movie.mjs" "$out" --roles "$work/roles" --dots "$work/dots" --out "$to/$name.tlfsmovie" >/dev/null
 "$host" --check "$to/$name.tlfsmovie" >/dev/null || { "$host" --check "$to/$name.tlfsmovie" >&2; exit 1; }
 [ "$(played --movie "$to/$name.tlfsmovie")" = "$whole" ] || { echo "movie.sh: the small movie does not look like the whole one" >&2; exit 1; }
 rm -rf "$to/show"; node "$here/loader/tools/split-movie.mjs" "$to/$name.tlfsmovie" "$to/show" >/dev/null

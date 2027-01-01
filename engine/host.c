@@ -63,7 +63,12 @@ int main(int c, char **a) {
   }
 #ifdef MOVIE_TRACK
   const char *roles_file = NULL;                         // host [--movie FILE] --roles FILE VIDEO SOUND PLANES: which pictures of the code did the show use?
+  const char *dots_file = NULL;                          // --dots FILE: how many words of dots were read for each picture of each scene
+  const int far_report = getenv("FAR_REPORT") != NULL;   // tells on stderr how many lines of far dots the chip would fetch for a picture
   if (c > 2 && !strcmp(a[1], "--roles")) { roles_file = a[2]; a += 2; c -= 2; }
+  if (c > 2 && !strcmp(a[1], "--dots")) { dots_file = a[2]; a += 2; c -= 2; }
+  if (dots_file && !(movie_seen_words = calloc(bytes / 4u, 4u))) return 1;
+  uint32_t far_most = 0, far_when = 0, far_pictures = 0, far_any = 0;
 #endif
   const uint32_t bad = movie_open(pack, bytes);
   if (bad) { fprintf(stderr, "movie: %s\n", movie_error(bad)); free(owned_movie); return 1; }
@@ -93,7 +98,15 @@ int main(int c, char **a) {
     if (block < from * 100.16) continue;
     for (int i = 0; i < 480; ++i) { const short o = (short)(mix[0][i] >> 12); fwrite(&o, 2, 1, w); }
     if (block & 1) continue;
+#if MOVIE && defined(MOVIE_TRACK)
+    const uint32_t far_before = movie_far_lines;
+#endif
     demo_picture(px, &s); demo_scroller(rows, &s);
+#if MOVIE && defined(MOVIE_TRACK)
+    const uint32_t fetched = movie_far_lines - far_before; ++far_pictures; far_any += fetched != 0;
+    if (fetched > far_most) { far_most = fetched; far_when = s.ms; }
+    if (far_report && getenv("FAR_REPORT")[0] == '2') fprintf(stderr, "%u %u\n", s.ms, fetched);
+#endif
     if (!bits) {
 #if COLOR_ART
       uint8_t line[W*2];
@@ -131,6 +144,15 @@ int main(int c, char **a) {
     for (uint32_t i = 1; i < MOVIE_ROLE_COUNT; ++i) if (movie_role_used[i]) fprintf(r, "%u\n", i);
     fclose(r);
   }
+  if (dots_file) {
+    FILE *r = fopen(dots_file, "w"); if (!r) return 1;
+    for (uint32_t i = 0; i < movie.scenes_many; ++i) {
+      const uint32_t *art = movie_words(movie.scenes[i * 24u + 22u]);
+      for (uint32_t k = 0; k < art[3]; ++k) fprintf(r, "%u %u %u\n", i, k, movie_seen_words[art[2] / 4u + k * 5u]);
+    }
+    fclose(r); free(movie_seen_words); movie_seen_words = NULL;
+  }
+  if (far_report) fprintf(stderr, "far dots: %u of %u pictures fetch some, %.1f lines each, at most %u (at %u ms)\n", far_any, far_pictures, far_any ? (double)movie_far_lines / far_any : 0., far_most, far_when);
 #endif
   free(owned_movie);
 #endif

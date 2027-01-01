@@ -130,6 +130,11 @@ UNUSED static void flash(DemoPixel *px, int32_t v) { if (v > 0) for (uint32_t i 
 // ---- From one scene to the next --------------------------------------------------------------
 // Both go on moving meanwhile: the old one is drawn first and waits in instruction RAM, one RGB888 pixel or four luma pixels per word.
 static uint32_t old[PICTURE_WORDS] SPARE;
+#if MOVIE                                                 // while nothing changes into something else, the far pictures of a movie may use it
+#define LEND_OLD(yes) ((yes) ? movie_far_room(old, PICTURE_WORDS) : movie_far_room(0, 0))
+#else
+#define LEND_OLD(yes) ((void)0)
+#endif
 static inline DemoPixel was(int32_t x, int32_t y) {
   const uint32_t i = (uint32_t)(y * W + x);
 #if COLOR_ART

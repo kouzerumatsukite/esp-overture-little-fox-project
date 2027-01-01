@@ -7,11 +7,14 @@
 #define TLFS_LAYOUT_FW_END      0x040000u
 #define TLFS_LAYOUT_CACHE_START TLFS_LAYOUT_FW_END
 #define TLFS_LAYOUT_DATA_START  (TLFS_LAYOUT_CACHE_START+TLFS_LAYOUT_SECTOR)
-#define TLFS_LAYOUT_CACHE_END   0x100000u
+#define TLFS_LAYOUT_MAPPED_END  0x100000u   // the CPU looks at the first MiB directly; what lies behind it is read in small pieces
+#define TLFS_LAYOUT_CACHE_END   0x200000u
 #define TLFS_LAYOUT_FS_START    0x200000u
 #define TLFS_LAYOUT_FS_END      0x3f8000u
 #define TLFS_LAYOUT_PACK_MAX    (TLFS_LAYOUT_CACHE_END-TLFS_LAYOUT_DATA_START)
-_Static_assert(TLFS_LAYOUT_PACK_MAX==782336u, "candidate capacity");
+// All of a movie but the dots of its far pictures (the section DOTS, which comes last) must lie before this
+#define TLFS_LAYOUT_NEAR_MAX    (TLFS_LAYOUT_MAPPED_END-TLFS_LAYOUT_DATA_START)
+_Static_assert(TLFS_LAYOUT_NEAR_MAX==782336u && TLFS_LAYOUT_PACK_MAX==1830912u, "candidate capacity");
 _Static_assert(TLFS_LAYOUT_FS_END<=TLFS_LAYOUT_FLASH_BYTES, "filesystem bounds");
 _Static_assert(TLFS_LAYOUT_CACHE_END<=TLFS_LAYOUT_FS_START, "cache and FS overlap");
 // fw_end is the verified physical exclusive end of the complete firmware image,

@@ -41,6 +41,7 @@ typedef const uint32_t *FoxWordsRef;
 #define MOVIE_PREFIX_BYTES 16u
 #define MOVIE_NONE 0xFFFFFFFFu
 #define MOVIE_FEATURE_RGBA 1u                             // required_features, bit 0: artwork in colour, docs/espmovie-format.md
+#define MOVIE_FEATURE_FAR 2u                              // bit 1: some dots of the scenes lie in the section DOTS, behind all the rest
 #define MOVIE_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
 // What the player has room for. A movie that needs more is refused (and studio/export-movie.mjs refuses to make it).
 #define MOVIE_ITEMS 48u                                   // things in one scene of the TLFS Studio
@@ -77,6 +78,7 @@ typedef struct {                                          // the movie, opened. 
   const uint32_t *base; uint32_t bytes;
   const uint32_t *scenes, *played; uint32_t scenes_many, played_many;   // records of 24 and 8 words, read by engine/show.c
   const uint32_t *cues; uint32_t cues_many;
+  uint32_t far;                                           // offset of the words of the section DOTS
   uint32_t parts_many, roles_many, ms, sfx, hit_kinds_many, songs_many;
   const uint32_t *hit_kinds, *title;
   const Art *arts; uint32_t arts_many;
@@ -112,6 +114,16 @@ static inline const uint32_t *movie_role_words(uint32_t ref) {
   if (!ref) return 0;
   ROLE_USED(ref >> 8); const MovieRole *r = &movie.roles[ref >> 8]; return r->kind ? movie_words(r->index) : movie_no_words;
 }
+// The dots of a picture that is far away (FOX_FAR_AT in studio/code/fox_art.h): word `word` of the section DOTS. On the chip they may lie behind
+// the first MiB of the flash, where nothing can point at; they come from there in lines of 128 bytes, and the last ones stay in memory.
+uint32_t movie_far(uint32_t word);
+// More room for such lines, as long as nobody else wants it: whole words, also in instruction RAM. What is in it stays valid until the next call
+// with another place; 0 takes the room back before something else is written there.
+void movie_far_room(uint32_t *room, uint32_t words);
+#ifdef MOVIE_TRACK                                        // the PC host can count: which pictures were read how much, and what the chip would fetch
+extern uint32_t *movie_seen_words, movie_far_lines;       // one number for every word of the movie (at the picture's record); lines that were fetched
+#define MOVIE_SEEN(p) ((void)(movie_seen_words && ++movie_seen_words[(const uint32_t *)(const void *)(p) - movie.base]))
+#endif
 #define MOVIE_PALETTE(offset) ((offset) ? movie_words(offset) : 0)
 #define ART_PAL(a) MOVIE_PALETTE((a)->palette)
 #define PART_PAL(p) MOVIE_PALETTE((p)->palette)

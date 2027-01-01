@@ -1077,6 +1077,7 @@ static void theatre(DemoPixel *px, int32_t open, int32_t near) {
 #if DOUBLE_ART
   detail_clear();
 #endif
+  LEND_OLD(0);
   for (uint32_t i = 0; i < PICTURE_WORDS; ++i) old[i] = from[i];
   for (int32_t y = 0; y < H; ++y) {
     const int32_t v = most(H - ((H - y) * back >> 8), 0), v1 = least(v + 1, H - 1), r = (down + y * inv) >> 8;
@@ -1794,6 +1795,7 @@ static void change_scene(DemoPixel *px, const Sync *s, int32_t b, uint32_t was_,
 #endif
 #endif
   REQUIRE_CANVAS();
+  LEND_OLD(0);
 #if COLOR_ART
   // Recompute both sides for this phase, so a cut never mixes two phases.
   scene(px, s, b, was_);
@@ -1848,7 +1850,7 @@ void demo_picture(DemoPixel *px, const Sync *s) {
     if (b >= w->to) { before = i; now = SHOWS; in = b - w->to; }   // it is over, and nothing comes
   }
   if (kind != NONE && in < long_) change_scene(px, s, b, before, now, kind, in * 256 / long_);
-  else { ahead = 0; scene(px, s, b, now); }
+  else { ahead = 0; LEND_OLD(1); scene(px, s, b, now); }
   script(px, b);
 #if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS && CAMERA_STRIPS

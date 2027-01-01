@@ -5,8 +5,16 @@
 #if MOVIE
 #include "player.h"
 #include "esptb.h"
-#include "fox_scene.h"
 #include "layers.h"
+#include "show.h"
+#if CACHE_MOVIE
+#include "board.h"
+#include "tlfs-layout.h"
+#endif
+#ifdef MOVIE_TRACK
+#include <string.h>
+#include "tlfs-layout.h"
+#endif
 
 MovieView movie;
 const Art movie_no_art FLASH = {.w = 1, .h = 1};           // for a picture that the movie left out
@@ -28,6 +36,57 @@ static const char *const errors[MOVIE_ERRORS] = {"fine", "its size is wrong", "i
   "it cannot be read"};
 const char *movie_error(uint32_t code) { return code < MOVIE_ERRORS ? errors[code] : "?"; }
 
+// ---- Far pictures ----
+// Lines of 128 bytes of the flash, each behind its number: 0 = empty. A line that is wanted again is still there, unless another one has taken
+// its place. Four of them are always there, for a scene that changes into another one; else the picture of that change lends its room.
+#if CACHE_MOVIE || defined(MOVIE_TRACK)
+#define FAR_WORDS 32u
+#define FAR_LINE (FAR_WORDS + 1u)
+#define FAR_OWN 4u
+#if COLOR_ART
+static uint32_t far_own[FAR_OWN * FAR_LINE];
+#else
+static uint32_t far_own[FAR_OWN * FAR_LINE] SPARE;         // the OLED player has less ordinary memory left, and more of the other
+#endif
+static uint32_t *far_lines = far_own, far_mask = FAR_OWN - 1u;
+void movie_far_room(uint32_t *room, uint32_t words) {
+  uint32_t many = FAR_OWN;                                 // a power of two: the chip cannot divide
+  if (!room || words < FAR_OWN * FAR_LINE) room = far_own; else while (many * 2u * FAR_LINE <= words) many *= 2u;
+  if (far_lines == room && far_mask == many - 1u) return;
+  far_lines = room; far_mask = many - 1u; for (uint32_t i = 0; i < many; ++i) room[i * FAR_LINE] = 0;
+}
+#ifdef MOVIE_TRACK
+uint32_t *movie_seen_words, movie_far_lines;
+static uint32_t far_bytes;                                 // the movie lies in memory on the PC, but the lines are those of the chip
+static int far_fetch(uint32_t at, uint32_t *to) {
+  const uint32_t off = at - TLFS_LAYOUT_DATA_START, n = off < far_bytes ? far_bytes - off : 0;
+  ++movie_far_lines; memcpy(to, (const uint8_t *)movie.base + off, n < FAR_WORDS * 4u ? n : FAR_WORDS * 4u); return 0;
+}
+#else
+static int far_fetch(uint32_t at, uint32_t *to) { return flash_read(at, to, FAR_WORDS * 4u); }
+#endif
+static uint32_t far_at(uint32_t off) {                     // a word of the movie, wherever it lies
+  const uint32_t at = TLFS_LAYOUT_DATA_START + off;
+  if (at < TLFS_LAYOUT_MAPPED_END)
+#ifdef MOVIE_TRACK
+    return movie.base[off >> 2];
+#else
+    return *flash_window(at);
+#endif
+  const uint32_t line = at / (FAR_WORDS * 4u); uint32_t *const l = far_lines + (line & far_mask) * FAR_LINE;
+  if (l[0] != line) {
+    uint32_t got[FAR_WORDS]; l[0] = 0;                     // the flash routine of the ROM wants ordinary memory
+    if (far_fetch(line * FAR_WORDS * 4u, got)) return 0;   // 0 is see-through
+    for (uint32_t i = 0; i < FAR_WORDS; ++i) ((volatile uint32_t *)l)[1u + i] = got[i];
+    l[0] = line;
+  }
+  return l[1u + (at >> 2 & (FAR_WORDS - 1u))];
+}
+#else
+static uint32_t far_at(uint32_t off) { return movie.base[off >> 2]; }   // the movie lies inside the program: all of it can be looked at
+void movie_far_room(uint32_t *room, uint32_t words) { (void)room; (void)words; }
+#endif
+uint32_t movie_far(uint32_t word) { return far_at(movie.far + word * 4u); }
 #include "movie-validate.h"
 uint32_t movie_fail_line;
 
@@ -45,7 +104,7 @@ const Song *show_song(uint32_t i) { return movie_song_header(i, &active_song); }
 
 // A movie that is not in memory: the same checks, through src, 256 bytes at a time. Binds nothing.
 uint32_t movie_check_source(const TlfsSource *src, uint8_t scratch[TLFS_READ_CHUNK], uint32_t *reads) {
-  In m = {0, src, scratch, MOVIE_NONE, src ? src->bytes : 0u, 0, 0, 0, 0};
+  In m = {0, src, scratch, MOVIE_NONE, src ? src->bytes : 0u, 0, 0, 0, 0, 0, src ? src->bytes : 0u};
   Layout L;
   uint32_t code = !src || !src->read_at || !scratch ? MOVIE_BAD_SIZE : check_all(&m, &L);
   movie_fail_line = m.line;
@@ -56,14 +115,25 @@ uint32_t movie_check_source(const TlfsSource *src, uint8_t scratch[TLFS_READ_CHU
 uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   movie_fail_line = 0;
   if (!w || ((uintptr_t)w & 3u) || bytes < MOVIE_HEADER_BYTES || (bytes & 3u)) return MOVIE_BAD_SIZE;
-  In in = {w, 0, 0, MOVIE_NONE, bytes, 0, 0, 0, 0};
+#if CACHE_MOVIE
+  const uint32_t near = bytes < TLFS_LAYOUT_NEAR_MAX ? bytes : TLFS_LAYOUT_NEAR_MAX;   // w may be read up to here
+#else
+  const uint32_t near = bytes;
+#endif
+#if CACHE_MOVIE || defined(MOVIE_TRACK)
+  for (uint32_t i = 0; i <= far_mask; ++i) far_lines[i * FAR_LINE] = 0;   // lines of another movie, or nothing at all yet
+#endif
+  In in = {w, 0, 0, MOVIE_NONE, bytes, 0, 0, 0, 0, near, bytes};
   Layout L;
   const uint32_t code = check_all(&in, &L);
   movie_fail_line = in.line;
   if (code) return code;
   // ---- All is well: point everything at it. Every offset below was checked. ----
   const uint32_t *q = w + (L.wrld.table >> 2), *t = w + (L.time.table >> 2), *s = w + (L.stry.table >> 2), *m = w + (L.meta.table >> 2);
-  movie.base = w; movie.bytes = bytes;
+  movie.base = w; movie.bytes = bytes; movie.far = L.dots.payload;
+#ifdef MOVIE_TRACK
+  far_bytes = bytes;
+#endif
   movie.arts = (const Art *)(const void *)(w + (L.arts.table >> 2)); movie.arts_many = L.arts.count;
   movie.parts = (const Part *)(const void *)(w + (L.part.table >> 2)); movie.parts_many = L.part.count;
   movie.roles = (const MovieRole *)(const void *)(w + (L.role.table >> 2)); movie.roles_many = L.role.count;

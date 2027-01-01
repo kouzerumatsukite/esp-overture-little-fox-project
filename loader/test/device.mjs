@@ -47,9 +47,9 @@ const flipped = movie(1); flipped[64 + 10 * 24 + 16 + 10] ^= 1; const damaged = 
 const notMovie = put('junk.bin', new Uint8Array(4096).map((_, i) => i * 7)), odd = put('odd.bin', new Uint8Array(6)), empty = put('empty.bin', new Uint8Array(0));
 // Unknown feature bits are refused, the required and the advisory ones (issue 16). Bit 0 of the required ones is artwork in
 // colour, whose pictures and parts have longer records: with the records of a grey movie it is refused, too.
-const needs = put('needs.tlfsmovie', movie(1, {features: [2, 0]})), color = put('color.tlfsmovie', movie(1, {features: [1, 0], strides: {ARTS: 28, PART: 28}})),
+const needs = put('needs.tlfsmovie', movie(1, {features: [4, 0]})), color = put('color.tlfsmovie', movie(1, {features: [1, 0], strides: {ARTS: 28, PART: 28}})),
   mixed = put('mixed.tlfsmovie', movie(1, {features: [1, 0]})), offers = put('offers.tlfsmovie', movie(1, {features: [0, 1]}));
-const huge = put('huge.tlfsmovie', movie(3, {padding: 790000}));             // a valid movie that is bigger than the slot
+const huge = put('huge.tlfsmovie', movie(3, {padding: 1900000}));             // a valid movie that is bigger than the slot
 const real = process.env.TLFS_MOVIE;
 
 // ---- Build ------------------------------------------------------------------------------------

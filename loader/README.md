@@ -7,7 +7,7 @@
 ## What `tlfs_device_boot()` does
 
 1. Checks the chip before reading any flash: JEDEC size exactly 4 MiB, and the program image ending at or before 0x040000, as `tlfs_layout_candidate_fits()` asks. Today's 800 KB all-in-one demo does not fit, which is why the probe is its own firmware.
-2. Probes the TLFC cache with `tlfs_cache_probe()`, reading only the cache slot 0x040000 to 0x100000.
+2. Probes the TLFC cache with `tlfs_cache_probe()`, reading only the cache slot, 0x040000 to 0x200000 at most. What lies behind 0x100000 can only be dots of [far pictures](../docs/espmovie-format.md#far-pictures).
 3. Mounts LittleFS at 0x200000 to 0x3F8000 read-only with exactly 504 blocks of 4 KiB (Minespclone's no-SDK geometry). Another geometry, such as the Arduino core's 8 KiB blocks, does not mount; nothing is formatted.
 4. Preflights `/movies/overture.tlfsmovie` (or `-DTLFS_DEVICE_PATH=...`) with `tlfs_source_probe()` and compares it with the cached movie byte for byte with `tlfs_source_equal()`.
 5. Binds the cached movie at its mapped address (0x40241000) and reports one of: exact copy, cache kept because the file is gone, cache kept because the file was refused, cache kept while a different valid file waits (copying it in is R5), or nothing bound.

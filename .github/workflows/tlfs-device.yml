@@ -56,6 +56,8 @@ jobs:
         run: |
           for tft in st7735 ""; do for show in studio/projects/peek.tlfs.json overture/studio/overture.fox.json; do
             MOVIES_DIR="$PWD/build/movies-${tft:-grey}" TFT=$tft ./movie.sh "$show"; done; done
+          node workshop/test/movie-far.mjs build/movies-st7735/.work/palette-rgba/pc/palette-rgba/overture/host build/movies-st7735/peek/peek.tlfsmovie
+          node workshop/test/movie-far.mjs build/movies-grey/.work/grey/pc/overture/host build/movies-grey/peek/peek.tlfsmovie
           git diff --exit-code -- overture/studio
       - uses: actions/upload-artifact@v6
         with:

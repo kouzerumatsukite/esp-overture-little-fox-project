@@ -8,12 +8,13 @@ typedef struct {
   const uint32_t *w;                 // the words, when they lie in memory; else 0 and src reads them
   const TlfsSource *src; uint8_t *cache; uint32_t cache_at;   // a bounded reader and one 256-byte window of it
   uint32_t bytes, sections, failed, reads, line;              // reads: calls of src; line: where it was refused
+  uint32_t near, solid;                                       // near: how far w reaches, behind it far_at() reads. solid: where the section DOTS begins
 } In;
-typedef struct { Sec meta, arts, part, role, wrld, time, stry, scen, play, song, cues; uint32_t songs_many; } Layout;
+typedef struct { Sec meta, arts, part, role, wrld, time, stry, scen, play, song, cues, dots; uint32_t songs_many; } Layout;
 
 static uint32_t rd(In *m, uint32_t off) {
   if ((off & 3u) || off >= m->bytes) { m->failed = 1; return 0; }
-  if (m->w) return m->w[off >> 2];
+  if (m->w) return off < m->near ? m->w[off >> 2] : far_at(off);
   const uint32_t base = off & ~(TLFS_READ_CHUNK - 1u);
   if (base != m->cache_at) {
     const uint32_t n = m->bytes - base < TLFS_READ_CHUNK ? m->bytes - base : TLFS_READ_CHUNK;
@@ -122,7 +123,7 @@ static int valid_fires(In *m, const Sec *s, uint32_t off, uint32_t count, uint32
   }
   return 1;
 }
-static int valid_scene(In *m, const Sec *s, uint32_t r, uint32_t arts) {   // r: offset of a scene record (24 words)
+static int valid_scene(In *m, const Sec *s, uint32_t r, uint32_t arts, uint32_t dots) {   // dots: words of far pictures; r: offset of a scene record (24 words)
   if (F(r, 0) != W || F(r, 1) != H || !F(r, 2) || F(r, 2) > 4096u || !F(r, 3) || F(r, 3) > MOVIE_MS_MAX ||
       F(r, 4) > 1u || F(r, 5) > 1u || !optional_index(F(r, 6), F(r, 8)) || F(r, 16) > 255u ||
       !valid_keys(m, s, F(r, 15), F(r, 16), 0, 0) || !valid_fires(m, s, F(r, 17), F(r, 18), F(r, 10)) ||
@@ -135,16 +136,16 @@ static int valid_scene(In *m, const Sec *s, uint32_t r, uint32_t arts) {   // r:
   static const uint8_t strides[] = {4, 20, 4, 4, 4, 44, 8, 20, 4};
   for (uint32_t i = 0; i < 9; ++i) if (!inside(s, A[2*i], A[2*i+1], strides[i])) return NO;
 #if COLOR_ART
-  if (A[18] ? !A[19] || A[19] > 256u || !inside(s, A[18], A[19], 4u) || m->bytes - A[18] < 1024u : A[19]) return NO;   // RGB565, a word each
+  if (A[18] ? !A[19] || A[19] > 256u || !inside(s, A[18], A[19], 4u) || m->solid - A[18] < 1024u : A[19]) return NO;   // RGB565, a word each
 #else
   if (A[18] || A[19]) return NO;
 #endif
   if (A[20] > 255u || !A[21] || A[21] > 16u || A[22] > 1u ||
       A[5] % 4u || A[9] < F(r, 12)) return NO;
   for (uint32_t i = 0, p = A[2]; i < A[3]; ++i, p += 20u) {
-    const uint32_t p1 = F(p, 1), p2 = F(p, 2);
+    const uint32_t p0 = F(p, 0), p1 = F(p, 1), p2 = F(p, 2), here = p0 & FOX_FAR_AT ? dots : A[1];   // in the scene, or far away
     if (p1 > 4096u || p2 > 4096u || !signed_range(F(p, 3), -32768, 32767) || !signed_range(F(p, 4), -32768, 32767) ||
-        (uint64_t)F(p, 0) + p1*p2 > (uint64_t)A[1] * (A[22] ? 8u : 4u)) return NO;
+        (uint64_t)(p0 & ~FOX_FAR_AT) + p1*p2 > (uint64_t)here * (A[22] ? 8u : 4u)) return NO;
   }
   for (uint32_t i = 0; i < A[5]; i += 4u) { const uint32_t v = F(A[4], i + 3u); if ((v & 65535u) >= A[3] || (v >> 16) > 255u) return NO; }
   uint32_t last = 0;
@@ -221,7 +222,7 @@ static int read_song(void *ctx, uint32_t i, uint32_t *out) { SongIn *g = ctx; *o
 
 #if COLOR_ART
 // 256 words of colours, as many as a byte can choose, whatever the picture needs: no texel can then read outside the movie.
-static int valid_palette(const In *m, const Sec *s, uint32_t off) { return !off || (inside(s, off, 1u, 4u) && m->bytes - off >= 1024u); }
+static int valid_palette(const In *m, const Sec *s, uint32_t off) { return !off || (inside(s, off, 1u, 4u) && m->solid - off >= 1024u); }
 #endif
 
 // Every check, in the order of the file's meaning. Returns MOVIE_OK and fills L, or a code and leaves L half-made.
@@ -233,7 +234,7 @@ static uint32_t check(In *m, Layout *L) {
   if (h[0] != MOVIE_MAGIC) return BAD(MOVIE_BAD_MAGIC);
   if ((h[1] & 0xFFFFu) != MOVIE_MAJOR || (h[1] >> 16) > MOVIE_MINOR) return BAD(MOVIE_BAD_VERSION);
   if (h[2] != MOVIE_HEADER_BYTES || h[3] != bytes || h[4] != MOVIE_HEADER_BYTES || h[6] != MOVIE_DIR_STRIDE || !h[5] || h[5] > MOVIE_DIR_MAX ||
-      h[7] != MOVIE_FEATURES || h[8] || h[9] != W || h[10] != H || h[12] != 256u || h[14] || h[15]) return BAD(MOVIE_BAD_HEADER);
+      (h[7] & ~MOVIE_FEATURE_FAR) != MOVIE_FEATURES || h[8] || h[9] != W || h[10] != H || h[12] != 256u || h[14] || h[15]) return BAD(MOVIE_BAD_HEADER);
   if (crc32_in(m, 0, bytes, 52u) != h[13]) return BAD(MOVIE_BAD_CHECKSUM);
   m->sections = h[5];
   uint32_t last = MOVIE_HEADER_BYTES + m->sections * MOVIE_DIR_STRIDE;
@@ -246,13 +247,18 @@ static uint32_t check(In *m, Layout *L) {
         case MOVIE_TAG('M','E','T','A'): case MOVIE_TAG('A','R','T','S'): case MOVIE_TAG('P','A','R','T'):
         case MOVIE_TAG('R','O','L','E'): case MOVIE_TAG('W','R','L','D'): case MOVIE_TAG('T','I','M','E'):
         case MOVIE_TAG('S','T','R','Y'): case MOVIE_TAG('S','C','E','N'): case MOVIE_TAG('P','L','A','Y'):
-        case MOVIE_TAG('S','O','N','G'): case MOVIE_TAG('C','U','E','S'): break;
+        case MOVIE_TAG('S','O','N','G'): case MOVIE_TAG('C','U','E','S'):
+        case MOVIE_TAG('D','O','T','S'): break;
         default: return BAD(MOVIE_BAD_SECTION); // unknown mandatory content
       }
     }
     for (uint32_t k = 0; k < i; ++k) if (rd(m, MOVIE_HEADER_BYTES + k * MOVIE_DIR_STRIDE) == tag) return BAD(MOVIE_BAD_DIRECTORY);
     if (crc32_in(m, at, at + n, MOVIE_NONE) != rd(m, e + 20u)) return BAD(MOVIE_BAD_CHECKSUM);
     last = at + n;
+    if (tag == MOVIE_TAG('D','O','T','S')) { if (i + 1u != m->sections || !(h[7] & MOVIE_FEATURE_FAR)) return BAD(MOVIE_BAD_DIRECTORY); m->solid = at; }
+#if CACHE_MOVIE
+    else if (last > TLFS_LAYOUT_NEAR_MAX) return BAD(MOVIE_TOO_BIG);    // all but the far dots must lie where the CPU can look at it
+#endif
   }
   uint32_t e;
   if ((e = find(m, MOVIE_TAG('M','E','T','A'), 64u, &L->meta)) || (e = find(m, MOVIE_TAG('A','R','T','S'), sizeof(Art), &L->arts)) || (e = find(m, MOVIE_TAG('P','A','R','T'), sizeof(Part), &L->part)) ||
@@ -261,6 +267,11 @@ static uint32_t check(In *m, Layout *L) {
       (e = find(m, MOVIE_TAG('S','O','N','G'), 8u, &L->song))) return e == MOVIE_MISSING_SECTION ? BAD(e) : e;
   if ((e = find(m, MOVIE_TAG('C','U','E','S'), 12u, &L->cues)) == MOVIE_MISSING_SECTION) { L->cues.count = 0; L->cues.table = 0; }
   else if (e) return e;
+  L->dots = (Sec){0, 0, 0, 0, 0, 0};
+  if (h[7] & MOVIE_FEATURE_FAR) {
+    if ((e = find(m, MOVIE_TAG('D','O','T','S'), 4u, &L->dots))) return e == MOVIE_MISSING_SECTION ? BAD(e) : e;
+    if (L->dots.count) return BAD(MOVIE_BAD_SECTION);
+  }
   const Sec *arts = &L->arts, *part = &L->part, *role = &L->role, *wrld = &L->wrld, *time = &L->time, *stry = &L->stry, *meta = &L->meta,
     *scen = &L->scen, *play = &L->play, *song = &L->song, *cues = &L->cues;
   if (meta->count != 1u || wrld->count != 1u || time->count != 1u || stry->count != 1u) return BAD(MOVIE_BAD_SECTION);
@@ -447,7 +458,7 @@ static uint32_t check(In *m, Layout *L) {
         !inside(scen, F(r, 19), F(r, 20), 4u) || !inside(scen, F(r, 22), 1u, 92u)) return BAD(MOVIE_BAD_RECORD);
     const uint32_t a = F(r, 22);
     if (F(a, 11) > MOVIE_TILES) return BAD(MOVIE_TOO_BIG);
-    if (!inside(scen, F(a, 10), F(a, 11), 44u) || !valid_scene(m, scen, r, arts->count)) return BAD(MOVIE_BAD_RECORD);
+    if (!inside(scen, F(a, 10), F(a, 11), 44u) || !valid_scene(m, scen, r, arts->count, (L->dots.end - L->dots.payload) / 4u)) return BAD(MOVIE_BAD_RECORD);
   }
   if (play->count != t[4]) return BAD(MOVIE_BAD_RECORD);
   for (uint32_t i = 0; i < play->count; ++i) {
