@@ -1,5 +1,5 @@
 #include "sounds.h"
-static uint32_t next;
+static uint32_t next; uint32_t song_rests;
 static int32_t loud = 65536, louder; static uint32_t samples;   // the song: 65536 = as loud as it is, so much more with every sample, for so many samples
 static void hush(int32_t mix[SIDES][AUDIO_BLOCK], uint32_t count) {
   for (uint32_t i = 0; i < count; ++i) {
@@ -21,7 +21,7 @@ static uint32_t goes_on(uint32_t i, uint32_t block) {   // is there a cue that f
 }
 #endif
 void cues_start(uint32_t rate_num, uint32_t rate_den, uint32_t volume) {
-  next = 0; loud = 65536; samples = 0;
+  next = song_rests = 0; loud = 65536; samples = 0;
 #if SOUNDS_ROOM
   for (uint32_t i = 0; i < SOUNDS_ROOM; ++i) until[i] = 0;
   if (!SOUNDS_ACTIVE) return;
@@ -39,6 +39,7 @@ int32_t cues_block(uint32_t block) {
   for (; next < cues_many && cues[next].at <= block; ++next) {
     const Cue *c = &cues[next];
     if (c->what & CUE_SONG) song = (int32_t)(c->what & 0xFFFFu);
+    else if (c->what & CUE_PAUSE) song_rests = c->what & 1u;
     else if (c->what & CUE_HUSH) {
       const int32_t to = (int32_t)(c->what & 0xFFFFu) << 8;
       samples = (c->how ? c->how : 1u) * AUDIO_BLOCK; louder = (to - loud) / (int32_t)samples; loud = to - louder * (int32_t)samples;

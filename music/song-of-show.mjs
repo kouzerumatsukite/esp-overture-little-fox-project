@@ -11,7 +11,7 @@ const out = process.argv[2], here = new URL('../overture/', import.meta.url), re
 const box = vm.createContext({}); vm.runInContext(read('../studio/story.js'), box);
 const parts = box.STORY.music(show), kinds = [...new Set(parts.map(p => p.song))], file = k => k === 'main' ? own : show.songs.find(q => q.id === k);
 const songs = kinds.map(k => file(k) ? JSON.parse(file(k).file) : theSong()), all = kinds.map((k, i) => file(k) ? songBeats(songs[i], file(k).rows) : JSON.parse(read('beats.json')));
-const beats = box.STORY.beatsOf(parts, k => all[kinds.indexOf(k)]), ms = own || parts.length > 1 || kinds[0] !== 'main' ? beats.at(-1) + 1500 : 177500;
+const beats = box.STORY.beatsOf(parts, k => all[kinds.indexOf(k)], box.STORY.rests(show)), ms = own || parts.length > 1 || kinds[0] !== 'main' ? beats.at(-1) + 1500 : 177500 + beats.at(-1) - all[0].at(-1);
 const put = (f, t) => { if (!existsSync(out + '/' + f) || readFileSync(out + '/' + f, 'utf8') !== t) writeFileSync(out + '/' + f, t); };
 mkdirSync(out, {recursive: true}); const names = kinds.map((_, i) => `song${i ? '-' + i : ''}.json`); names.forEach((f, i) => put(f, JSON.stringify(songs[i]))); put('songs.list', names.join('\n') + '\n'); put('beats.json', JSON.stringify(beats));
 if (show.sfx) put('bank.json', show.sfx.file); else rmSync(out + '/bank.json', {force: true});

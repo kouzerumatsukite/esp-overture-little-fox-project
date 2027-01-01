@@ -18,11 +18,11 @@ function space(words,name){const a=areas[name]||(areas[name]={at:0,held:0}),need
 L.read=(file,rows)=>ESPTM.load(file,rows);                          // throws if it is not one
 const fileOf=k=>k==='main'?J.song||null:(J.songs||[]).find(q=>q.id===k)||null,inStory=s=>(J.story||[]).some(l=>{const m=l.match(/^scene\s+\S+\s+(\S+)/);return m&&m[1].replace(/^overture\//,'')===STORY.slug(s.name)});
 L.alone=s=>!!(s&&s.once&&STORY.songOf(J,s)&&!inStory(s));           // a scene that is not in the story, but has a song: then only that one plays
-function song(){if(!J)return;const one=tab==='scene'&&L.alone(S),parts=one?[{beat:0,song:STORY.songOf(J,S)}]:STORY.music(J),key=JSON.stringify([one?1:0,parts.map(p=>{const f=fileOf(p.song);return[p.beat,f?f.id+'|'+f.rows:'']})]);if(key===songKey||!x)return;songKey=key;L.stop();L.songBad='';
+function song(){if(!J)return;const one=tab==='scene'&&L.alone(S),parts=one?[{beat:0,song:STORY.songOf(J,S)}]:STORY.music(J),waits=one?[]:STORY.rests(J),key=JSON.stringify([one?1:0,waits,parts.map(p=>{const f=fileOf(p.song);return[p.beat,f?f.id+'|'+f.rows:'']})]);if(key===songKey||!x)return;songKey=key;L.stop();L.songBad='';
  const names=[...new Set(parts.map(p=>p.song))],songs=names.map(n=>{const f=fileOf(n);if(!f)return null;const k=f.id+'|'+f.rows;try{return packed_[k]||(packed_[k]=L.read(f.file,f.rows))}catch(e){L.songBad=e.message;return null}});L.solo=one;L.songs=songs;L.song=songs[0];
- beats=STORY.beatsOf(parts,n=>songs[names.indexOf(n)]?songs[names.indexOf(n)].beats:D.beats);L.beats=beats;L.parts=parts.map(p=>({...p,name:fileOf(p.song)?fileOf(p.song).name:'Overture for a Small Fox'}));L.load=songs.some(Boolean)||parts.length>1?[]:D.load;
+ beats=STORY.beatsOf(parts,n=>songs[names.indexOf(n)]?songs[names.indexOf(n)].beats:D.beats,waits);L.beats=beats;L.parts=parts.map(p=>({...p,name:fileOf(p.song)?fileOf(p.song).name:'Overture for a Small Fox'}));L.load=songs.some(Boolean)||parts.length>1?[]:D.load;
  // in the memory of the C code: the beats, where songs begin, a Song struct for each, and what the songs are made of
- const n=beats.length,cues=parts.slice(1).flatMap(p=>[Math.round(p.ms/STEP),65536|names.indexOf(p.song),0]),head=n+cues.length+names.length*20,size=head+songs.reduce((a,q)=>a+(q?q.words.length:0),0),at=space(size,'songs'),u=new Uint32Array(x.memory.buffer,at,size),list=n+cues.length;
+ const n=beats.length,cues=parts.slice(1).map(p=>[Math.round(p.ms/STEP),65536|names.indexOf(p.song),0]).concat(waits.flatMap(q=>[[Math.round(beats[q.from]/STEP),524289,0],[Math.round(beats[q.to]/STEP),524288,0]])).sort((a,b)=>a[0]-b[0]).flat(),head=n+cues.length+names.length*20,size=head+songs.reduce((a,q)=>a+(q?q.words.length:0),0),at=space(size,'songs'),u=new Uint32Array(x.memory.buffer,at,size),list=n+cues.length;
  // Match gen.py's packed clock for drawing. Keep the original timestamps
  // for sound, scene origins and the editor. Python rounds ties to even.
  const unit=beats.at(-1)<260000?4:16;

@@ -116,7 +116,7 @@ The story and all scenes count in **beats of the song**: "Rows in a beat" says h
 
 One move, one place and one kind of spacing go together, and `typed` with any of them. Place and spacing are for lines without a frame (speaker `none`, or `big`).
 
-**A quiet moment.** `hush 42.5-47.7 10%` turns the song down between these beats, or off without a number, and lets it come back. The sounds (`sfx`) stay as loud as they are.
+**A quiet moment.** `hush 42.5-47.7 10%` turns the song down between these beats, or off without a number, and lets it come back. The sounds (`sfx`) stay as loud as they are. `pause 40-52` lets the song wait at beat 40: twelve beats later it goes on from where it was, and the show is that much longer.
 
 **The music goes on from scene to scene.** A scene can bring a song of its own: open it with "Keep it for single scenes" (or choose "Another song" at Music in the tab Scene). It begins with that scene and plays on until another scene brings one, and "The song of the show" starts the first one again. The beats just go on counting. A scene that is not in the story goes on with the music from where you last heard it, also while it loops.
 

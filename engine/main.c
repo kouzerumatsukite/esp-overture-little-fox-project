@@ -193,7 +193,8 @@ static void sound(uint32_t *out) {                      // a quarter of a block 
       const int32_t song = cues_block(block++);
       if (song >= 0) { player_start(&player, show_song((uint32_t)song), AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_song(); }
     }
-    player_render(&player, to, AUDIO_BLOCK / 4u);
+    if (song_rests) for (uint32_t i = 0; i < AUDIO_BLOCK / 4u; ++i) to[0][i] = 0;
+    else player_render(&player, to, AUDIO_BLOCK / 4u);
     sounds_add(to, AUDIO_BLOCK / 4u);
   }
   if (++quarter == 4u) {

@@ -166,9 +166,9 @@ export function packMovie({art, show, music, songs, bank}, {onBlock, roles, anyS
   ordered(show.sounds.cues, 'sound cue', false);
   for (const [i,c] of show.sounds.cues.entries()) {
     const where = `sound cue ${i + 1}`, id = c[1] & 65535, flags = c[1] >>> 16;
-    range(flags, 0, 4, where + ' flags');
-    if (flags === 3) fail(where + ' flags');
+    if (![0, 1, 2, 4, 8].includes(flags)) fail(where + ' flags');
     if (flags === 1) range(id, 0, songs.length - 1, where + ' song');
+    else if (flags === 8) range(id, 0, 1, where + ' pause');
     else if (flags === 4) { range(id, 0, 256, where + ' loudness'); range(c[2], 0, 4096, where + ' blocks'); }
     else {
       range(id, 0, bankMacros - 1, where + ' bank macro');
