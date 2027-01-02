@@ -54,6 +54,9 @@ static uint32_t *colors; static const uint32_t *colors_of;
 const uint32_t *movie_colors(const uint32_t *palette) {
   if (!colors || palette == colors_of) return colors;
   for (uint32_t i = 0; i < 256u; ++i) ((volatile uint32_t *)colors)[i] = rgb565_to888(palette[i]);
+#if MOVIE_DOUBLE
+  *(volatile uint32_t *)colors = 0x1000000u;               // the see-through one
+#endif
   colors_of = palette; return colors;
 }
 #endif
@@ -61,11 +64,18 @@ const uint32_t *movie_colors(const uint32_t *palette) {
 static uint32_t square_slots, square_turn, *square_room;
 static void squares_forget(void);
 #endif
+#if MOVIE_DOUBLE
+static uint32_t *lines;
+uint32_t *movie_lines(void) { return lines; }
+#endif
 void movie_far_room(uint32_t *room, uint32_t words) {
 #if COLOR_ART
   if (movie.packed) {                                      // squares and colors, and nothing else
     if (room == square_room) return;
     colors = words >= 256u ? room + words - 256u : 0; colors_of = 0; square_room = room; square_slots = 0;
+#if MOVIE_DOUBLE
+    lines = colors && words >= 256u + 3u * MOVIE_LINE + 257u ? room + words - 256u - 3u * MOVIE_LINE : 0; if (lines) words -= 3u * MOVIE_LINE;
+#endif
     if (colors) for (uint32_t left = words - 256u; left >= 257u; left -= 257u) room[square_slots++ * 257u] = 0;
     squares_forget(); return;
   }
@@ -88,23 +98,27 @@ static int far_fetch(uint32_t at, uint32_t *to) {
 #else
 static int far_fetch(uint32_t at, uint32_t *to) { return flash_read(at, to, FAR_WORDS * 4u); }
 #endif
-static uint32_t far_at(uint32_t off) {                     // a word of the movie, wherever it lies
+// Where a word of the movie is, wherever it lies, and how many follow it there
+static const uint32_t *far_dots(uint32_t off, uint32_t *many) {
   const uint32_t at = TLFS_LAYOUT_DATA_START + off;
-  if (at < TLFS_LAYOUT_MAPPED_END)
+  if (at < TLFS_LAYOUT_MAPPED_END) {
+    *many = (TLFS_LAYOUT_MAPPED_END - at) >> 2;
 #ifdef MOVIE_TRACK
-    return movie.base[off >> 2];
+    return movie.base + (off >> 2);
 #else
-    return *flash_window(at);
+    return flash_window(at);
 #endif
-  const uint32_t line = at / (FAR_WORDS * 4u); uint32_t *const l = far_lines + (line & far_mask) * FAR_LINE;
+  }
+  const uint32_t line = at / (FAR_WORDS * 4u), x = at >> 2 & (FAR_WORDS - 1u); uint32_t *const l = far_lines + (line & far_mask) * FAR_LINE; *many = FAR_WORDS - x;
   if (l[0] != line) {
     uint32_t got[FAR_WORDS]; l[0] = 0;                     // the flash routine of the ROM wants ordinary memory
-    if (far_fetch(line * FAR_WORDS * 4u, got)) return 0;   // 0 is see-through
+    if (far_fetch(line * FAR_WORDS * 4u, got)) return 0;   // see-through
     for (uint32_t i = 0; i < FAR_WORDS; ++i) ((volatile uint32_t *)l)[1u + i] = got[i];
     l[0] = line;
   }
-  return l[1u + (at >> 2 & (FAR_WORDS - 1u))];
+  return l + 1u + x;
 }
+static uint32_t far_at(uint32_t off) { uint32_t many; const uint32_t *const p = far_dots(off, &many); return p ? *p : 0; }
 #else
 static uint32_t far_at(uint32_t off) { return movie.base[off >> 2]; }   // the movie lies inside the program: all of it can be looked at
 void movie_far_room(uint32_t *room, uint32_t words) { (void)room; (void)words; }
@@ -164,19 +178,28 @@ static __attribute__((noinline)) const uint32_t *square_find(uint32_t piece) {
   l[0] = where; for (uint32_t i = 0; i < 256u; ++i) ((volatile uint32_t *)l)[1u + i] = square_dots[i];
   return l + 1;
 }
-static inline uint32_t square_word(uint32_t word) {
+static inline const uint32_t *square_at(uint32_t word) {
   const uint32_t y = word >> square_shift, x = word & square_mask, piece = (y >> 5) * square_wide + (x >> 3);
   if (piece != square_a.piece) {
     const Square a = square_a;
     if (piece == square_b.piece) square_a = square_b;
-    else { const uint32_t *const dots = square_find(piece); const int gone = square_a.piece == MOVIE_NONE; square_a = (Square){piece, dots}; square_b = gone ? (Square){MOVIE_NONE, 0} : a; return dots ? dots[(y & 31u) << 3 | (x & 7u)] : 0; }
+    else { const uint32_t *const dots = square_find(piece); const int gone = square_a.piece == MOVIE_NONE; square_a = (Square){piece, dots}; square_b = gone ? (Square){MOVIE_NONE, 0} : a; return dots ? dots + ((y & 31u) << 3 | (x & 7u)) : 0; }
     square_b = a;
   }
-  return square_a.dots ? square_a.dots[(y & 31u) << 3 | (x & 7u)] : 0;
+  return square_a.dots ? square_a.dots + ((y & 31u) << 3 | (x & 7u)) : 0;
 }
+static inline uint32_t square_word(uint32_t word) { const uint32_t *const p = square_at(word); return p ? *p : 0; }
 #else
 static inline uint32_t square_word(uint32_t word) { (void)word; return 0; }
 uint32_t movie_squares(const uint32_t *table, uint32_t w) { (void)table; return w; }
+#endif
+#if MOVIE_DOUBLE
+const uint32_t *movie_far_dots(uint32_t how, uint32_t word, uint32_t *many) {
+#if MOVIE_SQUARES_TOO
+  if (how == 1u) { *many = 8u - (word & 7u); return square_at(word); }
+#endif
+  return far_dots(movie.far + word * 4u, many);
+}
 #endif
 uint32_t movie_far(uint32_t how, uint32_t word) { return how == 1u ? square_word(word) : far_at(movie.far + word * 4u); }
 #pragma GCC push_options                                  // it runs once: small, not fast. The program space of the chip is nearly full

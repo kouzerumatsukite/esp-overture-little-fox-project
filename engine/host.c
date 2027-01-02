@@ -72,6 +72,7 @@ int main(int c, char **a) {
   movie_as_chip = unpacks_file != NULL || getenv("AS_CHIP") != NULL;
   if (dots_file && !(movie_seen_words = calloc(bytes / 4u, 4u))) return 1;
   if (unpacks_file && !(movie_unpacked_words = calloc(bytes / 4u, 4u))) return 1;
+  uint32_t doubled = 0, not_doubled = 0;
   uint32_t far_most = 0, far_when = 0, far_pictures = 0, far_any = 0;
 #endif
   const uint32_t bad = movie_open(pack, bytes);
@@ -104,6 +105,18 @@ int main(int c, char **a) {
     if (block & 1) continue;
 #if MOVIE && defined(MOVIE_TRACK)
     const uint32_t far_before = movie_far_lines;
+#endif
+#if MOVIE_DOUBLE
+    static int big = -1; if (big < 0) big = getenv("DOUBLE") != NULL;   // DOUBLE=1: pictures of 256 x 96, as on a big screen
+    if (big) {
+      const int can = demo_can_double(&s); if (can) ++doubled; else ++not_doubled; if (!can) demo_picture(px, &s);
+      for (uint32_t k = 0; k < 4u; ++k) {
+        static uint16_t out[24][2 * W]; if (can) demo_double(px, &s, k);
+        for (uint32_t y = 0; y < 24u; ++y) for (uint32_t x = 0; x < 2u * W; ++x) out[y][x] = (uint16_t)rgb888_to565(can ? px[y * 2u * W + x] : px[(k * 24u + y) / 2u * W + x / 2u]);
+        fwrite(out, 1, sizeof out, v);
+      }
+      demo_scroller(rows, &s); fwrite(rows, 1, sizeof rows, v); ++far_pictures; continue;
+    }
 #endif
     demo_picture(px, &s); demo_scroller(rows, &s);
 #if MOVIE && defined(MOVIE_TRACK)
@@ -159,6 +172,7 @@ int main(int c, char **a) {
     fclose(r); free(words);
   }
   movie_seen_words = movie_unpacked_words = NULL;
+  if (far_report && doubled) fprintf(stderr, "double: %u pictures, %u not\n", doubled, not_doubled);
   if (far_report && movie.packed) fprintf(stderr, "squares: %.1f unpacked for a picture\n", (double)movie_unpacked / far_pictures);
   if (far_report) fprintf(stderr, "far dots: %u of %u pictures fetch some, %.1f lines each, at most %u (at %u ms)\n", far_any, far_pictures, far_any ? (double)movie_far_lines / far_any : 0., far_most, far_when);
 #endif

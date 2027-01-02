@@ -151,6 +151,9 @@ static uint32_t ili_lines[2][STRIP_WIDTH/2] SPARE;
 #endif
 #endif
 #endif
+#if MOVIE_DOUBLE
+static uint32_t big_picture, big_end;                  // the picture comes in strips of 24 rows; up to here they are in `shown`
+#endif
 static uint32_t dark, words, sending, row, dc;          // row: of the panel, from the top of the demo
 static uint32_t clear, left, then;                     // the whole panel goes dark first: after other colours. left: bytes of that, then: a picture follows
 #if TFT_NATIVE
@@ -448,9 +451,20 @@ HOT void tft_poll(void) {                               // 32 dots of the panel:
     if (!(left -= bytes)) { if (then) begin(1); else sending = 0; }
     return;
   }
+#if MOVIE_DOUBLE
+  if (big_picture && row >= 32u) {                        // below the words: a dot for each dot of the panel, once its strip is there
+    if (row - 32u >= big_end) return;
+    const uint32_t *p = shown + (row - 32u + 24u - big_end) * 128u + (across >> 1);
+    for (uint32_t i = 0; i < 16u; ++i) { const uint32_t c = *p++; fifo[i] = (c & 0x00FF00FFu) << 8 | (c >> 8 & 0x00FF00FFu); }
+    across += 32u;
+  } else {
+#endif
   const uint32_t t = (row & 1u) << 1;
   for (uint32_t i = 0; i < 16u; ++i, across += 2u)
     fifo[i] = dot(across, row, t) | dot(across + 1u, row, t | 1u) << 16;
+#if MOVIE_DOUBLE
+  }
+#endif
   go(64);
 #if TLFS_FIELD_RENDERER
   if (across >= 128u * TFT_SCALE) {
@@ -675,6 +689,9 @@ static void pack_picture(const uint32_t *src, unsigned step, unsigned phase) {
 #endif
 static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t color) {
   while (sending) demo_poll();
+#if MOVIE_DOUBLE
+  big_picture = 0;
+#endif
 #if TFT_NATIVE
   // Explicit legacy submission abandons any incomplete native frame.
   // It does not increment the native frame counter.
@@ -696,6 +713,28 @@ static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t col
   begin(1);
 }
 void tft_show(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(px,rows,0); }
+#if MOVIE_DOUBLE
+// A picture of 256 x 96 dots, in four strips. Strip k is packed while nothing of `shown` is needed any more, and sent while the next one is drawn
+void tft_big_begin(uint32_t rows[16][4]) {
+  while (sending) demo_poll();
+  if (full_color != 2u) { full_color = 2u; clear = 1; }
+  for (uint32_t i = 0; i < 64u; ++i) top[i] = rows[i >> 2][i & 3u];
+  big_picture = 1; big_end = 0; begin(1);
+}
+void tft_big_strip(const uint32_t *px, uint32_t strip) {
+  while (strip && (left || row < 32u + strip * 24u)) demo_poll();
+  for (uint32_t y = 0; y < 24u; ++y) {
+    uint32_t bias[4], *to = shown + y * 128u;
+    for (uint32_t x = 0; x < 4u; ++x) bias[x] = tft_dither ? rgb888_bayer_bias(x, y) : 127u;
+    for (uint32_t x = 0; x < 256u; x += 4u, px += 4, to += 2) {
+      to[0] = rgb888_quantize565(px[0], bias[0]) | rgb888_quantize565(px[1], bias[1]) << 16;
+      to[1] = rgb888_quantize565(px[2], bias[2]) | rgb888_quantize565(px[3], bias[3]) << 16;
+      if ((x & 127u) == 0u) demo_poll();
+    }
+  }
+  big_end = strip * 24u + 24u;
+}
+#endif
 #if TFT_COLOR
 #if COLOR_ART
 void tft_show_rgb888(const uint32_t *px, uint32_t rows[16][4]) {

@@ -172,6 +172,16 @@ Pictures of scenes in colour are cut into squares of 32 x 32 dots, and each squa
 
 Peek!: 1146 KB without squares, 727 KB with all pictures in squares, 806 KB with that mix, which runs as fast as without squares. In grey nothing is packed.
 
+### Twice as fine, for the ILI9341
+
+`DOUBLE=1 TFT=ili9341 ./movie.sh PROJECT` packs the pictures with two dots for each dot of the scene (`fine` = 2; `studio/own-art.py` takes what the project borrows from the Overture out of its big sheets). The ILI9341 player shows such a scene 256 x 96 dots big, one for each dot of the panel. Nothing else of the format changes.
+
+- There is no room for such a picture. It is drawn in four strips of 256 x 24, in the canvas that a small picture needs anyway, and a strip is sent while the next one is drawn. It is the idea of the Overture's own strips, but the studio's painter goes through the scene for each of them, so antialiasing, turned pictures and changes of scene work too.
+- Pictures that are not turned go through `fox_soft_row_()` in `studio/code/fox_art.h`: rows become colors first, in three lines of 264 colors. They take the room of three squares, so 19 stay unpacked, or 7 during a change, where the old scene stays small.
+- A scene that runs code (hooks), or has pictures of the engine or layers other than confetti, is shown the small way, each dot doubled. So are the seconds with big words of the story over them.
+
+Peek! takes 1489 KB of 1788. In the emulator it runs at 9 to 20 pictures a second, 13 on average, where the small one has about 29. As the strips go out while the rest is drawn, a quick move can show a small step between two strips.
+
 ## R2 continuation: nested validation
 
 The loader rejects bad references before publishing the movie globals or binding a scene. It checks the entire nested scene graph, rather than trusting a valid CRC. The current renderer accepts only the 128 × 48 logical grayscale canvas, including on TFT: a nonzero local palette would select a 16-bit writer and is refused. All counted arrays must lie inside their owning section payload. Picture crops and packed row entries must stay inside their image data; map cells, rig frame ranges, placement picture indices, ground targets, item keys, camera targets, text ranges and trigger indices must resolve. The minimum frame/word counts in `engine/movie.c` preserve the firmware's fixed animation role indices.

@@ -5,6 +5,7 @@
 #pragma once
 #include <stdint.h>
 #include "scenes.h"
+#include "movie.h"
 #ifndef TFT_COLOR
 #define TFT_COLOR 0
 #endif
@@ -117,6 +118,10 @@ void tft_poll(void);                                    // never waits: sends th
 uint32_t tft_busy(void);                                // 1 while a picture is on its way
 void tft_show(const uint8_t *px, uint32_t rows[16][4]); // keeps a copy and sends it. Waits, calling demo_poll(), until the last one is out
 void tft_set_look(uint32_t look);
+#if MOVIE_DOUBLE
+void tft_big_begin(uint32_t rows[16][4]);               // then strips 0 to 3 of a picture of 256 x 96, from demo_double()
+void tft_big_strip(const uint32_t *px, uint32_t strip);
+#endif
 #if MOVIE_COPY
 void tft_loading(const char *title, const char *name, uint32_t part);   // before the show: a title, a bar (part of 256) and a name. title 0: dark
 #endif

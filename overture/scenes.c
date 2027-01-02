@@ -642,6 +642,17 @@ static void twinkles(DemoPixel *px, const Sync *s, uint32_t many, int32_t rows, 
     if (frame < 6u) place(px, ART(effects), (h >> 20 & 1u) * 6u + frame, (int32_t)(h & 127u), (int32_t)((h >> 8) % (uint32_t)rows) + 10, light);
   }
 }
+#if MOVIE_DOUBLE
+// A picture of the engine in a strip of a big picture: where stretch() would put it, and twice as big
+static void stretch_big(DemoPixel *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t zoom, int32_t light) {
+  const int32_t wide = (int32_t)a->w * zoom >> 7, high = (int32_t)a->h * zoom >> 7, left = mid * 2 - wide / 2, top = bottom * 2 - high - strip_top;
+  if (wide <= 0 || high <= 0) return;
+  for (int32_t y = most(top, 0); y < least(top + high, 24); ++y) {
+    const Row row = row_of(a, frame, (y - top) * (int32_t)a->h / high);
+    for (int32_t x = most(left, 0); x < least(left + wide, 2 * W); ++x) { const uint32_t c = dot_of(&row, (x - left) * (int32_t)a->w / wide); DemoPixel *const o = px + y * 2 * W + x; if (c) *o = rgb888_paint(*o, c, 256, 0, light); }
+  }
+}
+#endif
 static void script(DemoPixel *px, int32_t b) {            // the effects of the story
   for (uint32_t i = 0; i < EFFECTS; ++i) {
     const Effect *e = &effect[i]; const int32_t age = b - e->beat, kind = e->kind, slow = kind == SHOOTING_FX ? 256 : kind == WISPS_FX ? 900 : 600;
@@ -649,11 +660,17 @@ static void script(DemoPixel *px, int32_t b) {            // the effects of the 
     if (age >= slow) continue;
     const int32_t part = age * 256 / slow, out = least((256 - part) * 3, 256);
     int32_t x = e->x, y = e->y + 10;
+#if MOVIE_DOUBLE
+    if (strip_big && kind < 12) { stretch_big(px, ART(effects), (uint32_t)(kind + part * 6 / 256), x, y, 256, 256); continue; }
+#endif
     if (kind < 12) { place(px, ART(effects), (uint32_t)(kind + part * 6 / 256), x, y, 256); continue; }
     if (kind == HEART_FX || kind == NOTE_FX || kind == NOTES_FX || kind == WISPS_FX) { y -= part * 14 >> 8; x += sn((uint32_t)part * 5u) >> 13; }
     if (kind == SHOOTING_FX) { x -= part * 56 >> 8; y += part * 18 >> 8; }
     if (kind == RAIN_FX) y += part * 16 >> 8;
     const int32_t zoom = kind == BURST_FX || kind == RING_FX ? 110 + part * 2 : least(120 + part * 4, 256);
+#if MOVIE_DOUBLE
+    if (strip_big) { stretch_big(px, ART(effects), (uint32_t)kind, x, y + (((20 * zoom >> 8) - 20) / 2), zoom, out); continue; }
+#endif
     // Less light is a dark spot on a bright sky, so in colour they fade away. The Studio's big picture is in colour as well.
 #if COLOR_ART
     const int32_t clear = 1;
@@ -1573,6 +1590,15 @@ static void duo(DemoPixel *px) {                           // the two in front: 
 }
 static void confetti(DemoPixel *px, int32_t many) {
   const uint32_t ms = music->ms;
+#if MOVIE_DOUBLE
+  if (strip_big) {                                        // the same, twice as big, and half steps to the side
+    for (int32_t i = 0; i < many; ++i) {
+      const uint32_t h = hash((uint32_t)i, 91u), slow = 14u + (h & 7u); const int32_t y = (int32_t)((ms * 2u / slow + (h >> 5 & ~1u)) % 120u) - 12 - strip_top, x = (int32_t)(h >> 12 & 127u) * 2 + (sn(ms / 2u + h) >> 11);
+      if ((ms / 90u + h) & 3u) for (int32_t v = most(y, 0); v < least(y + 2, 24); ++v) for (int32_t u = most(x, 0); u < least(x + 4, 2 * W); ++u) px[v * 2 * W + u] = (DemoPixel)PIX_ADD(px[v * 2 * W + u], u < x + 2 ? 200 : 160);
+    }
+    return;
+  }
+#endif
   for (int32_t i = 0; i < many; ++i) {
     const uint32_t h = hash((uint32_t)i, 91u); const int32_t y = (int32_t)((ms / (14u + (h & 7u)) + (h >> 6)) % 60u) - 6, x = (int32_t)(h >> 12 & 127u) + (sn(ms / 2u + h) >> 12);
     if ((ms / 90u + h) & 3u) { add(px, x, y, 200); add(px, x + 1, y, 160); }
@@ -1855,17 +1881,42 @@ static void change_scene(DemoPixel *px, const Sync *s, int32_t b, uint32_t was_,
 #endif
 }
 static int32_t off(const Sync *s) { return s->row256 >= 0xFFFFFF00u; }   // before the song, and between two times
-void demo_picture(DemoPixel *px, const Sync *s) {
-  if (off(s)) { fill(px, 0); return; }
-  const int32_t b = beat_now(s);
+typedef struct { uint32_t now, before, kind; int32_t in, long_; } Showing;
+static Showing showing(int32_t b) {
   uint32_t now = SHOWS, before = SHOWS, kind = NONE; int32_t in = 0, long_ = 0;
   for (uint32_t i = 0; i < SHOWS; ++i) {                // which scene is on, and which one was before it
     const Show *w = &shows[i]; if (b < w->from) break;
     before = i && shows[i - 1u].to == w->from ? i - 1u : SHOWS; now = i; in = b - w->from; kind = (uint32_t)w->how; long_ = w->beats;
     if (b >= w->to) { before = i; now = SHOWS; in = b - w->to; }   // it is over, and nothing comes
   }
-  if (kind != NONE && in < long_) change_scene(px, s, b, before, now, kind, in * 256 / long_);
-  else { ahead = 0; LEND_OLD(1); scene(px, s, b, now); }
+  return (Showing){now, before, kind != NONE && in < long_ ? kind : NONE, in, long_};
+}
+#if MOVIE_DOUBLE
+// The same picture 256 x 96 big, strip by strip, as long as it has nothing but pictures that are twice as fine: scenes.h
+int demo_can_double(const Sync *s) {
+  if (off(s)) return 0;
+  const int32_t b = beat_now(s); const Showing q = showing(b); const Say *const words_ = saying(b);
+  if (SHOUTS || (words_ && words_->who != NOBODY) || q.now == SHOWS || !studio_can_double(q.now)) return 0;
+  return q.kind == NONE || (q.kind != FALL && q.kind != RISE && q.before != SHOWS && studio_can_double(q.before));
+}
+void demo_double(DemoPixel *px, const Sync *s, uint32_t strip) {
+  const int32_t b = beat_now(s); const Showing q = showing(b); ahead = 0; strip_big = 1; strip_top = (int)strip * 24; LEND_OLD(1);
+  if (q.kind != NONE) {
+    scene(px, s, b, q.before); movie_far_room(old + PICTURE_WORDS / 2u, PICTURE_WORDS / 2u);
+    for (uint32_t i = 0; i < PICTURE_WORDS; i += 2u) { const uint32_t x = i % (2u * W), y = i / (2u * W); old[i >> 1] = rgb888_bayer565(px[i], x, y) | rgb888_bayer565(px[i + 1u], x + 1u, y) << 16; if (!(i & 127u)) demo_poll(); }
+  }
+  scene(px, s, b, q.now);
+  if (q.kind != NONE) { old_half = 1; change(px, q.kind, q.in * 256 / q.long_, 0); old_half = 0; }
+  script(px, b);
+  strip_big = 0;
+  if (b < B(2)) dim(px, b / 2);
+}
+#endif
+void demo_picture(DemoPixel *px, const Sync *s) {
+  if (off(s)) { fill(px, 0); return; }
+  const int32_t b = beat_now(s); const Showing q = showing(b);
+  if (q.kind != NONE) change_scene(px, s, b, q.before, q.now, q.kind, q.in * 256 / q.long_);
+  else { ahead = 0; LEND_OLD(1); scene(px, s, b, q.now); }
   script(px, b);
 #if TLFS_FIELD_RENDERER
 #if SCENE_STRIPS && CAMERA_STRIPS

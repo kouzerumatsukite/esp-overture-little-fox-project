@@ -47,6 +47,12 @@ typedef const uint32_t *FoxWordsRef;
 #else
 #define MOVIE_SQUARES_TOO 0
 #endif
+// A movie whose pictures have two dots for each dot of the scene can be shown 256 x 96 big, in four strips of 24 rows (demo_double() in scenes.h)
+#if COLOR_ART && ((CACHE_MOVIE && TFT == 1) || defined(MOVIE_TRACK))
+#define MOVIE_DOUBLE 1
+#else
+#define MOVIE_DOUBLE 0
+#endif
 #define MOVIE_FEATURE_SQUARES 4u                          // bit 2: pictures in packed squares, which lie in DOTS as well
 #define MOVIE_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
 // What the player has room for. A movie that needs more is refused (and studio/export-movie.mjs refuses to make it).
@@ -131,6 +137,11 @@ uint32_t movie_squares(const uint32_t *table, uint32_t w);
 // More room for such lines, as long as nobody else wants it: whole words, also in instruction RAM. What is in it stays valid until the next call
 // with another place; 0 takes the room back before something else is written there.
 void movie_far_room(uint32_t *room, uint32_t words);
+#if MOVIE_DOUBLE
+#define MOVIE_LINE 264
+uint32_t *movie_lines(void);                              // room for three rows of colors, or 0
+const uint32_t *movie_far_dots(uint32_t how, uint32_t word, uint32_t *many);   // like movie_far(), but where they are, and how many of them
+#endif
 // The 256 colors of a palette as 0xRRGGBB. They lie at the end of that room, for the palette that was asked for last; 0 if there is no room.
 const uint32_t *movie_colors(const uint32_t *palette);
 #ifdef MOVIE_TRACK                                        // the PC host can count: which pictures were read how much, and what the chip would fetch
