@@ -16,7 +16,30 @@ typedef struct { uint32_t key; int32_t keys, what, on, trigger, depth, speed, st
 void demo_art(DemoPixel *px, const Art *a, const FoxSprite *q);
 void demo_layer(DemoPixel *px, const FoxSprite *q);
 const Art *show_art(int32_t what);                       // a picture of the scene that is drawn now
+#if MOVIE_DOUBLE
+extern int strip_big, strip_top, strip_step;
+
+#endif
 #define FOX_DEMO(px, q) do { if ((q)->kind == FOX_ART) demo_art(px, show_art((q)->what), q); else demo_layer(px, q); } while (0)
+#if MOVIE
+#define FOX_FAR(how, word) movie_far(how, word)
+#define FOX_SQUARES(art, pic) (MOVIE_NOW(pic), movie_squares((art)->pixels + ((pic)->at & ~FOX_SQUARE_AT), (pic)->w))
+#ifdef MOVIE_TRACK
+#define MOVIE_NOW(pic) ((void)(movie_now = (const uint32_t *)(const void *)(pic)))
+#else
+#define MOVIE_NOW(pic) ((void)0)
+#endif
+#if COLOR_ART
+#define FOX_PALETTE(palette) movie_colors((const uint32_t *)(const void *)(palette))
+#define FOX_QUICK_ROWS MOVIE_DOUBLE
+#define FOX_LINE MOVIE_LINE
+#define FOX_ROOM() (strip_big ? movie_lines() : 0)         // a small picture stays dot for dot the same as in C
+#define FOX_FAR_DOTS(how, word, many) movie_far_dots(how, word, many)
+#endif
+#ifdef MOVIE_TRACK
+#define FOX_SEEN(art, pic) MOVIE_SEEN(pic)
+#endif
+#endif
 #include "fox_art.h"
 typedef struct { uint32_t at, trigger; FoxArgs with; } Fire;
 #if !MOVIE

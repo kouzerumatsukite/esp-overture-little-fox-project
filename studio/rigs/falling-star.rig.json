@@ -1,0 +1,173 @@
+{
+ "id": "falling-star",
+ "name": "Falling star",
+ "fps": 20,
+ "loop": false,
+ "ease": "even",
+ "layers": [
+  {
+   "id": "s",
+   "name": "Star",
+   "smooth": true,
+   "parent": null
+  }
+ ],
+ "frames": [
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 32.3,
+     "y": 188.3,
+     "r": 13.3,
+     "sx": 0.8,
+     "sy": 0.85,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 106.2,
+     "y": 205.7,
+     "r": 13.3,
+     "sx": 0.978,
+     "sy": 0.85,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 180.1,
+     "y": 223.2,
+     "r": 13.3,
+     "sx": 1.111,
+     "sy": 0.85,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 253.9,
+     "y": 240.6,
+     "r": 13.3,
+     "sx": 1.2,
+     "sy": 0.85,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 327.8,
+     "y": 258.1,
+     "r": 13.3,
+     "sx": 1.244,
+     "sy": 0.85,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 401.7,
+     "y": 275.5,
+     "r": 13.3,
+     "sx": 1.244,
+     "sy": 0.85,
+     "o": 1
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 475.6,
+     "y": 293.0,
+     "r": 13.3,
+     "sx": 1.2,
+     "sy": 0.85,
+     "o": 0.83
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 549.4,
+     "y": 310.4,
+     "r": 13.3,
+     "sx": 1.111,
+     "sy": 0.85,
+     "o": 0.56
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 623.3,
+     "y": 327.8,
+     "r": 13.3,
+     "sx": 0.978,
+     "sy": 0.85,
+     "o": 0.28
+    }
+   },
+   "tween": 0
+  },
+  {
+   "p": {
+    "s": {
+     "img": "own-falling-star",
+     "x": 697.2,
+     "y": 345.3,
+     "r": 13.3,
+     "sx": 0.8,
+     "sy": 0.85,
+     "o": 0.0
+    }
+   },
+   "tween": 0
+  }
+ ],
+ "pivots": {},
+ "maps": [],
+ "own": [
+  {
+   "id": "own-falling-star",
+   "name": "Falling star",
+   "who": "My parts",
+   "mine": true,
+   "pv": [
+    141,
+    10
+   ],
+   "k": 9.23404255319149,
+   "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAAAUCAYAAABvecQxAAAAnUlEQVR42u3asQ3CMBBAUR+iT09Bw/4rMEb6bJANTIMEQhSkiKPj3hvB+bKtc1oDyCIsAd/03vumkCJCWGLZb6d6BiasxJb1t1Cu0+BjMCLOPk+uSLIQlkB2OXKF9eE+v8K4XaxH6R3rPQYKheXD13OyBBiQDt4R/+WONXrcYI5V5PIurGbcICzSBHnE5F1YnnSERfMITe3fZgDyeABozD6iTKLTNgAAAABJRU5ErkJggg=="
+  }
+ ]
+}

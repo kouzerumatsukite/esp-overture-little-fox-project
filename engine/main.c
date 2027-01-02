@@ -193,7 +193,8 @@ static void sound(uint32_t *out) {                      // a quarter of a block 
       const int32_t song = cues_block(block++);
       if (song >= 0) { player_start(&player, show_song((uint32_t)song), AUDIO_RATE_NUM, AUDIO_RATE_DEN, audio_volume); sync_song(); }
     }
-    player_render(&player, to, AUDIO_BLOCK / 4u);
+    if (song_rests) for (uint32_t i = 0; i < AUDIO_BLOCK / 4u; ++i) to[0][i] = 0;
+    else player_render(&player, to, AUDIO_BLOCK / 4u);
     sounds_add(to, AUDIO_BLOCK / 4u);
   }
   if (++quarter == 4u) {
@@ -521,8 +522,25 @@ void main_loop(void) {
     }
     }
 #else
-    demo_picture(px, &s);
-    demo_scroller(rows, &s);
+#if MOVIE_DOUBLE
+    static uint32_t field;                                 // even rows, odd rows, even rows: twice as many pictures, each half of the rows
+    const int big = demo_can_double(&s); if (MOVIE_FIELDS) field = field == 1u ? 2u : 1u;
+    if (big) {
+      demo_scroller(rows, &s);
+      for (uint32_t k = 0; k < (field ? 2u : 4u); ++k) {
+        demo_double(px, &s, k, field);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        const uint32_t t = cycles(), a = pa, d = pd;
+#endif
+        if (!k) tft_big_begin(rows, field);
+        tft_big_strip(px, k);
+#if defined(FRAME_PROFILE) || TFT_MONITOR
+        pd += (cycles() - t) - (pa - a) - (pd - d);
+#endif
+      }
+    } else
+#endif
+    { demo_picture(px, &s); demo_scroller(rows, &s); }
 #endif
     const uint32_t took = cycles() - from;
     if (took > longest) { longest = took; slowest = s.ms / 1000u; }
@@ -532,6 +550,9 @@ void main_loop(void) {
 #if !SCENE_STRIPS
 #if defined(FRAME_PROFILE) || TFT_MONITOR
     const uint32_t send0 = cycles(), as = pa, ds = pd;
+#endif
+#if MOVIE_DOUBLE
+    if (!big)
 #endif
 #if COLOR_ART
     tft_show_rgb888(px, rows);

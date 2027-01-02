@@ -99,10 +99,10 @@ esptool.py write_flash 0x0 build/movies/fox-player-st7735.bin 0x200000 build/mov
 ./movie.sh studio/projects/peek.tlfs.json && esptool.py write_flash 0x200000 build/movies/peek/littlefs.bin
 ```
 
-- `movie.sh` plays the whole show on the PC, keeps only the pictures it uses, and checks that the small movie looks and sounds the same as the whole one. Peek! is 293 KB in colour instead of 898 KB, the Overture 727 KB. There is room for 764 KB.
+- `movie.sh` plays the whole show on the PC, keeps only the pictures it uses, and checks that the small movie looks and sounds the same as the whole one. Peek! is 293 KB in colour instead of 898 KB, the Overture 727 KB. The chip can look at 764 KB of it directly. A bigger movie, up to 1788 KB, keeps the pictures that it shows least in a part behind that, and reads them from there in small pieces; `movie.sh` sorts them by itself. In colour the pictures are packed as well, so Peek! with all its close-ups takes 806 KB instead of 1146.
 - It is in colour for the ST7735. `TFT= ./movie.sh …` makes greys for the SSD1306. A movie in colour needs the colour player, a grey one the grey player.
-- When it starts, the player compares the folder with its copy in the mapped part of the flash. If they differ, it checks the new movie, copies only the 4 KB pieces that changed, compares every byte, and then plays. If the power goes in between, the next start does it again. Meanwhile the screen says *Loading...*, with a bar and the name of the piece that it is at. The first time, Peek! takes about 13 seconds; a start without a change takes 2 (in the emulator).
-- **Not tried on a real board yet.** This layout uses 0x040000 to 0x100000 for the copy and 0x200000 to 0x3F8000 for LittleFS, so flashing it replaces the all-in-one demo and whatever else is there.
+- When it starts, the player compares the folder with its copy in the mapped part of the flash. If they differ, it checks the new movie, copies only the 4 KB pieces that changed, compares every byte, and then plays. If the power goes in between, the next start does it again. Meanwhile the screen says *Loading...*, with a bar and the name of the piece that it is at. The first time, Peek! takes about 36 seconds; a start without a change takes 6 (in the emulator).
+- **Not tried on a real board yet.** This layout uses 0x040000 to 0x100000 for the copy, up to 0x200000 if the movie is bigger than 764 KB, and 0x200000 to 0x3F8000 for LittleFS, so flashing it replaces the all-in-one demo and whatever else is there.
 
 ### Optional picture filtering
 
@@ -111,7 +111,7 @@ The firmware and the movie's OLED/chip preview default to nearest-neighbor, just
 | Build flag | Effect |
 | --- | --- |
 | `BILINEAR=1` | Four neighboring source texels for scaled or fractionally placed artwork (also rotated packed rig/map sprites). Coverage is interpolated with luma, so transparency does not produce black halos. |
-| `AA=2` | Four spatial samples (2×2) per transformed artwork pixel, with coverage-aware blending. Can be combined with bilinear; aligned 1× artwork keeps its sharp pixels. |
+| `AA=2` | Four spatial samples (2×2) per transformed artwork pixel, with coverage-aware blending. Can be combined with bilinear; aligned 1× artwork keeps its sharp pixels. In colour, scenes from the studio have a quick way for it: dots that need no mixing are only looked at. Peek! runs at 29 to 66 pictures a second with it, and at 40 to 72 without (in the emulator). The movie players in colour have it on; `AA=0 ./movie.sh --player` leaves it out. `TFT=ili9341 ./movie.sh --player` makes one for the ILI9341: it plays the same folder, every dot twice as big, at 22 to 32 pictures a second. |
 | `TFT_FILTER=1` | Interpolate luma at the physical panel's pixel centers before RGB565 conversion; only changes a TFT enlarged by `TFT_SCALE>1`. Text remains sharp. |
 
 For example, `TFT=ili9341 BILINEAR=1 AA=2 TFT_FILTER=1 ./build.sh`, or `AA=2 ./build.sh` for OLED. Set flags to 0 for the original nearest renderer. These options do not enlarge the framebuffer; the extra samples cost CPU time. Default TFT builds convert the 128×48 luma canvas to tinted RGB565. For original artwork colors, add `COLOR_ART=1` to the compiled TFT build. See [filtered color, MP4 recordings and the FPS/CPU monitor](docs/color-prototype.md). **Show → ILI9341/ST7735, as the chip shows it** matches the device path. The generic full-color TFT previews are artistic previews. The switches in Studio are local preview settings, not modifications to the exported movie or build flags.

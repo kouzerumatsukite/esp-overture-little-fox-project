@@ -44,7 +44,8 @@ OUT void live_start(const Song *list) { playlist = list; player_start(&player, s
 OUT const int16_t *live_sound(void) {                     // the next 10 ms
   if (have >= BLOCKS) return 0;
   const int32_t song = cues_block(have); if (song >= 0) { player_start(&player, song_at((uint32_t)song), 625000, 13, 100); sync_song(); }
-  player_render(&player, mix, AUDIO_BLOCK); sync_note(&now, &player); kept[have++] = now;
+  if (song_rests) for (uint32_t i = 0; i < AUDIO_BLOCK; ++i) mix[0][i] = 0; else player_render(&player, mix, AUDIO_BLOCK);
+  sync_note(&now, &player); kept[have++] = now;
   for (uint32_t i = 0; i < AUDIO_BLOCK; ++i) sound[i] = (int16_t)(mix[0][i] >> 12);
   return sound;
 }

@@ -25,7 +25,10 @@ static int mapped_read(void *ctx,uint32_t at,void *dst,uint32_t n) {
   if (at<TLFS_LAYOUT_CACHE_START || at>TLFS_LAYOUT_CACHE_END ||
       n>TLFS_LAYOUT_CACHE_END-at || (at&3u) || (n&3u) || n>TLFS_READ_CHUNK)
     return 0;
-  const volatile uint32_t *w=flash_window(at);
+  uint32_t behind[TLFS_READ_CHUNK/4u];                    // what the CPU cannot look at directly
+  const int mapped=at<FLASH_MAPPED && n<=FLASH_MAPPED-at;
+  if (!mapped && flash_read(at,behind,n)) return 0;
+  const volatile uint32_t *w=mapped ? flash_window(at) : behind;
   uint8_t *p=dst;
   // Only aligned 32-bit loads from the ESP8266 mapped flash window.
   for (uint32_t i=0;i<n;i+=4u) {

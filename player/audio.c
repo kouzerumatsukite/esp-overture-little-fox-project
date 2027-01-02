@@ -19,7 +19,19 @@ extern void rom_i2c_writeReg_Mask(uint32_t block, uint32_t host_id, uint32_t reg
 #define I2S_FIFO_CONF  REG(0xE20)
 #define I2S_CHAN_CONF  REG(0xE2C)
 
-#define BUFFERS 8u
+#ifndef BUFFERS
+#define BUFFERS 8u                                     // 10 ms each. 7 leaves 3.8 KB for something else
+#endif
+#if BUFFERS == 8
+#define RING(n) ((n) % 8u)
+#elif BUFFERS == 7
+static inline uint32_t RING(uint32_t n) {              // n % 7 without dividing: 8 is one more than 7
+  n = (n >> 15) + (n & 32767u); n = (n >> 9) + (n & 511u); n = (n >> 6) + (n & 63u); n = (n >> 3) + (n & 7u); n = (n >> 3) + (n & 7u);
+  return n >= 7u ? n - 7u : n;
+}
+#else
+#error "BUFFERS is 7 or 8"
+#endif
 #define WORDS (AUDIO_BLOCK * WORDS_PER_SAMPLE)         // at most 1023: the DMA counts bytes in 12 bits
 #if STEREO
 #error "STEREO=1 is for the ESP32. On the ESP8266, QUAD=1 or OUTPUT_DAC=1 gives two sides"
@@ -48,7 +60,7 @@ void audio_start(void) {
     for (uint32_t w = 0; w < WORDS; ++w) buffer[i][w] = SILENCE;
     chain[i].flags = DMA_OWNS;
     chain[i].data = buffer[i];
-    chain[i].next = &chain[(i + 1u) % BUFFERS];
+    chain[i].next = &chain[RING(i + 1u)];
   }
   written = 2; played = 0; last_finished = BUFFERS - 1u;
 
@@ -79,10 +91,10 @@ uint32_t *audio_next_buffer(void) {
   if (eof >= first && eof < first + sizeof(chain)) {
     const uint32_t delta=eof-first;
     // Keep the generic path for non-LX106 host layouts.
-    const uint32_t finished=sizeof(Descriptor)==12 && BUFFERS==8
+    const uint32_t finished=sizeof(Descriptor)==12 && BUFFERS<=8
       ? dma_descriptor_index12(delta) : delta/sizeof(Descriptor);
     while (last_finished != finished) {
-      last_finished = (last_finished + 1u) % BUFFERS;
+      last_finished = RING(last_finished + 1u);
       chain[last_finished].flags = DMA_OWNS;           // the DMA hands back what it has played
       ++played;
       moved_at = cycles();
@@ -93,11 +105,11 @@ uint32_t *audio_next_buffer(void) {
     written = played + 2u;
   }
   if (cycles() - moved_at > 4u * AUDIO_BLOCK * 3328u) {   // no buffer finished for 40 ms: the DMA has stopped
-    dma_start(played % BUFFERS);
+    dma_start(RING(played));
     moved_at = cycles();
   }
-  // played = the buffer the DMA is reading now; the other seven may be queued
-  return written - played < BUFFERS ? buffer[written % BUFFERS] : 0;
+  // played = the buffer the DMA is reading now; the others may be queued
+  return written - played < BUFFERS ? buffer[RING(written)] : 0;
 }
 void audio_commit(void) { ++written; }
 uint32_t audio_written(void) { return written; }

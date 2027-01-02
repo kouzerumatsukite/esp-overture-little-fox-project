@@ -2,6 +2,7 @@
 // times, and what the code hears of them (demo_hook). Once this was made by studio/build.mjs with the tables; now the tables are content and
 // this is the player. MOVIE=1: a scene of the movie is bound to the few pointers that fox_scene.h wants when its turn comes.
 #include "show.h"
+#include "layers.h"
 typedef struct { const FoxScene *scene; const FoxArt *art; const Fire *fires; const int32_t *hooks; uint32_t many, again, ms; int32_t from, fit; } Now;
 #if !MOVIE
 static const Art *const *arts_now;
@@ -66,6 +67,17 @@ static void record_sprite(const FoxSprite *s, void *px) {
   else demo_fallback();
 }
 #endif
+#if MOVIE_DOUBLE
+int strip_big, strip_top, strip_step;                     // 24 rows of a big picture: from this one on, each of them or every second one
+int studio_can_double(uint32_t which) {                   // has it pictures for that, and nothing that code draws? Confetti can be drawn big
+  const PlayedRecord *p = (const PlayedRecord *)(const void *)(movie.played + which * 8u);
+  const SceneRecord *r = (const SceneRecord *)(const void *)(movie.scenes + p->scene * 24u);
+  if (AT(ArtRecord, r->art)->fine != 2 || r->hooks) return 0;
+  const FoxItem *i = AT(FoxItem, r->items);
+  for (uint32_t k = 0; k < r->items_many; ++k) if (i[k].kind == FOX_ART || (i[k].kind == FOX_LAYER && i[k].what != CONFETTI_LAYER)) return 0;
+  return 1;
+}
+#endif
 void studio_picture(DemoPixel *px, const Sync *s, int32_t b, uint32_t which) {
   Now n, *const w = &n; FoxPlayer play; bind(which, w);
   const uint32_t span = w->scene->ms, ms = s->ms;
@@ -79,6 +91,10 @@ void studio_picture(DemoPixel *px, const Sync *s, int32_t b, uint32_t which) {
     demo_background(w->art->palette ? rgb565_to888(w->art->palette[0]) : rgb888_gray(w->art->back));
     fox_draw(&play, now, record_sprite, px);
   } else
+#endif
+#if MOVIE_DOUBLE
+  if (strip_big) fox_paint_big(&play, w->art, now, px, (int16_t)strip_top, 24, 2, strip_step);
+  else
 #endif
   fox_paint(&play, w->art, now, px, 0, H);
   if (w->hooks) for (uint32_t i = 0; i < w->many && turn + w->fires[i].at <= now; ++i) {   // what the code hears, on top

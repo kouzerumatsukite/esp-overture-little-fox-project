@@ -33,13 +33,13 @@ In **Scene**, choose a scene and scrub the timeline to see how the actions fit t
 
 | Start | Scene | What to try |
 | --- | --- | --- |
-| 0 s | `peek` | Move the bush to see how Kouzy ducks out of sight. |
+| 0 s | `peek` | In [CutieDot searches](rigs/cutiedot-searches.rig.json), watch who looks where: Kouzy only comes up while she looks away. |
 | 8 s | `tiptoe` | [Kouzy sneaks in a bush](rigs/kouzy-sneaks.rig.json), one step to every beat, until [he is caught](rigs/kouzy-caught.rig.json) and [the bush flies off](rigs/bush-flies-off.rig.json). [CutieDot copies every step](rigs/cutiedot-sneaks.rig.json), [finds out](rigs/cutiedot-finds-out.rig.json) and [runs after him](rigs/cutiedot-chases.rig.json). The camera moves in for the guilty smile. |
-| 16 s | `slip` | In [Kouzy catches his glasses](rigs/kouzy-catches-glasses.rig.json), select **Loose glasses** to change their flight. |
+| 16 s | `slip` | The camera races through the trees to a clearing with sunset, mountains and a lantern, until [Kouzy trips](rigs/kouzy-trips.rig.json) over a branch. [CutieDot cares](rigs/cutiedot-cares.rig.json) has her whole reaction, from the chase to the hidden giggle. |
 | 24 s | `alibi` | Scrub to 4.75 seconds. The [firefly](rigs/golden-firefly.rig.json) has its own path between the foxes’ noses. Move it independently of [the sneeze](rigs/firefly-sneeze.rig.json). |
-| 32 s | `cheeks` | In [Watching the bay](rigs/firefly-bay.rig.json), the foxes turn one at a time before they look at each other. |
+| 32 s | `cheeks` | In [Two by the bay](rigs/two-by-the-bay.rig.json), the foxes turn one at a time before they look at each other. |
 | 40 s | `tail` | Watch the firefly land on **The telltale tail** behind the bush. The tail has its own keys. |
-| 48 s | `encore` | [High five and bow](rigs/high-five-and-bow.rig.json) starts one second after the foxes run onstage. The **Together** layer holds the hug. |
+| 48 s | `encore` | [a high five that knocks both over](rigs/big-high-five.rig.json) starts one second after the foxes run onstage, then [a hug and goodbye](rigs/hug-and-goodbye.rig.json). |
 
 The [glasses](../sheets/kouzy-catches-glasses.png), [duets](../sheets/peek-duets.png) and [landscapes](../sheets/peek-places.png) come from generated sheets. The bay scene uses the original [seated poses](../sheets/together-sitting.png). The project includes the cutouts, so you can import it on its own.
 
@@ -96,6 +96,27 @@ Flash white % is a keyframed tint for artwork, rigs, pictures, maps and text (0 
 **Song**, in the tab Show, takes an `.esptm` from the [ESP32 Macro Tracker](https://github.com/kouzerumatsukite/esp32-macro-tracker) (Export, Project file). You can also drop one on the page. It plays with the same player as the chip, up to ten minutes. Then either this show gets the new song, or a new show begins, with a first small scene to go on from.
 
 The story and all scenes count in **beats of the song**: "Rows in a beat" says how many rows of the tracker that is, usually 4. The timeline shows how loud the song is, and the little meters show its voices, 0 to 15, which rings and flying notes can follow.
+
+**The words act, too.** In a `say` line, words in square brackets say how: `say 28-32 none - [left spaced run] Run!`
+
+| Word | What it does |
+| --- | --- |
+| `left` `center` `right` | where the line stands |
+| `spaced` | its letters move apart |
+| `spread` | they move apart more and more: gl i  d   e |
+| `typed` | says it slowly, letter by letter, and the dots take their time |
+| `quick` | like `typed`, but faster |
+| `swing` | hangs and swings like a sign |
+| `glide` | sails in and out, letter after letter |
+| `run` | runs in from the left, and off to the right |
+| `big` | the big letters |
+| `shake` | shakes every way, up, down and sideways (with a place, a spacing or `typed`) |
+| `quiver` | stands still, but now and then one letter slips by one dot |
+| `wave` `bounce` `tremble` `drop` `slide` `fade` `sink` `pop` `float` `still` | as before |
+
+One move, one place and one kind of spacing go together, and `typed` with any of them. Place and spacing are for lines without a frame (speaker `none`, or `big`).
+
+**A quiet moment.** `hush 42.5-47.7 10%` turns the song down between these beats, or off without a number, and lets it come back. The sounds (`sfx`) stay as loud as they are. `pause 40-52` lets the song wait at beat 40: twelve beats later it goes on from where it was, and the show is that much longer.
 
 **The music goes on from scene to scene.** A scene can bring a song of its own: open it with "Keep it for single scenes" (or choose "Another song" at Music in the tab Scene). It begins with that scene and plays on until another scene brings one, and "The song of the show" starts the first one again. The beats just go on counting. A scene that is not in the story goes on with the music from where you last heard it, also while it loops.
 

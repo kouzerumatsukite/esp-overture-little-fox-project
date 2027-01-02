@@ -63,7 +63,17 @@ int main(int c, char **a) {
   }
 #ifdef MOVIE_TRACK
   const char *roles_file = NULL;                         // host [--movie FILE] --roles FILE VIDEO SOUND PLANES: which pictures of the code did the show use?
+  const char *dots_file = NULL;                          // --dots FILE: how many words of dots were read for each picture of each scene
+  const int far_report = getenv("FAR_REPORT") != NULL;   // tells on stderr how many lines of far dots the chip would fetch for a picture
   if (c > 2 && !strcmp(a[1], "--roles")) { roles_file = a[2]; a += 2; c -= 2; }
+  if (c > 2 && !strcmp(a[1], "--dots")) { dots_file = a[2]; a += 2; c -= 2; }
+  const char *unpacks_file = NULL;                       // --unpacks FILE: the same for squares that were unpacked, with the room of the chip
+  if (c > 2 && !strcmp(a[1], "--unpacks")) { unpacks_file = a[2]; a += 2; c -= 2; }
+  movie_as_chip = unpacks_file != NULL || getenv("AS_CHIP") != NULL;
+  if (dots_file && !(movie_seen_words = calloc(bytes / 4u, 4u))) return 1;
+  if (unpacks_file && !(movie_unpacked_words = calloc(bytes / 4u, 4u))) return 1;
+  uint32_t doubled = 0, not_doubled = 0;
+  uint32_t far_most = 0, far_when = 0, far_pictures = 0, far_any = 0;
 #endif
   const uint32_t bad = movie_open(pack, bytes);
   if (bad) { fprintf(stderr, "movie: %s\n", movie_error(bad)); free(owned_movie); return 1; }
@@ -88,11 +98,36 @@ int main(int c, char **a) {
   Sync s; sync_start(&s); if (bits) quant_start(bits);
   for (int block = 0; block < to * 100.16; ++block) {
     const int32_t song = cues_block((uint32_t)block); if (song >= 0) { player_start(&p, show_song((uint32_t)song), 625000, 13, 100); sync_song(); }
-    player_render(&p, mix, AUDIO_BLOCK); sounds_add(mix, AUDIO_BLOCK); sync_note(&s, &p);
+    if (song_rests) memset(mix, 0, sizeof mix); else player_render(&p, mix, AUDIO_BLOCK);
+    sounds_add(mix, AUDIO_BLOCK); sync_note(&s, &p);
     if (block < from * 100.16) continue;
     for (int i = 0; i < 480; ++i) { const short o = (short)(mix[0][i] >> 12); fwrite(&o, 2, 1, w); }
     if (block & 1) continue;
+#if MOVIE && defined(MOVIE_TRACK)
+    const uint32_t far_before = movie_far_lines;
+#endif
+#if MOVIE_DOUBLE
+    static int big = -1; if (big < 0) big = getenv("DOUBLE") != NULL;   // DOUBLE=1: pictures of 256 x 96, as on a big screen
+    if (big) {
+      const int can = demo_can_double(&s); if (can) ++doubled; else ++not_doubled; if (!can) demo_picture(px, &s);
+      for (uint32_t k = 0; k < 4u; ++k) {
+        static uint16_t out[24][2 * W]; static uint32_t both[2][24 * 2 * W]; static int fields = -1; if (fields < 0) fields = getenv("FIELDS") != NULL;
+        if (can && fields) {                               // FIELDS=1: the same from its even and its odd rows
+          if (!(k & 1u)) for (uint32_t f = 0; f < 2u; ++f) { demo_double(px, &s, k >> 1, f + 1u); memcpy(both[f], px, sizeof both[f]); }
+          for (uint32_t y = 0; y < 24u; ++y) memcpy(px + y * 2u * W, both[y & 1u] + ((k & 1u) * 12u + (y >> 1)) * 2u * W, 2u * W * sizeof *px);
+        } else if (can) demo_double(px, &s, k, 0);
+        for (uint32_t y = 0; y < 24u; ++y) for (uint32_t x = 0; x < 2u * W; ++x) out[y][x] = (uint16_t)rgb888_to565(can ? px[y * 2u * W + x] : px[(k * 24u + y) / 2u * W + x / 2u]);
+        fwrite(out, 1, sizeof out, v);
+      }
+      demo_scroller(rows, &s); fwrite(rows, 1, sizeof rows, v); ++far_pictures; continue;
+    }
+#endif
     demo_picture(px, &s); demo_scroller(rows, &s);
+#if MOVIE && defined(MOVIE_TRACK)
+    const uint32_t fetched = movie_far_lines - far_before; ++far_pictures; far_any += fetched != 0;
+    if (fetched > far_most) { far_most = fetched; far_when = s.ms; }
+    if (far_report && getenv("FAR_REPORT")[0] == '2') fprintf(stderr, "%u %u\n", s.ms, fetched);
+#endif
     if (!bits) {
 #if COLOR_ART
       uint8_t line[W*2];
@@ -130,6 +165,20 @@ int main(int c, char **a) {
     for (uint32_t i = 1; i < MOVIE_ROLE_COUNT; ++i) if (movie_role_used[i]) fprintf(r, "%u\n", i);
     fclose(r);
   }
+  for (uint32_t which = 0; which < 2u; ++which) {
+    const char *const file = which ? unpacks_file : dots_file; uint32_t *const words = which ? movie_unpacked_words : movie_seen_words;
+    if (!file) continue;
+    FILE *r = fopen(file, "w"); if (!r) return 1;
+    for (uint32_t i = 0; i < movie.scenes_many; ++i) {
+      const uint32_t *art = movie_words(movie.scenes[i * 24u + 22u]);
+      for (uint32_t k = 0; k < art[3]; ++k) fprintf(r, "%u %u %u\n", i, k, words[art[2] / 4u + k * 5u]);
+    }
+    fclose(r); free(words);
+  }
+  movie_seen_words = movie_unpacked_words = NULL;
+  if (far_report && doubled) fprintf(stderr, "double: %u pictures, %u not\n", doubled, not_doubled);
+  if (far_report && movie.packed) fprintf(stderr, "squares: %.1f unpacked for a picture\n", (double)movie_unpacked / far_pictures);
+  if (far_report) fprintf(stderr, "far dots: %u of %u pictures fetch some, %.1f lines each, at most %u (at %u ms)\n", far_any, far_pictures, far_any ? (double)movie_far_lines / far_any : 0., far_most, far_when);
 #endif
   free(owned_movie);
 #endif

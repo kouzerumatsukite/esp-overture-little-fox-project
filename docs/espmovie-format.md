@@ -25,7 +25,7 @@ Every numeric field is explicit, little-endian, 32-bit unless identified otherwi
 | 4 | dir_offset | offset to section directory |
 | 5 | dir_count | number of entries |
 | 6 | dir_stride | 24 bytes for v1.0 |
-| 7 | required_features | required runtime capability bits. Bit 0: artwork in colour, see [movies in colour](#movies-in-colour-and-pictures-that-are-left-out). All others zero; an unknown bit refuses the movie |
+| 7 | required_features | required runtime capability bits. Bit 0: artwork in colour, see [movies in colour](#movies-in-colour-and-pictures-that-are-left-out). Bit 1: a section DOTS, see [far pictures](#far-pictures). Bit 2: pictures in packed squares, see [squares](#squares). All others zero; an unknown bit refuses the movie |
 | 8 | optional_features | advisory capability bits; zero in draft v1.0 until the registry is defined |
 | 9 | width | logical picture width, 128 in first player |
 | 10 | height | logical picture height, 48 in first player |
@@ -149,6 +149,40 @@ The player keeps fixed room (`MOVIE_ITEMS` 48 things in a scene, 8 triggers, 16 
 A palette is 256 RGBA8888 words (`0xAARRGGBB`), whatever the picture needs, and a pixel is one byte that chooses one of them. So no pixel can read outside the movie, and the checker does not need to look at them all. The colours of a scene (`FoxArt` palette) are up to 256 words of RGB565, with 1,024 bytes of the file behind their start. A player takes the movies of its own kind: a colour player refuses a movie without the bit, a grey one refuses it with the bit. `COLOR_ART=1 ST_PALETTE=3` makes this artwork, which is what `./build.sh` uses for the ST7735.
 
 **Pictures that are left out.** A role record of four zeros means that the show never uses this picture, these parts or these words. The player then draws nothing for it. A story line that needs such a picture (a face, a letter, an effect) still refuses the movie. `host --roles FILE` writes the roles that a show has used, and `export-movie.mjs --roles FILE` packs only those, what the scenes place by name, and the things of the world if its tiles are seen. Older players refuse such a movie.
+
+## Far pictures
+
+The ESP8266 can look at the first MiB of its flash directly. Behind the player that leaves 782,336 bytes for a movie. What is bigger has a section `DOTS`: the last one in the file, flag *required*, no records, only the dots of scene pictures. Bit 1 of `required_features` says that it is there, so an older player refuses the movie instead of showing it wrongly.
+
+- A picture of a scene (`FoxPic`) whose first word has the highest bit set lies in `DOTS`. The other 31 bits are the place of its first dot, counted from the first word of the section behind its prefix, in dots (one byte each, or half a byte with `halves`).
+- All other sections must end within 782,336 bytes of the start of the file. The whole file may have 1,830,912 bytes. The movie is still one piece in the cache, from 0x041000 on; only its end may lie behind 0x100000.
+- The player reads far dots with `movie_far()` (engine/movie.c) in lines of 128 bytes and keeps the last ones. While no scene changes into another one, the 24 KB picture of that change lends its memory (128 lines in colour, 32 in grey); otherwise there are four lines. In colour the end of that room also holds the 256 colors of the scene, ready to use.
+- `movie.sh` chooses them: the PC plays the show and counts how often the words of every picture are read (`host --dots FILE`), and `export-movie.mjs --dots FILE` moves the pictures that are read least for their size, just as many as it must. A movie that fits stays byte for byte as it was. `FAR_REPORT=1` tells how many lines the chip would fetch.
+
+Peek! with its close-ups: 1146 KB, 390 KB of them in `DOTS`. 504 of 3281 pictures fetch anything, 16 lines on average and 120 at most.
+
+## Squares
+
+Pictures of scenes in colour are cut into squares of 32 x 32 dots, and each square is packed for itself (`studio/squares.mjs`). Any dot can be reached by unpacking one square, so pictures can be turned and mirrored as before. [A race on emulated chips](../workshop/bench/README.md) decided for this way.
+
+- Such a `FoxPic` has the second highest bit set in its first word, never together with the highest. The other bits are the place of a table in the words of its scene: one word for each square, from left to right and top to bottom. 0: nothing to see. Otherwise the upper 12 bits are its bytes (1024: not packed), and the lower 20 the place of its first word in `DOTS`.
+- A packed square is a row of steps until 1024 dots are there. A step begins with a byte: bits 4-6 say how many new dots follow (7: a byte more to add), bits 0-3 how many old ones, less 3 (15: a byte more to add), bit 7 that they are near. After the new dots comes how far back the old ones are, less 1: one byte if near, else two. A byte to add that is 255 is followed by another one.
+- The chip keeps unpacked squares in the memory of the scene change, 22 of them, with the 256 colors of the scene. During a change the old picture takes half of it, as RGB565, and 10 squares have room.
+- Pictures that are drawn all the time would be unpacked again and again. `movie.sh` plays the show with the same room, counts that (`host --unpacks FILE`), and leaves those that cost the most as they are (`studio/quick-pictures.mjs`, `--keep FILE`), 20 KB at a time, until about two squares are unpacked for a picture. `SQUEEZE=1` leaves that out, `SQUARES=0` packs nothing.
+
+Peek!: 1146 KB without squares, 727 KB with all pictures in squares, 806 KB with that mix, which runs as fast as without squares. In grey nothing is packed.
+
+### Twice as fine, for the ILI9341
+
+`DOUBLE=1 TFT=ili9341 ./movie.sh PROJECT` packs the pictures with two dots for each dot of the scene (`fine` = 2; `studio/own-art.py` takes what the project borrows from the Overture out of its big sheets). The ILI9341 player shows such a scene 256 x 96 dots big, one for each dot of the panel. Nothing else of the format changes.
+
+- There is no room for such a picture. It is drawn in strips of 256 x 24, in the canvas that a small picture needs anyway, and a strip is sent while the next one is drawn. It is the idea of the Overture's own strips, but the studio's painter goes through the scene for each of them, so antialiasing, turned pictures and changes of scene work too.
+- It is interlaced: two strips with the even rows, next time two with the odd rows. What stands still looks the same, what moves has teeth at its sides for a moment. `MOVIE_FIELDS=0 TFT=ili9341 ./movie.sh --player` makes the player that draws whole pictures, in four strips.
+- `movie.sh` fills the room that is left: the busiest pictures keep their squares as they are (`export-movie.mjs --plain`), so the chip only has to fetch them.
+- Pictures that are not turned go through `fox_soft_row_()` in `studio/code/fox_art.h`: rows become colors first, in three lines of 264 colors. They take the room of three squares, so 19 stay unpacked, or 7 during a change, where the old scene stays small.
+- A scene that runs code (hooks), or has pictures of the engine or layers other than confetti, is shown the small way, each dot doubled. So are the seconds with big words of the story over them.
+
+Peek! takes 1763 KB of 1788, and 1489 KB with all squares packed. In the emulator it runs at 18 to 37 pictures a second interlaced, 22 on average, and at 11 to 21 in whole pictures, 14 on average; the small one has about 29. The first start, which copies the movie, takes 71 seconds, later ones 12. As the strips go out while the rest is drawn, a quick move can show a small step between two strips.
 
 ## R2 continuation: nested validation
 

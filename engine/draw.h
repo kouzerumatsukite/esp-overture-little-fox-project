@@ -1,6 +1,7 @@
 // What the scenes draw with, and the ways from one scene to the next. Included once, by the scenes of a demo.
 #pragma once
 #include "scenes.h"
+#include "movie.h"
 #define UNUSED __attribute__((unused))
 #if COLOR_ART
 #include "color888.h"
@@ -130,14 +131,35 @@ UNUSED static void flash(DemoPixel *px, int32_t v) { if (v > 0) for (uint32_t i 
 // ---- From one scene to the next --------------------------------------------------------------
 // Both go on moving meanwhile: the old one is drawn first and waits in instruction RAM, one RGB888 pixel or four luma pixels per word.
 static uint32_t old[PICTURE_WORDS] SPARE;
-static inline DemoPixel was(int32_t x, int32_t y) {
-  const uint32_t i = (uint32_t)(y * W + x);
+#if MOVIE                                                 // while nothing changes into something else, the far pictures of a movie may use it
+#define LEND_OLD(yes) ((yes) ? movie_far_room(old, PICTURE_WORDS) : movie_far_room(0, 0))
+#else
+#define LEND_OLD(yes) ((void)0)
+#endif
+#ifndef OLD_HALF                                          // on the chip: one step of 31 may be lost for half a second. The PC stays exact, unless movie_as_chip
+#if MOVIE && COLOR_ART && (defined(__XTENSA__) || defined(MOVIE_TRACK))
+#define OLD_HALF 1
+#else
+#define OLD_HALF 0
+#endif
+#endif
+#if OLD_HALF
+static uint32_t old_half;                                 // it waits in half of the room, as RGB565: the other half is for squares
+#endif
+#if MOVIE_DOUBLE
+extern int strip_big, strip_top, strip_step;
+#endif
+static inline DemoPixel was_at(uint32_t i) {
+#if OLD_HALF
+  if (old_half) return rgb565_to888(old[i >> 1] >> (i & 1u) * 16u & 0xFFFFu);
+#endif
 #if COLOR_ART
   return old[i];
 #else
   return byte_at(old, i);
 #endif
 }
+static inline DemoPixel was(int32_t x, int32_t y) { return was_at((uint32_t)(y * W + x)); }
 enum {NONE, FALL, TILES, IRIS, PAW, RISE, DISSOLVE, MIRRORS, STAR, WIPE, BLEND};
 typedef struct { uint8_t kind, rows; } Change;          // eight rows are a beat
 UNUSED static void change(DemoPixel *px, uint32_t kind, int32_t p, int32_t edge) {   // p: 0 = the old scene, 256 = the new one; WIPE is new left of the edge
@@ -169,7 +191,12 @@ UNUSED static void change(DemoPixel *px, uint32_t kind, int32_t p, int32_t edge)
   const int32_t round = p * p * 78 >> 16, star = p * p * 74 >> 16, zoom = 20 + (p * p >> 5);
   int32_t nx[5], ny[5];
   for (uint32_t k = 0; k < 5u; ++k) { nx[k] = sn(k * 1024u / 5u + (uint32_t)p); ny[k] = cs(k * 1024u / 5u + (uint32_t)p); }
-  for (int32_t y = 0; y < H; ++y) for (int32_t x = 0; x < W; ++x) {
+#if MOVIE_DOUBLE
+  const int32_t first = strip_big ? strip_top / 2 : 0, end = strip_big ? first + 12 * strip_step : H;
+#else
+  const int32_t first = 0, end = H;
+#endif
+  for (int32_t y = first; y < end; ++y) for (int32_t x = 0; x < W; ++x) {
     if ((x & 31) == 0) demo_poll();
     const int32_t dx = x - 64, dy = y - 24;
     int32_t m = 256, shine = 0;                         // how much of the new scene, and light on the edge
@@ -194,6 +221,17 @@ UNUSED static void change(DemoPixel *px, uint32_t kind, int32_t p, int32_t edge)
       case WIPE: m = clip((edge - x) * 40); break;
       default: m = p;
     }
+#if MOVIE_DOUBLE
+    if (strip_big) {
+      const uint32_t row = strip_step == 2 ? (uint32_t)(y - first) : (uint32_t)(y - first) * 2u;
+      for (uint32_t k = 0; k < (strip_step == 2 ? 2u : 4u); ++k) {
+        const uint32_t i = (row + (k >> 1)) * 2u * W + (uint32_t)x * 2u + (k & 1u); DemoPixel *const o = px + i;
+        if (m < 255) { const int32_t a = was_at(i); *o = (DemoPixel)(PIX_MIX(a, *o, m, 256)); }
+        if (shine > 0) *o = (DemoPixel)PIX_ADD(*o, shine);
+      }
+      continue;
+    }
+#endif
     DemoPixel *o = &px[y * W + x];
     if (m < 255) { const int32_t a = was(x, y); *o = (DemoPixel)(
 #if COLOR_ART

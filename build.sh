@@ -16,15 +16,15 @@ if [[ ${COLOR_ART:-0} = 1 && ${TFT:-} = st7735 && $ST_RGBA = 0 && ${PC:-0} != 1 
   default_palette=3
 fi
 export ST_PALETTE="${ST_PALETTE:-$default_palette}"
-if [[ $ST_PALETTE != 0 && ( $ST_PALETTE != [123] || $ST_RGBA != 0 || ( ${TFT:-} != st7735 && ! ( ${PC:-0} = 1 && $ST_PALETTE = 3 ) ) ) ]]; then
-  echo "ST_PALETTE=1, 2 or 3 needs a compiled ST7735 build without ST_RGBA (or PC=1 with ST_PALETTE=3)" >&2; exit 2
+if [[ $ST_PALETTE != 0 && ( $ST_PALETTE != [123] || $ST_RGBA != 0 || ( ${TFT:-} != st7735 && ! ( $ST_PALETTE = 3 && ( ${PC:-0} = 1 || ( ${TFT:-} = ili9341 && ${MOVIE:-0} = 1 && ${ILI_DOUBLE:-1} = 0 ) ) ) ) ) ]]; then
+  echo "ST_PALETTE=1, 2 or 3 needs a compiled ST7735 build without ST_RGBA (or ST_PALETTE=3 with PC=1, or with MOVIE=1 TFT=ili9341 ILI_DOUBLE=0)" >&2; exit 2
 fi
 export COLOR_ART="${COLOR_ART:-$((ST_RGBA || ST_PALETTE))}"
 if [[ $ST_PALETTE != 0 && $COLOR_ART != 1 ]]; then echo "ST_PALETTE requires COLOR_ART=1" >&2; exit 2; fi
 if [[ $ST_RGBA = 1 && $COLOR_ART != 1 ]]; then echo "ST_RGBA requires COLOR_ART=1" >&2; exit 2; fi
 [[ "$COLOR_ART" = 0 || "$COLOR_ART" = 1 ]] || { echo "COLOR_ART must be 0 or 1" >&2; exit 2; }
 if [ "$COLOR_ART" = 1 ]; then
-  [[ "${MOVIE:-0}" = 0 || $ST_PALETTE = 3 ]] || { echo "A movie in colour needs TFT=st7735, or PC=1 ST_PALETTE=3" >&2; exit 2; }
+  [[ "${MOVIE:-0}" = 0 || $ST_PALETTE = 3 ]] || { echo "A movie in colour needs TFT=st7735, ST_PALETTE=3 with PC=1, or TFT=ili9341 ILI_DOUBLE=0 ST_PALETTE=3" >&2; exit 2; }
   [[ "${PC:-0}" = 1 || "${TFT:-}" = st7735 || "${TFT:-}" = ili9341 ]] || { echo "COLOR_ART=1 needs PC=1 or a TFT" >&2; exit 2; }
   export TFT_COLOR=1
 fi
@@ -113,6 +113,7 @@ bilinear="${BILINEAR:-0}"; aa="${AA:-0}"; tft_filter="${TFT_FILTER:-0}"
   echo "BILINEAR=0|1 AA=0|2 TFT_FILTER=0|1" >&2; exit 2;
 }
 [[ "${ST_FULLSCREEN:-0}" =~ ^[01]$ && "${ST_INTERLACE:-0}" =~ ^[01]$ ]] || { echo "ST_FULLSCREEN and ST_INTERLACE must be 0 or 1" >&2; exit 2; }
+[[ "${MOVIE_FIELDS:-1}" =~ ^[01]$ ]] || { echo "MOVIE_FIELDS must be 0 or 1" >&2; exit 2; }
 [[ "${ILI_INTERLACE:-0}" =~ ^[01]$ ]] || { echo "ILI_INTERLACE must be 0 or 1" >&2; exit 2; }
 [[ "${ST_CLASSIC:-0}" =~ ^[01]$ ]] || { echo "ST_CLASSIC must be 0 or 1" >&2; exit 2; }
 [[ "${ST_BATCH_STRIPS:-1}" =~ ^[01]$ && "${ST_FAST_SPANS:-1}" =~ ^[01]$ ]] || { echo "ST_BATCH_STRIPS and ST_FAST_SPANS must be 0 or 1" >&2; exit 2; }
@@ -135,7 +136,7 @@ hot_audio="${HOT_AUDIO_POLL:-$((stage && art_cache==256))}"
   echo "BAYER_RAM/PDM_HOT_CACHE must be 0 or 1; HOT_AUDIO_POLL must be 0, 1 or 2" >&2; exit 2;
 }
 [[ "$art_cache" != 512 || "$hot_audio" = 0 ]] || { echo "512-byte stage lines leave insufficient IRAM for HOT_AUDIO_POLL" >&2; exit 2; }
-filters=(-DILI_LEGACY_FIELDS="$legacy_fields" -DST_WORD_SPANS="${ST_WORD_SPANS:-2}" -DST_BATCH_STRIPS="${ST_BATCH_STRIPS:-1}" -DST_FAST_SPANS="${ST_FAST_SPANS:-1}" -DST_CLASSIC="${ST_CLASSIC:-0}" -DILI_INTERLACE="${ILI_INTERLACE:-0}" -DST_FULLSCREEN="${ST_FULLSCREEN:-0}" -DST_INTERLACE="${ST_INTERLACE:-0}" -DST_VIEW_X="${ST_VIEW_X:-34}" -DHOT_AUDIO_POLL="$hot_audio" -DART_CACHE_BYTES="$art_cache" -DART_BATCH_READ="${ART_BATCH_READ:-1}" -DBAYER_RAM="${BAYER_RAM:-1}" -DPDM_HOT_CACHE="${PDM_HOT_CACHE:-0}" -DILI_FAST_SPANS="$ili_spans" -DILI_PAIR_SPANS="$ili_pair" -DILI_WRAP_SPANS="$ili_wrap" -DILI_BATCH_STRIPS="$ili_batch" -DILI_STAGE="$stage" -DINTERLACE="$interlace" -DILI_EXTENDED="$extended" -DILI_FULLSCREEN="$fullscreen" -DILI_VIEW_X="${ILI_VIEW_X:-32}" -DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
+filters=(-DMOVIE_FIELDS="${MOVIE_FIELDS:-1}" -DILI_LEGACY_FIELDS="$legacy_fields" -DST_WORD_SPANS="${ST_WORD_SPANS:-2}" -DST_BATCH_STRIPS="${ST_BATCH_STRIPS:-1}" -DST_FAST_SPANS="${ST_FAST_SPANS:-1}" -DST_CLASSIC="${ST_CLASSIC:-0}" -DILI_INTERLACE="${ILI_INTERLACE:-0}" -DST_FULLSCREEN="${ST_FULLSCREEN:-0}" -DST_INTERLACE="${ST_INTERLACE:-0}" -DST_VIEW_X="${ST_VIEW_X:-34}" -DHOT_AUDIO_POLL="$hot_audio" -DART_CACHE_BYTES="$art_cache" -DART_BATCH_READ="${ART_BATCH_READ:-1}" -DBAYER_RAM="${BAYER_RAM:-1}" -DPDM_HOT_CACHE="${PDM_HOT_CACHE:-0}" -DILI_FAST_SPANS="$ili_spans" -DILI_PAIR_SPANS="$ili_pair" -DILI_WRAP_SPANS="$ili_wrap" -DILI_BATCH_STRIPS="$ili_batch" -DILI_STAGE="$stage" -DINTERLACE="$interlace" -DILI_EXTENDED="$extended" -DILI_FULLSCREEN="$fullscreen" -DILI_VIEW_X="${ILI_VIEW_X:-32}" -DST_PALETTE="$ART_PALETTE" -DST_RGBA="$ST_RGBA" -DSERIAL_CONTROL="$serial" -DDOUBLE_ART="$DOUBLE_ART" -DBILINEAR="$bilinear" -DAA="$aa" -DTFT_FILTER="$tft_filter" -DCOLOR_ART="$COLOR_ART")
 if [ "${PC:-0}" = 1 ]; then
   gcc -O2 -g -Wall -Wextra "${filters[@]}" ${SANITIZE:+-fsanitize=address,undefined} -I"$demo" -I"$engine" -I"$src" -I"$out" -DMOVIE="$movie" -DMOVIE_TRACK -o "$out/host" "$engine"/{host,sync,quant,sounds,show}.c -I"$here/studio/code" "$demo/scenes.c" "${content[@]}" "$src"/{player,font}.c
   exit
@@ -159,7 +160,7 @@ if [ "$cache" = 1 ]; then
 fi
 flags=(-O2 -std=gnu11 -Wall -Wextra -mlongcalls -mtext-section-literals -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns
   -ffunction-sections -fdata-sections -I"$demo" -I"$engine" -I"$src" -I"$out" -I"$here/studio/code"
-  -DMOVIE="$movie" -DCACHE_MOVIE="$cache" -DFS_MOVIE="$fs_movie" -DMOVIE_COPY="$movie_copy" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
+  -DMOVIE="$movie" -DCACHE_MOVIE="$cache" -DFS_MOVIE="$fs_movie" -DMOVIE_COPY="$movie_copy" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" ${AUDIO_BUFFERS:+-DBUFFERS="${AUDIO_BUFFERS}u"} -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
 if [ "$fs_movie" = 1 ]; then
   [ "$movie_copy" = 0 ] || flags+=(-DTLFS_DEVICE_PATH='"/show"')     # one folder, one show
   flags+=(-I"$here/loader" -DLFS_READONLY -DLFS_NO_MALLOC -DLFS_NO_DEBUG -DLFS_NO_WARN -DLFS_NO_ERROR -DLFS_NO_ASSERT)
@@ -168,7 +169,7 @@ objects=()
 for f in "$src"/{boot,audio,encode}.c ${panel[@]+"${panel[@]}"} "$src"/{font,player}.c "$engine"/{main,sync}.c "${looks[@]}" "$engine"/{sounds,show}.c "$demo/scenes.c" "${content[@]}"; do
   o="$out/$(basename "$f" .c).o"
   extra=()
-  case "$f" in "$here"/loader/*) extra=(-Os);; esac
+  case "$f" in "$here"/loader/*|"$engine"/tlfs-*|"$src"/esptb.c) extra=(-Os);; esac
   "$cc" "${flags[@]}" "${extra[@]}" -c "$f" -o "$o"; objects+=("$o"); done
 # The player's memory map, and the instruction RAM that is left over for whole words.
 sed 's/^  \.irom0\.text/  .spare (NOLOAD) : ALIGN(4) { *(.spare) } >iram : bss\n&/; s/\*(\.irom\.text\.data)/*(.irom.text.data .irom.text.data.*)/' "$src/player.ld" > "$out/demo.ld"

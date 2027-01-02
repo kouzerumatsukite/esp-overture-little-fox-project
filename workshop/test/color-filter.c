@@ -54,7 +54,7 @@ int main(void) {
   const FoxPic pic = {0,1,1,0,0};
   uint32_t pixels[8*8+1] = {0};
   pixels[64] = 0xa5;
-  FoxPen_ pen = {&art,pixels,8,0,8};
+  FoxPen_ pen = {&art,pixels,8,0,8,1,1};
   const int64_t matrix[] = {65536,0,0,65536,4*65536+32768,4*65536};
   fox_blit_(&pen,&pic,matrix,255,0,0);
   assert(pixels[36] == rgb888_pack(95,0,0) && pixels[37] == pixels[36]);
