@@ -13,8 +13,9 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; movies="${MOVIES_DIR:-$here/build/movies}"; screen="${TFT-st7735}"
 # The players in colour smooth their pictures (AA=0 ./movie.sh --player: not). The show is packed the same way for all of them.
-case "$screen" in st7735) look=(COLOR_ART=1 ST_PALETTE=3); chip=(COLOR_ART=1 TFT=st7735 AA="${AA-2}"); sub=/palette-rgba;;
-  ili9341) look=(COLOR_ART=1 ST_PALETTE=3); chip=(COLOR_ART=1 ST_PALETTE=3 TFT=ili9341 ILI_DOUBLE=0 AA="${AA-2}"); sub=/palette-rgba;; "") look=(COLOR_ART=0 ST_PALETTE=0); chip=(TFT=); sub=;;
+squares=--squares; [ "${SQUARES:-1}" = 1 ] || squares=            # SQUARES=0: for a player that does not know them yet
+case "$screen" in st7735) look=(COLOR_ART=1 ST_PALETTE=3); chip=(AUDIO_BUFFERS=7 COLOR_ART=1 TFT=st7735 AA="${AA-2}"); sub=/palette-rgba;;
+  ili9341) look=(COLOR_ART=1 ST_PALETTE=3); chip=(AUDIO_BUFFERS=7 COLOR_ART=1 ST_PALETTE=3 TFT=ili9341 ILI_DOUBLE=0 AA="${AA-2}"); sub=/palette-rgba;; "") look=(COLOR_ART=0 ST_PALETTE=0); chip=(TFT=); sub=; squares=;;
   *) echo "movie.sh: TFT is st7735 or ili9341, or empty for the SSD1306" >&2; exit 2;; esac
 [ $# = 1 ] || { sed -n '2,8p' "$0" | cut -c3- >&2; exit 2; }
 work="$movies/.work${sub:-/grey}"; mkdir -p "$work"
@@ -34,7 +35,17 @@ env "${look[@]}" TFT= PC=1 MOVIE=1 OUT_DIR="$work/pc" "$here/build.sh" "$project
 out="$work/pc$sub/overture"; host="$out/host"
 played() { "$host" "$@" >(sha256sum >"$work/picture.sum") >(sha256sum >"$work/sound.sum") 0; wait; sleep .2; cat "$work/picture.sum" "$work/sound.sum"; }
 whole="$(played --roles "$work/roles" --dots "$work/dots")"
-node "$here/studio/export-movie.mjs" "$out" --roles "$work/roles" --dots "$work/dots" --out "$to/$name.tlfsmovie" >/dev/null
+packed() { node "$here/studio/export-movie.mjs" "$out" --roles "$work/roles" --dots "$work/dots" $squares $([ ! -s "$work/keep" ] || echo --keep "$work/keep") --out "$to/$name.tlfsmovie" >/dev/null; }
+rm -f "$work/keep"; packed
+# In colour the pictures are packed in squares, and the chip has room for 22 unpacked ones. Those that are drawn all the time would be unpacked again and
+# again: 20 KB at a time, they stay as they are, until two squares or less are unpacked for a picture of the show. SQUEEZE=1: not, for the smallest movie.
+if [ -n "$squares" ] && [ "${SQUEEZE:-0}" != 1 ]; then for _ in 1 2 3 4 5 6 7 8; do
+  many="$(FAR_REPORT=1 "$host" --movie "$to/$name.tlfsmovie" --unpacks "$work/unpacks" /dev/null /dev/null 0 2>&1 | sed -n 's/^squares: \([0-9]*\).*/\1/p')"
+  [ "${many:-0}" -gt 2 ] || break
+  cp "$work/keep" "$work/kept-before" 2>/dev/null || : >"$work/kept-before"
+  node "$here/studio/quick-pictures.mjs" "$out" "$work/unpacks" "$work/keep" 20 >/dev/null
+  packed 2>/dev/null || { cp "$work/kept-before" "$work/keep"; packed; break; }      # no more room where the chip can look directly
+done; fi
 "$host" --check "$to/$name.tlfsmovie" >/dev/null || { "$host" --check "$to/$name.tlfsmovie" >&2; exit 1; }
 [ "$(played --movie "$to/$name.tlfsmovie")" = "$whole" ] || { echo "movie.sh: the small movie does not look like the whole one" >&2; exit 1; }
 rm -rf "$to/show"; node "$here/loader/tools/split-movie.mjs" "$to/$name.tlfsmovie" "$to/show" >/dev/null

@@ -57,7 +57,19 @@ const uint32_t *movie_colors(const uint32_t *palette) {
   colors_of = palette; return colors;
 }
 #endif
+#if COLOR_ART
+static uint32_t square_slots, square_turn, *square_room;
+static void squares_forget(void);
+#endif
 void movie_far_room(uint32_t *room, uint32_t words) {
+#if COLOR_ART
+  if (movie.packed) {                                      // squares and colors, and nothing else
+    if (room == square_room) return;
+    colors = words >= 256u ? room + words - 256u : 0; colors_of = 0; square_room = room; square_slots = 0;
+    if (colors) for (uint32_t left = words - 256u; left >= 257u; left -= 257u) room[square_slots++ * 257u] = 0;
+    squares_forget(); return;
+  }
+#endif
   uint32_t many = FAR_OWN;                                 // a power of two: the chip cannot divide
   if (!room || words < FAR_OWN * FAR_LINE) room = far_own; else while (many * 2u * FAR_LINE <= words) many *= 2u;
   if (far_lines == room && far_mask == many - 1u) return;
@@ -67,7 +79,7 @@ void movie_far_room(uint32_t *room, uint32_t words) {
   far_lines = room; far_mask = many - 1u; for (uint32_t i = 0; i < many; ++i) room[i * FAR_LINE] = 0;
 }
 #ifdef MOVIE_TRACK
-uint32_t *movie_seen_words, movie_far_lines;
+uint32_t *movie_seen_words, movie_far_lines, movie_unpacked, *movie_unpacked_words, movie_as_chip; const uint32_t *movie_now;
 static uint32_t far_bytes;                                 // the movie lies in memory on the PC, but the lines are those of the chip
 static int far_fetch(uint32_t at, uint32_t *to) {
   const uint32_t off = at - TLFS_LAYOUT_DATA_START, n = off < far_bytes ? far_bytes - off : 0;
@@ -100,8 +112,77 @@ void movie_far_room(uint32_t *room, uint32_t words) { (void)room; (void)words; }
 const uint32_t *movie_colors(const uint32_t *palette) { (void)palette; return 0; }
 #endif
 #endif
-uint32_t movie_far(uint32_t word) { return far_at(movie.far + word * 4u); }
+
+// ---- Pictures in squares ----
+#if MOVIE_SQUARES_TOO
+static uint32_t square_in[256], square_dots[256], square_held;   // ordinary memory to unpack in, and the square that is still in it
+static const uint32_t *square_table; static uint32_t square_shift, square_wide, square_mask;
+typedef struct { uint32_t piece; const uint32_t *dots; } Square;
+static Square square_a, square_b;                          // the last two: rows of a picture often alternate between them
+static void squares_forget(void) { square_a = square_b = (Square){MOVIE_NONE, 0}; square_held = square_turn = 0; }
+uint32_t movie_squares(const uint32_t *table, uint32_t w) {
+  if (table != square_table || square_a.piece == MOVIE_NONE) {
+    square_table = table; square_shift = 3; while (4u << square_shift < w) ++square_shift;
+    square_wide = (w + 31u) >> 5; square_mask = (1u << square_shift) - 1u; square_a = square_b = (Square){MOVIE_NONE, 0};
+  }
+  return 4u << square_shift;
+}
+// What studio/squares.mjs says. Stops at the end of either side: a movie that was damaged shows a wrong picture, and nothing else happens
+static __attribute__((noinline)) void square_unpack(const uint8_t *s, const uint8_t *end, uint8_t *d) {
+  uint8_t *const from = d, *const full = d + 1024;
+  while (s < end) {
+    const uint32_t t = *s++; uint32_t n = t >> 4 & 7u, b;
+    if (n == 7u) do { if (s >= end) return; b = *s++; n += b; } while (b == 255u);
+    if (n > (uint32_t)(full - d) || n > (uint32_t)(end - s)) return;
+    while (n--) *d++ = *s++;
+    if (d == full || end - s < 2 - (int)(t >> 7)) return;
+    uint32_t back = *s++ + 1u; if (!(t & 128u)) back += (uint32_t)*s++ << 8;
+    n = (t & 15u) + 3u; if (n == 18u) do { if (s >= end) return; b = *s++; n += b; } while (b == 255u);
+    if (back > (uint32_t)(d - from) || n > (uint32_t)(full - d)) return;
+    const uint8_t *old = d - back; while (n--) *d++ = *old++;
+  }
+}
+static __attribute__((noinline)) const uint32_t *square_find(uint32_t piece) {
+  const uint32_t t = square_table[piece], where = (t & 0xFFFFFu) + 1u, n = t >> 20; if (!n) return 0;
+  for (uint32_t i = 0; i < square_slots; ++i) if (square_room[i * 257u] == where) return square_room + i * 257u + 1u;
+  if (square_held != where) {
+    uint32_t *const in = n >= 1024u ? square_dots : square_in; const uint32_t off = movie.far + (where - 1u) * 4u;
+    square_held = 0;
+#ifdef MOVIE_TRACK
+    memcpy(in, (const uint8_t *)movie.base + off, (n + 3u) & ~3u); ++movie_unpacked; if (movie_unpacked_words) ++movie_unpacked_words[movie_now - movie.base];
+#else
+    if (flash_read(TLFS_LAYOUT_DATA_START + off, in, (n + 3u) & ~3u)) return 0;
+#endif
+    if (n < 1024u) square_unpack((const uint8_t *)in, (const uint8_t *)in + n, (uint8_t *)square_dots);
+    square_held = where;
+    if (!square_slots) square_a = square_b = (Square){MOVIE_NONE, 0};   // there is only this one
+  }
+  if (!square_slots) return square_dots;
+  uint32_t *const l = square_room + square_turn * 257u; if (++square_turn >= square_slots) square_turn = 0;
+  if (square_b.dots == l + 1) square_b.piece = MOVIE_NONE;
+  if (square_a.dots == l + 1) square_a.piece = MOVIE_NONE;
+  l[0] = where; for (uint32_t i = 0; i < 256u; ++i) ((volatile uint32_t *)l)[1u + i] = square_dots[i];
+  return l + 1;
+}
+static inline uint32_t square_word(uint32_t word) {
+  const uint32_t y = word >> square_shift, x = word & square_mask, piece = (y >> 5) * square_wide + (x >> 3);
+  if (piece != square_a.piece) {
+    const Square a = square_a;
+    if (piece == square_b.piece) square_a = square_b;
+    else { const uint32_t *const dots = square_find(piece); const int gone = square_a.piece == MOVIE_NONE; square_a = (Square){piece, dots}; square_b = gone ? (Square){MOVIE_NONE, 0} : a; return dots ? dots[(y & 31u) << 3 | (x & 7u)] : 0; }
+    square_b = a;
+  }
+  return square_a.dots ? square_a.dots[(y & 31u) << 3 | (x & 7u)] : 0;
+}
+#else
+static inline uint32_t square_word(uint32_t word) { (void)word; return 0; }
+uint32_t movie_squares(const uint32_t *table, uint32_t w) { (void)table; return w; }
+#endif
+uint32_t movie_far(uint32_t how, uint32_t word) { return how == 1u ? square_word(word) : far_at(movie.far + word * 4u); }
+#pragma GCC push_options                                  // it runs once: small, not fast. The program space of the chip is nearly full
+#pragma GCC optimize("Os")
 #include "movie-validate.h"
+#pragma GCC pop_options
 uint32_t movie_fail_line;
 
 // The active music and the SFX bank are independent. The only music selection
@@ -144,7 +225,7 @@ uint32_t movie_open(const uint32_t *w, uint32_t bytes) {
   if (code) return code;
   // ---- All is well: point everything at it. Every offset below was checked. ----
   const uint32_t *q = w + (L.wrld.table >> 2), *t = w + (L.time.table >> 2), *s = w + (L.stry.table >> 2), *m = w + (L.meta.table >> 2);
-  movie.base = w; movie.bytes = bytes; movie.far = L.dots.payload;
+  movie.base = w; movie.bytes = bytes; movie.far = L.dots.payload; movie.packed = (w[7] & MOVIE_FEATURE_SQUARES) != 0;
 #ifdef MOVIE_TRACK
   far_bytes = bytes;
 #endif

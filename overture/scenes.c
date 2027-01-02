@@ -1795,6 +1795,21 @@ static void change_scene(DemoPixel *px, const Sync *s, int32_t b, uint32_t was_,
 #endif
 #endif
   REQUIRE_CANVAS();
+#if OLD_HALF
+#ifdef MOVIE_TRACK
+  if (movie.packed && movie_as_chip) {
+#else
+  if (movie.packed) {
+#endif
+                                     // pictures in squares need room on both sides of the change
+    LEND_OLD(1); scene(px, s, b, was_);
+    movie_far_room(old + PICTURE_WORDS / 2u, PICTURE_WORDS / 2u);
+    const uint32_t *const from = (const uint32_t *)(void *)px;
+    for (uint32_t i = 0; i < PICTURE_WORDS; i += 2u) { const uint32_t x = i % W, y = i / W; old[i >> 1] = rgb888_bayer565(from[i], x, y) | rgb888_bayer565(from[i + 1u], x + 1u, y) << 16; if (!x) demo_poll(); }
+    scene(px, s, b, part); old_half = 1; change(px, kind, p, 0); old_half = 0;
+    return;
+  }
+#endif
   LEND_OLD(0);
 #if COLOR_ART
   // Recompute both sides for this phase, so a cut never mixes two phases.

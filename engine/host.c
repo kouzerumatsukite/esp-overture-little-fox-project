@@ -67,7 +67,11 @@ int main(int c, char **a) {
   const int far_report = getenv("FAR_REPORT") != NULL;   // tells on stderr how many lines of far dots the chip would fetch for a picture
   if (c > 2 && !strcmp(a[1], "--roles")) { roles_file = a[2]; a += 2; c -= 2; }
   if (c > 2 && !strcmp(a[1], "--dots")) { dots_file = a[2]; a += 2; c -= 2; }
+  const char *unpacks_file = NULL;                       // --unpacks FILE: the same for squares that were unpacked, with the room of the chip
+  if (c > 2 && !strcmp(a[1], "--unpacks")) { unpacks_file = a[2]; a += 2; c -= 2; }
+  movie_as_chip = unpacks_file != NULL || getenv("AS_CHIP") != NULL;
   if (dots_file && !(movie_seen_words = calloc(bytes / 4u, 4u))) return 1;
+  if (unpacks_file && !(movie_unpacked_words = calloc(bytes / 4u, 4u))) return 1;
   uint32_t far_most = 0, far_when = 0, far_pictures = 0, far_any = 0;
 #endif
   const uint32_t bad = movie_open(pack, bytes);
@@ -144,14 +148,18 @@ int main(int c, char **a) {
     for (uint32_t i = 1; i < MOVIE_ROLE_COUNT; ++i) if (movie_role_used[i]) fprintf(r, "%u\n", i);
     fclose(r);
   }
-  if (dots_file) {
-    FILE *r = fopen(dots_file, "w"); if (!r) return 1;
+  for (uint32_t which = 0; which < 2u; ++which) {
+    const char *const file = which ? unpacks_file : dots_file; uint32_t *const words = which ? movie_unpacked_words : movie_seen_words;
+    if (!file) continue;
+    FILE *r = fopen(file, "w"); if (!r) return 1;
     for (uint32_t i = 0; i < movie.scenes_many; ++i) {
       const uint32_t *art = movie_words(movie.scenes[i * 24u + 22u]);
-      for (uint32_t k = 0; k < art[3]; ++k) fprintf(r, "%u %u %u\n", i, k, movie_seen_words[art[2] / 4u + k * 5u]);
+      for (uint32_t k = 0; k < art[3]; ++k) fprintf(r, "%u %u %u\n", i, k, words[art[2] / 4u + k * 5u]);
     }
-    fclose(r); free(movie_seen_words); movie_seen_words = NULL;
+    fclose(r); free(words);
   }
+  movie_seen_words = movie_unpacked_words = NULL;
+  if (far_report && movie.packed) fprintf(stderr, "squares: %.1f unpacked for a picture\n", (double)movie_unpacked / far_pictures);
   if (far_report) fprintf(stderr, "far dots: %u of %u pictures fetch some, %.1f lines each, at most %u (at %u ms)\n", far_any, far_pictures, far_any ? (double)movie_far_lines / far_any : 0., far_most, far_when);
 #endif
   free(owned_movie);

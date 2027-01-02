@@ -18,7 +18,13 @@ void demo_layer(DemoPixel *px, const FoxSprite *q);
 const Art *show_art(int32_t what);                       // a picture of the scene that is drawn now
 #define FOX_DEMO(px, q) do { if ((q)->kind == FOX_ART) demo_art(px, show_art((q)->what), q); else demo_layer(px, q); } while (0)
 #if MOVIE
-#define FOX_FAR(word) movie_far(word)
+#define FOX_FAR(how, word) movie_far(how, word)
+#define FOX_SQUARES(art, pic) (MOVIE_NOW(pic), movie_squares((art)->pixels + ((pic)->at & ~FOX_SQUARE_AT), (pic)->w))
+#ifdef MOVIE_TRACK
+#define MOVIE_NOW(pic) ((void)(movie_now = (const uint32_t *)(const void *)(pic)))
+#else
+#define MOVIE_NOW(pic) ((void)0)
+#endif
 #if COLOR_ART
 #define FOX_PALETTE(palette) movie_colors((const uint32_t *)(const void *)(palette))
 #endif

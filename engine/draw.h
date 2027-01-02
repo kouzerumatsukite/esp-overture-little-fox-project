@@ -135,8 +135,21 @@ static uint32_t old[PICTURE_WORDS] SPARE;
 #else
 #define LEND_OLD(yes) ((void)0)
 #endif
+#ifndef OLD_HALF                                          // on the chip: one step of 31 may be lost for half a second. The PC stays exact, unless movie_as_chip
+#if MOVIE && COLOR_ART && (defined(__XTENSA__) || defined(MOVIE_TRACK))
+#define OLD_HALF 1
+#else
+#define OLD_HALF 0
+#endif
+#endif
+#if OLD_HALF
+static uint32_t old_half;                                 // it waits in half of the room, as RGB565: the other half is for squares
+#endif
 static inline DemoPixel was(int32_t x, int32_t y) {
   const uint32_t i = (uint32_t)(y * W + x);
+#if OLD_HALF
+  if (old_half) return rgb565_to888(old[i >> 1] >> (i & 1u) * 16u & 0xFFFFu);
+#endif
 #if COLOR_ART
   return old[i];
 #else

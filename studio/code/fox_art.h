@@ -37,18 +37,23 @@ typedef struct {
 } FoxArt;
 
 // Optional: pictures whose dots lie somewhere else, for example in the part of the flash that an ESP8266 cannot look at directly. Their `at`
-// has the highest bit, and uint32_t FOX_FAR(uint32_t word) gives the words of that other place. Define it before this file is included.
+// has the highest bit, and uint32_t FOX_FAR(uint32_t how, uint32_t word) gives the words of that other place, with how = 2. Define it before this file
+// is included. A picture with the second highest bit lies in packed squares: uint32_t FOX_SQUARES(const FoxArt *art, const FoxPic *pic) makes it the one
+// that FOX_FAR reads from with how = 1, and gives the length of a row, which is a power of two then.
 #define FOX_FAR_AT 0x80000000u
+#define FOX_SQUARE_AT 0x40000000u
 #ifndef FOX_SEEN
 #define FOX_SEEN(art, pic) ((void)0)                       // called for every word of dots that is read: a program on the PC can count them
 #endif
 #ifdef FOX_FAR
-#define FOX_IS_FAR(p) ((p)->at >> 31)
-#define FOX_AT(p) ((p)->at & ~FOX_FAR_AT)
-#define FOX_DOTS(px, far, word) ((far) ? FOX_FAR(word) : (px)[word])
+#define FOX_IS_FAR(p) ((p)->at >> 30)
+#define FOX_AT(p) (FOX_IS_FAR(p) == 1u ? 0u : (p)->at & ~FOX_FAR_AT)
+#define FOX_ROW_OF(art, p) (FOX_IS_FAR(p) == 1u ? FOX_SQUARES(art, p) : (uint32_t)(p)->w)
+#define FOX_DOTS(px, far, word) ((far) ? FOX_FAR(far, word) : (px)[word])
 #else
 #define FOX_IS_FAR(p) 0u
 #define FOX_AT(p) ((p)->at)
+#define FOX_ROW_OF(art, p) ((uint32_t)(p)->w)
 #define FOX_DOTS(px, far, word) ((void)(far), (px)[word])
 #endif
 // Optional, in colour: const uint32_t *FOX_PALETTE(const fox_u16 *palette) gives its 256 colors as 0xRRGGBB in quick memory, or 0
@@ -94,7 +99,7 @@ typedef struct { uint32_t a, r, g, b; } FoxFilter_;
 static inline void fox_tap_(const FoxPen_ *pen, const FoxPic *p, const FoxCut_ *cut, uint8_t white, FoxFilter_ *s, int32_t u, int32_t v, uint32_t w) {
   if (!w || u < 0 || v < 0 || u >= (int32_t)p->w || v >= (int32_t)p->h) return;
   if (cut) { const int32_t row = (v * 256 - cut->top) / cut->high; if (row > cut->row || (row == cut->row && u >= cut->stop)) return; }
-  const uint32_t i = FOX_AT(p) + (uint32_t)v * p->w + (uint32_t)u, far = FOX_IS_FAR(p); const FoxArt *a = pen->a; FOX_SEEN(a, p);
+  const FoxArt *a = pen->a; const uint32_t i = FOX_AT(p) + (uint32_t)v * FOX_ROW_OF(a, p) + (uint32_t)u, far = FOX_IS_FAR(p); FOX_SEEN(a, p);
   uint32_t c = a->halves ? FOX_DOTS(a->pixels, far, i >> 3) >> ((i & 7u) * 4u) & 15u : FOX_DOTS(a->pixels, far, i >> 2) >> ((i & 3u) * 8u) & 255u;
   if (!c) return;
   s->a += w;
@@ -231,7 +236,7 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
   const int64_t dx = l * 65536 + 32768 - m[4], dy = t * 65536 + 32768 - m[5];
   int64_t U = ((du * dx + eu * dy) >> 16) + (int64_t)p->ox * 65536, V = ((dv * dx + ev * dy) >> 16) + (int64_t)p->oy * 65536;
   const uint32_t w = (uint32_t)p->w << 16, h = (uint32_t)p->h << 16; const uint32_t *px = g->a->pixels; const fox_u16 *pal = g->a->palette; const uint32_t halves = g->a->halves;
-  const uint32_t base = FOX_AT(p), far = FOX_IS_FAR(p); uint32_t have = UINT32_MAX, four = 0;
+  const uint32_t base = FOX_AT(p), far = FOX_IS_FAR(p), wide = FOX_ROW_OF(g->a, p); uint32_t have = UINT32_MAX, four = 0;
 #if COLOR_ART
   const uint32_t *const ready = pal ? FOX_PALETTE(pal) : 0;
 #if AA || SERIAL_CONTROL
@@ -250,7 +255,7 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
 #if COLOR_ART
     uint32_t *rgb = (uint32_t *)g->to + at;
 #if AA || SERIAL_CONTROL
-    if (soft) { (ready && !white && alpha >= 255 ? fox_soft_plain_ : fox_soft_any_)(&s, rgb, n, base, p->w, w, h, u, v, steps); continue; }
+    if (soft) { (ready && !white && alpha >= 255 ? fox_soft_plain_ : fox_soft_any_)(&s, rgb, n, base, wide, w, h, u, v, steps); continue; }
 #endif
     for (; n; n--, u += du, v += dv, rgb++) {
 #else
@@ -288,7 +293,7 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
       }
 #endif
       if ((uint32_t)u >= w || (uint32_t)v >= h) continue;
-      const uint32_t i = base + (uint32_t)(v >> 16) * p->w + (uint32_t)(u >> 16);
+      const uint32_t i = base + (uint32_t)(v >> 16) * wide + (uint32_t)(u >> 16);
       uint32_t c;
       if (halves) { if (i >> 3 != have) { have = i >> 3; four = FOX_DOTS(px, far, have); FOX_SEEN(g->a, p); } c = four >> ((i & 7) * 4) & 15u; if (!c) continue; c = (c - 1u) * 18u + ((c - 1u) >> 2); }
       else { if (i >> 2 != have) { have = i >> 2; four = FOX_DOTS(px, far, have); FOX_SEEN(g->a, p); } c = four >> ((i & 3) * 8) & 255u; if (!c) continue; }

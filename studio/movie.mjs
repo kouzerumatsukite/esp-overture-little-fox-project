@@ -13,6 +13,8 @@ export const tagWord = t => (t.charCodeAt(0) | t.charCodeAt(1) << 8 | t.charCode
 export const FEATURE_RGBA = 1;                           // required_features, bit 0: pictures and parts have RGBA8888 palettes, one byte a dot
 export const FEATURE_FAR = 2;                            // bit 1: a section DOTS, the last one, with pictures that may lie where the chip cannot look directly
 export const FAR_AT = 0x80000000;                        // such a picture counts its dots from the first word of DOTS
+export const FEATURE_SQUARES = 4;                        // bit 2: pictures in packed squares, in DOTS too. Their `at`: where the words for the squares begin
+export const SQUARE_AT = 0x40000000;
 export const ROLE_NONE = 0, ROLE_ART = 1, ROLE_PART = 2, ROLE_WORDS = 3;
 
 const TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1; t[n] = c >>> 0; } return t; })();

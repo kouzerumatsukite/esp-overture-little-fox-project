@@ -25,7 +25,7 @@ Every numeric field is explicit, little-endian, 32-bit unless identified otherwi
 | 4 | dir_offset | offset to section directory |
 | 5 | dir_count | number of entries |
 | 6 | dir_stride | 24 bytes for v1.0 |
-| 7 | required_features | required runtime capability bits. Bit 0: artwork in colour, see [movies in colour](#movies-in-colour-and-pictures-that-are-left-out). Bit 1: a section DOTS, see [far pictures](#far-pictures). All others zero; an unknown bit refuses the movie |
+| 7 | required_features | required runtime capability bits. Bit 0: artwork in colour, see [movies in colour](#movies-in-colour-and-pictures-that-are-left-out). Bit 1: a section DOTS, see [far pictures](#far-pictures). Bit 2: pictures in packed squares, see [squares](#squares). All others zero; an unknown bit refuses the movie |
 | 8 | optional_features | advisory capability bits; zero in draft v1.0 until the registry is defined |
 | 9 | width | logical picture width, 128 in first player |
 | 10 | height | logical picture height, 48 in first player |
@@ -160,6 +160,17 @@ The ESP8266 can look at the first MiB of its flash directly. Behind the player t
 - `movie.sh` chooses them: the PC plays the show and counts how often the words of every picture are read (`host --dots FILE`), and `export-movie.mjs --dots FILE` moves the pictures that are read least for their size, just as many as it must. A movie that fits stays byte for byte as it was. `FAR_REPORT=1` tells how many lines the chip would fetch.
 
 Peek! with its close-ups: 1146 KB, 390 KB of them in `DOTS`. 504 of 3281 pictures fetch anything, 16 lines on average and 120 at most.
+
+## Squares
+
+Pictures of scenes in colour are cut into squares of 32 x 32 dots, and each square is packed for itself (`studio/squares.mjs`). Any dot can be reached by unpacking one square, so pictures can be turned and mirrored as before. [A race on emulated chips](../workshop/bench/README.md) decided for this way.
+
+- Such a `FoxPic` has the second highest bit set in its first word, never together with the highest. The other bits are the place of a table in the words of its scene: one word for each square, from left to right and top to bottom. 0: nothing to see. Otherwise the upper 12 bits are its bytes (1024: not packed), and the lower 20 the place of its first word in `DOTS`.
+- A packed square is a row of steps until 1024 dots are there. A step begins with a byte: bits 4-6 say how many new dots follow (7: a byte more to add), bits 0-3 how many old ones, less 3 (15: a byte more to add), bit 7 that they are near. After the new dots comes how far back the old ones are, less 1: one byte if near, else two. A byte to add that is 255 is followed by another one.
+- The chip keeps unpacked squares in the memory of the scene change, 22 of them, with the 256 colors of the scene. During a change the old picture takes half of it, as RGB565, and 10 squares have room.
+- Pictures that are drawn all the time would be unpacked again and again. `movie.sh` plays the show with the same room, counts that (`host --unpacks FILE`), and leaves those that cost the most as they are (`studio/quick-pictures.mjs`, `--keep FILE`), 20 KB at a time, until about two squares are unpacked for a picture. `SQUEEZE=1` leaves that out, `SQUARES=0` packs nothing.
+
+Peek!: 1146 KB without squares, 727 KB with all pictures in squares, 806 KB with that mix, which runs as fast as without squares. In grey nothing is packed.
 
 ## R2 continuation: nested validation
 

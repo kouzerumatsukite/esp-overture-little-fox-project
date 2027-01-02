@@ -123,7 +123,7 @@ static int valid_fires(In *m, const Sec *s, uint32_t off, uint32_t count, uint32
   }
   return 1;
 }
-static int valid_scene(In *m, const Sec *s, uint32_t r, uint32_t arts, uint32_t dots) {   // dots: words of far pictures; r: offset of a scene record (24 words)
+static int valid_scene(In *m, const Sec *s, uint32_t r, uint32_t arts, uint32_t dots, uint32_t squares) {   // dots: words of far pictures; r: offset of a scene record (24 words)
   if (F(r, 0) != W || F(r, 1) != H || !F(r, 2) || F(r, 2) > 4096u || !F(r, 3) || F(r, 3) > MOVIE_MS_MAX ||
       F(r, 4) > 1u || F(r, 5) > 1u || !optional_index(F(r, 6), F(r, 8)) || F(r, 16) > 255u ||
       !valid_keys(m, s, F(r, 15), F(r, 16), 0, 0) || !valid_fires(m, s, F(r, 17), F(r, 18), F(r, 10)) ||
@@ -144,6 +144,12 @@ static int valid_scene(In *m, const Sec *s, uint32_t r, uint32_t arts, uint32_t 
       A[5] % 4u || A[9] < F(r, 12)) return NO;
   for (uint32_t i = 0, p = A[2]; i < A[3]; ++i, p += 20u) {
     const uint32_t p0 = F(p, 0), p1 = F(p, 1), p2 = F(p, 2), here = p0 & FOX_FAR_AT ? dots : A[1];   // in the scene, or far away
+    if (p0 & FOX_SQUARE_AT) {                              // or in squares: each of them must lie in DOTS
+      const uint32_t at = p0 & ~FOX_SQUARE_AT, many = ((p1 + 31u) >> 5) * ((p2 + 31u) >> 5);
+      if (p0 & FOX_FAR_AT || A[22] || !A[19] || !squares || p1 > 4096u || p2 > 4096u || at > A[1] || many > A[1] - at) return NO;
+      for (uint32_t k = 0; k < many; ++k) { const uint32_t t = rd(m, A[0] + (at + k) * 4u), n = t >> 20; if (t && (!n || n > 1024u || (t & 0xFFFFFu) > dots || (n + 3u) / 4u > dots - (t & 0xFFFFFu))) return NO; }
+      continue;
+    }
     if (p1 > 4096u || p2 > 4096u || !signed_range(F(p, 3), -32768, 32767) || !signed_range(F(p, 4), -32768, 32767) ||
         (uint64_t)(p0 & ~FOX_FAR_AT) + p1*p2 > (uint64_t)here * (A[22] ? 8u : 4u)) return NO;
   }
@@ -234,7 +240,7 @@ static uint32_t check(In *m, Layout *L) {
   if (h[0] != MOVIE_MAGIC) return BAD(MOVIE_BAD_MAGIC);
   if ((h[1] & 0xFFFFu) != MOVIE_MAJOR || (h[1] >> 16) > MOVIE_MINOR) return BAD(MOVIE_BAD_VERSION);
   if (h[2] != MOVIE_HEADER_BYTES || h[3] != bytes || h[4] != MOVIE_HEADER_BYTES || h[6] != MOVIE_DIR_STRIDE || !h[5] || h[5] > MOVIE_DIR_MAX ||
-      (h[7] & ~MOVIE_FEATURE_FAR) != MOVIE_FEATURES || h[8] || h[9] != W || h[10] != H || h[12] != 256u || h[14] || h[15]) return BAD(MOVIE_BAD_HEADER);
+      (h[7] & ~(MOVIE_FEATURE_FAR | (MOVIE_SQUARES_TOO ? MOVIE_FEATURE_SQUARES : 0u))) != MOVIE_FEATURES || h[8] || h[9] != W || h[10] != H || h[12] != 256u || h[14] || h[15]) return BAD(MOVIE_BAD_HEADER);
   if (crc32_in(m, 0, bytes, 52u) != h[13]) return BAD(MOVIE_BAD_CHECKSUM);
   m->sections = h[5];
   uint32_t last = MOVIE_HEADER_BYTES + m->sections * MOVIE_DIR_STRIDE;
@@ -458,7 +464,7 @@ static uint32_t check(In *m, Layout *L) {
         !inside(scen, F(r, 19), F(r, 20), 4u) || !inside(scen, F(r, 22), 1u, 92u)) return BAD(MOVIE_BAD_RECORD);
     const uint32_t a = F(r, 22);
     if (F(a, 11) > MOVIE_TILES) return BAD(MOVIE_TOO_BIG);
-    if (!inside(scen, F(a, 10), F(a, 11), 44u) || !valid_scene(m, scen, r, arts->count, (L->dots.end - L->dots.payload) / 4u)) return BAD(MOVIE_BAD_RECORD);
+    if (!inside(scen, F(a, 10), F(a, 11), 44u) || !valid_scene(m, scen, r, arts->count, (L->dots.end - L->dots.payload) / 4u, h[7] & MOVIE_FEATURE_SQUARES)) return BAD(MOVIE_BAD_RECORD);
   }
   if (play->count != t[4]) return BAD(MOVIE_BAD_RECORD);
   for (uint32_t i = 0; i < play->count; ++i) {

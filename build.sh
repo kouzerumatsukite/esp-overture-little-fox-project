@@ -159,7 +159,7 @@ if [ "$cache" = 1 ]; then
 fi
 flags=(-O2 -std=gnu11 -Wall -Wextra -mlongcalls -mtext-section-literals -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns
   -ffunction-sections -fdata-sections -I"$demo" -I"$engine" -I"$src" -I"$out" -I"$here/studio/code"
-  -DMOVIE="$movie" -DCACHE_MOVIE="$cache" -DFS_MOVIE="$fs_movie" -DMOVIE_COPY="$movie_copy" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
+  -DMOVIE="$movie" -DCACHE_MOVIE="$cache" -DFS_MOVIE="$fs_movie" -DMOVIE_COPY="$movie_copy" -DTRACKER_SCRATCH_START=0 -DQUAD=0 -DSTEREO=0 -DOUTPUT_DAC=0 -DPDM_TABLE=1 -DVOLUME="${VOLUME:-250}" ${AUDIO_BUFFERS:+-DBUFFERS="${AUDIO_BUFFERS}u"} -DFLASH_MHZ="${FLASH_MHZ:-80}" "${filters[@]}" "${screen[@]}" ${FRAME_PROFILE:+-DFRAME_PROFILE} ${GREY_SPI_DIV:+-DGREY_SPI_DIV="$GREY_SPI_DIV"} ${GREY_PLANE_US:+-DGREY_PLANE_US="$GREY_PLANE_US"} ${GREY_BITS:+-DGREY_BITS="$GREY_BITS"})
 if [ "$fs_movie" = 1 ]; then
   [ "$movie_copy" = 0 ] || flags+=(-DTLFS_DEVICE_PATH='"/show"')     # one folder, one show
   flags+=(-I"$here/loader" -DLFS_READONLY -DLFS_NO_MALLOC -DLFS_NO_DEBUG -DLFS_NO_WARN -DLFS_NO_ERROR -DLFS_NO_ASSERT)
@@ -168,7 +168,7 @@ objects=()
 for f in "$src"/{boot,audio,encode}.c ${panel[@]+"${panel[@]}"} "$src"/{font,player}.c "$engine"/{main,sync}.c "${looks[@]}" "$engine"/{sounds,show}.c "$demo/scenes.c" "${content[@]}"; do
   o="$out/$(basename "$f" .c).o"
   extra=()
-  case "$f" in "$here"/loader/*) extra=(-Os);; esac
+  case "$f" in "$here"/loader/*|"$engine"/tlfs-*|"$src"/esptb.c) extra=(-Os);; esac
   "$cc" "${flags[@]}" "${extra[@]}" -c "$f" -o "$o"; objects+=("$o"); done
 # The player's memory map, and the instruction RAM that is left over for whole words.
 sed 's/^  \.irom0\.text/  .spare (NOLOAD) : ALIGN(4) { *(.spare) } >iram : bss\n&/; s/\*(\.irom\.text\.data)/*(.irom.text.data .irom.text.data.*)/' "$src/player.ld" > "$out/demo.ld"
