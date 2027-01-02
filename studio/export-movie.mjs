@@ -7,6 +7,7 @@
 // the chip can look at directly, the pictures that are read least go into the section DOTS, which may lie behind it.
 // --squares: the pictures of scenes in colour are packed in squares (studio/squares.mjs), which all lie in DOTS. For players that know them.
 // --keep FILE: pictures that stay as they are, as they are drawn all the time: lines with the numbers of scene and picture (quick-pictures.mjs).
+// --plain FILE: pictures that are cut into squares, but the squares are not packed: the same lines. More room, and the chip only has to fetch them.
 // --roles FILE: the numbers of the roles that the show uses (host --roles FILE writes them after it has played it); all other pictures stay out.
 import {packSquare, cutSquares, rememberSquares, SQUARE} from './squares.mjs';
 import fs from 'node:fs'; import path from 'node:path';
@@ -58,7 +59,7 @@ const pieceBytes = (p, from = p.from, to = p.to) => {
   for (let i = from; i < to; i++) { const byte = Math.floor(i / u), v = p.of.pixels[byte >> 2] >>> (byte & 3) * 8 & 255, k = i - from; if (u === 1) out[k] = v; else out[k >> 1] |= (i & 1 ? v >> 4 : v & 15) << (k & 1) * 4; }
   return out;
 };
-function packOnce({art, show, music, songs, bank}, {onBlock, roles, anySize, far, squares, keep, pack = packSquare} = {}) {
+function packOnce({art, show, music, songs, bank}, {onBlock, roles, anySize, far, squares, keep, plain, pack = packSquare} = {}) {
   const color = art.color_art ?? 0;
   if (color && color !== 3) throw Error('movie: a movie in colour needs artwork with RGBA palettes (COLOR_ART=1 ST_PALETTE=3)');
   const S = {}; for (const [t, n] of [['META', 64], ['ARTS', color ? 28 : 24], ['PART', color ? 28 : 20], ['ROLE', 16], ['WRLD', 32], ['TIME', 32], ['STRY', 64], ['SCEN', 96], ['PLAY', 32], ['SONG', 8], ['CUES', 12], ['NAME', 8], ['DOTS', 4]]) S[t] = new Section(t, n);
@@ -195,6 +196,7 @@ function packOnce({art, show, music, songs, bank}, {onBlock, roles, anySize, far
       const [, w, h] = show.scenes[p.pics[0].scene].art.pics[p.pics[0].pic], dots = pieceBytes(p);
       const cut = one ? cutSquares(dots, w, h).map(q => { if (!q) return null; const k = Buffer.from(q).toString('latin1'); if (!packed.has(k)) { const z = pack(q); packed.set(k, z.length < SQUARE ? z : q); } return packed.get(k); }) : [];
       if (!one || cut.reduce((n, q) => n + 4 + (q ? q.length : 0), 0) > dots.length * .85) { m.spans.push([p.from, p.to, m.near.length * 4]); m.near.push(...bytesToWords(dots)); continue; }
+      if (p.pics.some(s => plain?.has(s.scene + ' ' + s.pic))) cutSquares(dots, w, h).forEach((q, i) => { if (q) cut[i] = q; });
       m.spans.push([p.from, p.to, SQUARE_AT + m.near.length]); let named = false;
       for (const q of cut) { if (!q) { m.near.push(0); continue; } const at = S.DOTS.put(bytesToWords(q)); m.near.push((q.length << 20 | at.at) >>> 0); if (!named) { called(at, show.scenes[p.pics[0].scene].art.names?.[p.pics[0].pic] ?? ''); named = true; } }
     }
@@ -275,18 +277,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url
   const opts = {}, anySize = a.includes('--any-size'); if (anySize) a.splice(a.indexOf('--any-size'), 1);   // only for the PC
   while (a.length) {
     const key = a.shift(), value = a.shift();
-    if (!['--out', '--c', '--unpacked', '--roles', '--dots', '--keep'].includes(key) || !value || value.startsWith('--') || opts[key]) {
+    if (!['--out', '--c', '--unpacked', '--roles', '--dots', '--keep', '--plain'].includes(key) || !value || value.startsWith('--') || opts[key]) {
       console.error('movie: invalid option ' + key); process.exit(2);
     }
     opts[key] = value;
   }
   if (!out || out.startsWith('--') || (unpacked && opts['--unpacked'])) {
-    console.error('node studio/export-movie.mjs OUT [--unpacked DIR] [--out FILE] [--c FILE] [--roles FILE] [--dots FILE] [--squares] [--keep FILE]\n' +
+    console.error('node studio/export-movie.mjs OUT [--unpacked DIR] [--out FILE] [--c FILE] [--roles FILE] [--dots FILE] [--squares] [--keep FILE] [--plain FILE]\n' +
       'node studio/export-movie.mjs --from-unpacked DIR [--out FILE] [--c FILE] [--roles FILE]'); process.exit(2);
   }
   try {
+    const lines = f => new Set(fs.readFileSync(f, 'utf8').split('\n').filter(Boolean));
     const memory = squares && !unpacked ? rememberSquares(path.join(out, 'squares.json')) : null;
-    const input = unpacked ? readUnpacked(out) : loadInputs(out), bytes = packMovie(input, {anySize, squares, pack: memory?.pack, ...(opts['--keep'] ? {keep: new Set(fs.readFileSync(opts['--keep'], 'utf8').split('\n').filter(Boolean))} : {}), ...(opts['--dots'] ? {dots: fs.readFileSync(opts['--dots'], 'utf8').trim().split('\n').map(l => l.split(' ').map(Number))} : {}), ...(opts['--roles'] ? {roles: fs.readFileSync(opts['--roles'], 'utf8').trim().split(/\s+/).map(Number)} : {})});
+    const input = unpacked ? readUnpacked(out) : loadInputs(out), bytes = packMovie(input, {anySize, squares, pack: memory?.pack, ...(opts['--keep'] ? {keep: lines(opts['--keep'])} : {}), ...(opts['--plain'] ? {plain: lines(opts['--plain'])} : {}), ...(opts['--dots'] ? {dots: fs.readFileSync(opts['--dots'], 'utf8').trim().split('\n').map(l => l.split(' ').map(Number))} : {}), ...(opts['--roles'] ? {roles: fs.readFileSync(opts['--roles'], 'utf8').trim().split(/\s+/).map(Number)} : {})});
     memory?.save();
     if (opts['--unpacked']) writeUnpacked(opts['--unpacked'], input);
     const file = opts['--out'] || (unpacked ? path.resolve(out) + '.tlfsmovie' : path.join(out, 'overture.tlfsmovie'));

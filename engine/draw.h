@@ -147,7 +147,7 @@ static uint32_t old[PICTURE_WORDS] SPARE;
 static uint32_t old_half;                                 // it waits in half of the room, as RGB565: the other half is for squares
 #endif
 #if MOVIE_DOUBLE
-extern int strip_big, strip_top;
+extern int strip_big, strip_top, strip_step;
 #endif
 static inline DemoPixel was_at(uint32_t i) {
 #if OLD_HALF
@@ -192,7 +192,7 @@ UNUSED static void change(DemoPixel *px, uint32_t kind, int32_t p, int32_t edge)
   int32_t nx[5], ny[5];
   for (uint32_t k = 0; k < 5u; ++k) { nx[k] = sn(k * 1024u / 5u + (uint32_t)p); ny[k] = cs(k * 1024u / 5u + (uint32_t)p); }
 #if MOVIE_DOUBLE
-  const int32_t first = strip_big ? strip_top / 2 : 0, end = strip_big ? first + 12 : H;
+  const int32_t first = strip_big ? strip_top / 2 : 0, end = strip_big ? first + 12 * strip_step : H;
 #else
   const int32_t first = 0, end = H;
 #endif
@@ -223,8 +223,9 @@ UNUSED static void change(DemoPixel *px, uint32_t kind, int32_t p, int32_t edge)
     }
 #if MOVIE_DOUBLE
     if (strip_big) {
-      for (uint32_t k = 0; k < 4u; ++k) {
-        const uint32_t i = ((uint32_t)(y - first) * 2u + (k >> 1)) * 2u * W + (uint32_t)x * 2u + (k & 1u); DemoPixel *const o = px + i;
+      const uint32_t row = strip_step == 2 ? (uint32_t)(y - first) : (uint32_t)(y - first) * 2u;
+      for (uint32_t k = 0; k < (strip_step == 2 ? 2u : 4u); ++k) {
+        const uint32_t i = (row + (k >> 1)) * 2u * W + (uint32_t)x * 2u + (k & 1u); DemoPixel *const o = px + i;
         if (m < 255) { const int32_t a = was_at(i); *o = (DemoPixel)(PIX_MIX(a, *o, m, 256)); }
         if (shine > 0) *o = (DemoPixel)PIX_ADD(*o, shine);
       }

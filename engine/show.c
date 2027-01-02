@@ -68,7 +68,7 @@ static void record_sprite(const FoxSprite *s, void *px) {
 }
 #endif
 #if MOVIE_DOUBLE
-int strip_big, strip_top;                                 // one of the four strips of a big picture, from this row on
+int strip_big, strip_top, strip_step;                     // 24 rows of a big picture: from this one on, each of them or every second one
 int studio_can_double(uint32_t which) {                   // has it pictures for that, and nothing that code draws? Confetti can be drawn big
   const PlayedRecord *p = (const PlayedRecord *)(const void *)(movie.played + which * 8u);
   const SceneRecord *r = (const SceneRecord *)(const void *)(movie.scenes + p->scene * 24u);
@@ -93,7 +93,7 @@ void studio_picture(DemoPixel *px, const Sync *s, int32_t b, uint32_t which) {
   } else
 #endif
 #if MOVIE_DOUBLE
-  if (strip_big) fox_paint_big(&play, w->art, now, px, (int16_t)strip_top, 24, 2);
+  if (strip_big) fox_paint_big(&play, w->art, now, px, (int16_t)strip_top, 24, 2, strip_step);
   else
 #endif
   fox_paint(&play, w->art, now, px, 0, H);

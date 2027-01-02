@@ -111,7 +111,11 @@ int main(int c, char **a) {
     if (big) {
       const int can = demo_can_double(&s); if (can) ++doubled; else ++not_doubled; if (!can) demo_picture(px, &s);
       for (uint32_t k = 0; k < 4u; ++k) {
-        static uint16_t out[24][2 * W]; if (can) demo_double(px, &s, k);
+        static uint16_t out[24][2 * W]; static uint32_t both[2][24 * 2 * W]; static int fields = -1; if (fields < 0) fields = getenv("FIELDS") != NULL;
+        if (can && fields) {                               // FIELDS=1: the same from its even and its odd rows
+          if (!(k & 1u)) for (uint32_t f = 0; f < 2u; ++f) { demo_double(px, &s, k >> 1, f + 1u); memcpy(both[f], px, sizeof both[f]); }
+          for (uint32_t y = 0; y < 24u; ++y) memcpy(px + y * 2u * W, both[y & 1u] + ((k & 1u) * 12u + (y >> 1)) * 2u * W, 2u * W * sizeof *px);
+        } else if (can) demo_double(px, &s, k, 0);
         for (uint32_t y = 0; y < 24u; ++y) for (uint32_t x = 0; x < 2u * W; ++x) out[y][x] = (uint16_t)rgb888_to565(can ? px[y * 2u * W + x] : px[(k * 24u + y) / 2u * W + x / 2u]);
         fwrite(out, 1, sizeof out, v);
       }

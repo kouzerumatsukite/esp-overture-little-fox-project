@@ -152,7 +152,7 @@ static uint32_t ili_lines[2][STRIP_WIDTH/2] SPARE;
 #endif
 #endif
 #if MOVIE_DOUBLE
-static uint32_t big_picture, big_end;                  // the picture comes in strips of 24 rows; up to here they are in `shown`
+static uint32_t big_picture, big_end, big_field;       // the picture comes in strips of 24 rows; up to here they are in `shown`. Field 1, 2: even, odd rows
 #endif
 static uint32_t dark, words, sending, row, dc;          // row: of the panel, from the top of the demo
 static uint32_t clear, left, then;                     // the whole panel goes dark first: after other colours. left: bytes of that, then: a picture follows
@@ -454,6 +454,10 @@ HOT void tft_poll(void) {                               // 32 dots of the panel:
 #if MOVIE_DOUBLE
   if (big_picture && row >= 32u) {                        // below the words: a dot for each dot of the panel, once its strip is there
     if (row - 32u >= big_end) return;
+    if (big_field && !across) {                           // each row has its own place. The columns are still those of begin()
+      const uint32_t y = Y0 + 32u + (row - 32u) * 2u + big_field - 1u + TFT_Y_OFF; const uint8_t page[4] = {(uint8_t)(y >> 8), (uint8_t)y, (uint8_t)(y >> 8), (uint8_t)y};
+      command(0x2B, page, 4); command(0x2C, 0, 0); idle();
+    }
     const uint32_t *p = shown + (row - 32u + 24u - big_end) * 128u + (across >> 1);
     for (uint32_t i = 0; i < 16u; ++i) { const uint32_t c = *p++; fifo[i] = (c & 0x00FF00FFu) << 8 | (c >> 8 & 0x00FF00FFu); }
     across += 32u;
@@ -469,7 +473,11 @@ HOT void tft_poll(void) {                               // 32 dots of the panel:
 #if TLFS_FIELD_RENDERER
   if (across >= 128u * TFT_SCALE) {
     across = 0;
+#if MOVIE_DOUBLE
+    if (++row >= (big_picture && big_field ? 32u + 48u : 64u * TFT_SCALE)) {
+#else
     if (++row >= 64u * TFT_SCALE) {
+#endif
       sending = 0;
       ++tft_shown;
 #if ST_STRIPS
@@ -715,17 +723,17 @@ static void submit_picture(const uint8_t *px, uint32_t rows[16][4], uint32_t col
 void tft_show(const uint8_t *px, uint32_t rows[16][4]) { submit_picture(px,rows,0); }
 #if MOVIE_DOUBLE
 // A picture of 256 x 96 dots, in four strips. Strip k is packed while nothing of `shown` is needed any more, and sent while the next one is drawn
-void tft_big_begin(uint32_t rows[16][4]) {
+void tft_big_begin(uint32_t rows[16][4], uint32_t field) {
   while (sending) demo_poll();
   if (full_color != 2u) { full_color = 2u; clear = 1; }
   for (uint32_t i = 0; i < 64u; ++i) top[i] = rows[i >> 2][i & 3u];
-  big_picture = 1; big_end = 0; begin(1);
+  big_picture = 1; big_end = 0; big_field = field; begin(1);
 }
 void tft_big_strip(const uint32_t *px, uint32_t strip) {
   while (strip && (left || row < 32u + strip * 24u)) demo_poll();
   for (uint32_t y = 0; y < 24u; ++y) {
     uint32_t bias[4], *to = shown + y * 128u;
-    for (uint32_t x = 0; x < 4u; ++x) bias[x] = tft_dither ? rgb888_bayer_bias(x, y) : 127u;
+    for (uint32_t x = 0; x < 4u; ++x) bias[x] = tft_dither ? rgb888_bayer_bias(x, big_field ? y * 2u + big_field - 1u : y) : 127u;
     for (uint32_t x = 0; x < 256u; x += 4u, px += 4, to += 2) {
       to[0] = rgb888_quantize565(px[0], bias[0]) | rgb888_quantize565(px[1], bias[1]) << 16;
       to[1] = rgb888_quantize565(px[2], bias[2]) | rgb888_quantize565(px[3], bias[3]) << 16;

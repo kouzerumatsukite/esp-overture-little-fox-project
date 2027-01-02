@@ -7,7 +7,7 @@
 #   ./movie.sh --player                                ->  build/movies/fox-player-st7735.bin, the player without a show, for 0x0
 #
 # In colour for the ST7735; TFT=ili9341 ./movie.sh --player makes the player for the bigger ILI9341, which takes the same folder.
-# DOUBLE=1 TFT=ili9341 ./movie.sh PROJECT makes PROJECT-double, with twice as many dots each way: 256 x 96 on the ILI9341, at about half the speed.
+# DOUBLE=1 TFT=ili9341 ./movie.sh PROJECT makes PROJECT-double, with twice as many dots each way: 256 x 96 on the ILI9341, interlaced (MOVIE_FIELDS=0 ... --player: not).
 # TFT= ./movie.sh ... makes it in greys for the SSD1306. The movie has only the pictures that the show uses:
 # the PC plays all of it once, sees which ones that are, and then checks that the small movie looks and sounds the same as the whole one.
 # Needs what ./build.sh needs for PC=1. Only --player needs the compiler for the ESP8266. Your project file is only read.
@@ -39,8 +39,8 @@ env "${look[@]}" TFT= PC=1 MOVIE=1 OUT_DIR="$work/pc" "$here/build.sh" "$project
 out="$work/pc$sub/overture"; host="$out/host"
 played() { "$host" "$@" >(sha256sum >"$work/picture.sum") >(sha256sum >"$work/sound.sum") 0; wait; sleep .2; cat "$work/picture.sum" "$work/sound.sum"; }
 whole="$(played --roles "$work/roles" --dots "$work/dots")"
-packed() { node "$here/studio/export-movie.mjs" "$out" --roles "$work/roles" --dots "$work/dots" $squares $([ ! -s "$work/keep" ] || echo --keep "$work/keep") --out "$to/$name.tlfsmovie" >/dev/null; }
-rm -f "$work/keep"; packed
+packed() { node "$here/studio/export-movie.mjs" "$out" --roles "$work/roles" --dots "$work/dots" $squares $([ ! -s "$work/keep" ] || echo --keep "$work/keep") $([ ! -s "$work/plain" ] || echo --plain "$work/plain") --out "$to/$name.tlfsmovie" >/dev/null; }
+rm -f "$work/keep" "$work/plain"; packed
 # In colour the pictures are packed in squares, and the chip has room for 22 unpacked ones. Those that are drawn all the time would be unpacked again and
 # again: 20 KB at a time, they stay as they are, until two squares or less are unpacked for a picture of the show (KEEP: another number). SQUEEZE=1: not, for the smallest movie.
 if [ -n "$squares" ] && [ "${SQUEEZE:-0}" != 1 ]; then for _ in 1 2 3 4 5 6 7 8; do
@@ -49,7 +49,13 @@ if [ -n "$squares" ] && [ "${SQUEEZE:-0}" != 1 ]; then for _ in 1 2 3 4 5 6 7 8;
   cp "$work/keep" "$work/kept-before" 2>/dev/null || : >"$work/kept-before"
   node "$here/studio/quick-pictures.mjs" "$out" "$work/unpacks" "$work/keep" 20 >/dev/null
   packed 2>/dev/null || { cp "$work/kept-before" "$work/keep"; packed; break; }      # no more room where the chip can look directly
-done; fi
+done
+  # Big pictures need many squares. What room is left goes to the busiest ones: their squares stay as they are, and only have to be fetched.
+  if [ "${DOUBLE:-0}" = 1 ]; then "$host" --movie "$to/$name.tlfsmovie" --unpacks "$work/unpacks" /dev/null /dev/null 0 >/dev/null 2>&1
+    for spare in 16 48 96; do node "$here/studio/quick-pictures.mjs" "$out" "$work/unpacks" "$work/keep" $((1788 - $(wc -c <"$to/$name.tlfsmovie") / 1024 - spare)) "$work/plain.new" >/dev/null
+      mv "$work/plain.new" "$work/plain"; if packed 2>/dev/null; then break; fi; rm "$work/plain"; done; [ -s "$work/plain" ] || packed
+  fi
+fi
 "$host" --check "$to/$name.tlfsmovie" >/dev/null || { "$host" --check "$to/$name.tlfsmovie" >&2; exit 1; }
 [ "$(played --movie "$to/$name.tlfsmovie")" = "$whole" ] || { echo "movie.sh: the small movie does not look like the whole one" >&2; exit 1; }
 rm -rf "$to/show"; node "$here/loader/tools/split-movie.mjs" "$to/$name.tlfsmovie" "$to/show" >/dev/null

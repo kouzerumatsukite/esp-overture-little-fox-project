@@ -184,7 +184,7 @@ void demo_fallback(void);
 // A movie with fine pictures on a big screen (MOVIE_DOUBLE in movie.h): can this moment be drawn 256 x 96 big? Then strip 0 to 3 of it, 256 x 24 pixels
 int demo_can_double(const Sync *s);
 int studio_can_double(uint32_t which);                 // the same for one scene
-void demo_double(DemoPixel *px, const Sync *s, uint32_t strip);
+void demo_double(DemoPixel *px, const Sync *s, uint32_t strip, uint32_t field);   // field 0: strips 0 to 3 are the picture; 1, 2: strips 0 and 1 are its even or odd rows
 void demo_picture(DemoPixel *px, const Sync *s);        // W * H pixels (luma or RGB888)
 void demo_scroller(uint32_t rows[16][4], const Sync *s);
 void demo_poll(void);             // called every now and then while drawing; sound and display need a hand

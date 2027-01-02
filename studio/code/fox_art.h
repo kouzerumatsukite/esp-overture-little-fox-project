@@ -71,7 +71,12 @@ static inline uint8_t fox_shade(uint8_t light, int x, int y, uint8_t bits) {    
   static const uint8_t order[4][4] = {{248, 120, 216, 88}, {56, 184, 24, 152}, {200, 72, 232, 104}, {8, 136, 40, 168}};
   const uint32_t n = (1u << bits) - 1u, v = ((uint32_t)light * light * n / 254u + order[y & 3][x & 3]) >> 8; return (uint8_t)(v > n ? n : v);
 }
-typedef struct { const FoxArt *a; void *to; int32_t w, top, rows; int32_t big; } FoxPen_;
+typedef struct { const FoxArt *a; void *to; int32_t w, top, rows; int32_t big, step; } FoxPen_;   // rows `top`, top + step ... of the screen, up to before top + rows
+#if FOX_QUICK_ROWS
+#define FOX_STEP_(g) ((g)->step)
+#else
+#define FOX_STEP_(g) 1
+#endif
 typedef struct { int32_t stop, row, high, top; } FoxCut_;                           // for words that appear letter by letter
 static inline int32_t fox_sin_(int32_t r) {                                          // 1/16 degree -> 1/32768
   static const fox_u16 q[92] = {0,572,1144,1715,2286,2856,3425,3993,4560,5126,5690,6252,6813,7371,7927,8481,9032,9580,10126,10668,11207,11743,12275,12803,13328,13848,14365,14876,15384,15886,16384,16877,17364,17847,18324,18795,19261,19720,20174,20622,21063,21498,21926,22348,22763,23170,23571,23965,24351,24730,25102,25466,25822,26170,26510,26842,27166,27482,27789,28088,28378,28660,28932,29197,29452,29698,29935,30163,30382,30592,30792,30983,31164,31336,31499,31651,31795,31928,32052,32166,32270,32365,32449,32524,32588,32643,32688,32723,32748,32763,32768,32763};
@@ -193,8 +198,19 @@ FOX_INLINE_ void fox_soft_(FoxSoft_ *s, const uint32_t *ready, uint32_t alpha, u
     }
     return;
   }
+#if FOX_QUICK_ROWS
+  const int32_t wide_u = (dx1 < 0 ? -dx1 : dx1) + (dx2 < 0 ? -dx2 : dx2), wide_v = (dy1 < 0 ? -dy1 : dy1) + (dy2 < 0 ? -dy2 : dy2);
+#endif
   for (; n; n--, u += du, v += dv, to++) {
     if (!(n & 31)) FOX_POLL();
+#if FOX_QUICK_ROWS
+    const int32_t ul = (u - wide_u) >> 16, vl = (v - wide_v) >> 16;
+    if (ul == (u + wide_u) >> 16 && vl == (v + wide_v) >> 16) {   // all four in the same dot
+      if ((uint32_t)ul >= w >> 16 || (uint32_t)vl >= h >> 16) continue;
+      const uint32_t i = base + (uint32_t)vl * wide + (uint32_t)ul, c = FOX_LOOK_(ha, a, i); if (!c) continue;
+      const uint32_t col = fox_soft_color_(s, ready, c); *to = alpha >= 255 ? col : rgb888_mix256(*to, col, alpha); continue;
+    }
+#endif
     const int32_t u0 = u - dx1 - dx2, v0 = v - dy1 - dy2, u1 = u + dx1 - dx2, v1 = v + dy1 - dy2, u2 = u - dx1 + dx2, v2 = v - dy1 + dy2, u3 = u + dx1 + dx2, v3 = v + dy1 + dy2;
     uint32_t c0 = 0, c1 = 0, c2 = 0, c3 = 0, i;
     if ((uint32_t)u0 < w && (uint32_t)v0 < h) { i = base + (uint32_t)(v0 >> 16) * wide + (uint32_t)(u0 >> 16); c0 = FOX_LOOK_(ha, a, i); }
@@ -290,6 +306,7 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
   if (r > g->w) r = g->w;
   if (t < g->top) t = g->top;
   if (b > g->top + g->rows) b = g->top + g->rows;
+  const int32_t step = FOX_STEP_(g); if (step == 2) t += (t - g->top) & 1;
   if (l >= r || t >= b) return;
   const int32_t du = (int32_t)(m[3] * 4294967296LL / det), dv = (int32_t)(-m[1] * 4294967296LL / det), eu = (int32_t)(-m[2] * 4294967296LL / det), ev = (int32_t)(m[0] * 4294967296LL / det);
   const int64_t dx = l * 65536 + 32768 - m[4], dy = t * 65536 + 32768 - m[5];
@@ -311,10 +328,10 @@ static inline void fox_blit_(const FoxPen_ *g, const FoxPic *p, const int64_t *m
 #endif
 #endif
 #endif
-  for (int64_t y = t; y < b; y++, U += eu, V += ev) {
+  for (int64_t y = t; y < b; y += step, U += eu * step, V += ev * step) {
     FOX_POLL();
     if (U < -2000000000LL || U > 2000000000LL || V < -2000000000LL || V > 2000000000LL) continue;
-    int32_t u = (int32_t)U, v = (int32_t)V, n = (int32_t)(r - l); const uint32_t at = (uint32_t)((y - g->top) * g->w + l);
+    int32_t u = (int32_t)U, v = (int32_t)V, n = (int32_t)(r - l); const uint32_t at = (uint32_t)((y - g->top) / step * g->w + l);
 #if !BILINEAR && !AA && !SERIAL_CONTROL
     if (!dv && (uint32_t)v >= h) continue;
 #endif
@@ -449,9 +466,10 @@ static inline void fox_sprite_(const FoxSprite *s, void *user) {
   int64_t i = (sx > 0 ? -e[4] : e[4] - (int64_t)g->w * 65536) / step - 1; const int64_t last = i + (int64_t)g->w * 65536 / step + 3;
   for (; i <= last; i++) { m[4] = ((e[4] + sx * i + 8192) >> 14) * 16384; m[5] = ((e[5] + sy * i + 8192) >> 14) * 16384; fox_blit_(g, a->pic + b->pic, m, s->visible, NULL, s->white); }
 }
-// Draws `rows` rows from `top` on into `to`: uint16_t with a palette, uint8_t without. big: how many dots of the screen are one dot of the scene
-static inline void fox_paint_big(const FoxPlayer *p, const FoxArt *a, uint32_t now, void *to, int16_t top, int16_t rows, int32_t big) {
-  const FoxPen_ g = {a, to, (int32_t)p->scene->w * big, top, rows, big}; const uint32_t n = (uint32_t)p->scene->w * (uint32_t)big * (uint32_t)rows;
+// Draws `rows` rows from `top` on into `to`: uint16_t with a palette, uint8_t without. big: how many dots of the screen are one dot of the scene.
+// step 2 (with FOX_QUICK_ROWS): every second row of the screen
+static inline void fox_paint_big(const FoxPlayer *p, const FoxArt *a, uint32_t now, void *to, int16_t top, int16_t rows, int32_t big, int32_t step) {
+  const FoxPen_ g = {a, to, (int32_t)p->scene->w * big, top, rows * step, big, step}; const uint32_t n = (uint32_t)p->scene->w * (uint32_t)big * (uint32_t)rows;
 #if COLOR_ART
   const uint32_t bg=a->palette ? rgb565_to888(a->palette[0]) : rgb888_gray(a->back);
   for(uint32_t i=0;i<n;++i){((uint32_t *)to)[i]=bg;if(!(i&255u))FOX_POLL();}
@@ -462,7 +480,7 @@ static inline void fox_paint_big(const FoxPlayer *p, const FoxArt *a, uint32_t n
 #endif
   fox_draw(p, now, fox_sprite_, (void *)(uintptr_t)&g);
 }
-static inline void fox_paint(const FoxPlayer *p, const FoxArt *a, uint32_t now, void *to, int16_t top, int16_t rows) { fox_paint_big(p, a, now, to, top, rows, 1); }
+static inline void fox_paint(const FoxPlayer *p, const FoxArt *a, uint32_t now, void *to, int16_t top, int16_t rows) { fox_paint_big(p, a, now, to, top, rows, 1, 1); }
 #ifdef __cplusplus
 }
 #endif

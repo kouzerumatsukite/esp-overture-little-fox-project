@@ -141,6 +141,7 @@ uint32_t movie_squares(const uint32_t *table, uint32_t w) {
   }
   return 4u << square_shift;
 }
+#define BYTES_OF_FOUR MOVIE_DOUBLE                         // four bytes in a go: quicker, where there is room for the program
 // What studio/squares.mjs says. Stops at the end of either side: a movie that was damaged shows a wrong picture, and nothing else happens
 static __attribute__((noinline)) void square_unpack(const uint8_t *s, const uint8_t *end, uint8_t *d) {
   uint8_t *const from = d, *const full = d + 1024;
@@ -148,17 +149,26 @@ static __attribute__((noinline)) void square_unpack(const uint8_t *s, const uint
     const uint32_t t = *s++; uint32_t n = t >> 4 & 7u, b;
     if (n == 7u) do { if (s >= end) return; b = *s++; n += b; } while (b == 255u);
     if (n > (uint32_t)(full - d) || n > (uint32_t)(end - s)) return;
+    for (; BYTES_OF_FOUR && n >= 4u; n -= 4u, d += 4, s += 4) { d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = s[3]; }
     while (n--) *d++ = *s++;
     if (d == full || end - s < 2 - (int)(t >> 7)) return;
     uint32_t back = *s++ + 1u; if (!(t & 128u)) back += (uint32_t)*s++ << 8;
     n = (t & 15u) + 3u; if (n == 18u) do { if (s >= end) return; b = *s++; n += b; } while (b == 255u);
     if (back > (uint32_t)(d - from) || n > (uint32_t)(full - d)) return;
-    const uint8_t *old = d - back; while (n--) *d++ = *old++;
+    const uint8_t *old = d - back;
+    for (; BYTES_OF_FOUR && n >= 4u; n -= 4u, d += 4, old += 4) { d[0] = old[0]; d[1] = old[1]; d[2] = old[2]; d[3] = old[3]; }   // in this order: the two may overlap
+    while (n--) *d++ = *old++;
   }
 }
 static __attribute__((noinline)) const uint32_t *square_find(uint32_t piece) {
   const uint32_t t = square_table[piece], where = (t & 0xFFFFFu) + 1u, n = t >> 20; if (!n) return 0;
+#if MOVIE_DOUBLE
+  static uint8_t hint[32]; uint8_t *const last = hint + (where / 64u & 31u);   // where it was the last time
+  if (*last < square_slots && square_room[*last * 257u] == where) return square_room + *last * 257u + 1u;
+  for (uint32_t i = 0; i < square_slots; ++i) if (square_room[i * 257u] == where) { *last = (uint8_t)i; return square_room + i * 257u + 1u; }
+#else
   for (uint32_t i = 0; i < square_slots; ++i) if (square_room[i * 257u] == where) return square_room + i * 257u + 1u;
+#endif
   if (square_held != where) {
     uint32_t *const in = n >= 1024u ? square_dots : square_in; const uint32_t off = movie.far + (where - 1u) * 4u;
     square_held = 0;
@@ -175,7 +185,12 @@ static __attribute__((noinline)) const uint32_t *square_find(uint32_t piece) {
   uint32_t *const l = square_room + square_turn * 257u; if (++square_turn >= square_slots) square_turn = 0;
   if (square_b.dots == l + 1) square_b.piece = MOVIE_NONE;
   if (square_a.dots == l + 1) square_a.piece = MOVIE_NONE;
-  l[0] = where; for (uint32_t i = 0; i < 256u; ++i) ((volatile uint32_t *)l)[1u + i] = square_dots[i];
+  l[0] = where;
+#if MOVIE_DOUBLE
+  for (const uint32_t *from = square_dots, *const end = from + 256; from < end; from += 4) { const uint32_t a = from[0], b = from[1], c = from[2], d = from[3]; uint32_t *const to = l + 1 + (from - square_dots); to[0] = a; to[1] = b; to[2] = c; to[3] = d; }
+#else
+  for (uint32_t i = 0; i < 256u; ++i) ((volatile uint32_t *)l)[1u + i] = square_dots[i];
+#endif
   return l + 1;
 }
 static inline const uint32_t *square_at(uint32_t word) {

@@ -645,10 +645,11 @@ static void twinkles(DemoPixel *px, const Sync *s, uint32_t many, int32_t rows, 
 #if MOVIE_DOUBLE
 // A picture of the engine in a strip of a big picture: where stretch() would put it, and twice as big
 static void stretch_big(DemoPixel *px, const Art *a, uint32_t frame, int32_t mid, int32_t bottom, int32_t zoom, int32_t light) {
-  const int32_t wide = (int32_t)a->w * zoom >> 7, high = (int32_t)a->h * zoom >> 7, left = mid * 2 - wide / 2, top = bottom * 2 - high - strip_top;
+  const int32_t wide = (int32_t)a->w * zoom >> 7, high = (int32_t)a->h * zoom >> 7, left = mid * 2 - wide / 2, top = bottom * 2 - high;
   if (wide <= 0 || high <= 0) return;
-  for (int32_t y = most(top, 0); y < least(top + high, 24); ++y) {
-    const Row row = row_of(a, frame, (y - top) * (int32_t)a->h / high);
+  for (int32_t y = 0; y < 24; ++y) {
+    const int32_t v = strip_top + y * strip_step - top; if (v < 0 || v >= high) continue;
+    const Row row = row_of(a, frame, v * (int32_t)a->h / high);
     for (int32_t x = most(left, 0); x < least(left + wide, 2 * W); ++x) { const uint32_t c = dot_of(&row, (x - left) * (int32_t)a->w / wide); DemoPixel *const o = px + y * 2 * W + x; if (c) *o = rgb888_paint(*o, c, 256, 0, light); }
   }
 }
@@ -1594,7 +1595,7 @@ static void confetti(DemoPixel *px, int32_t many) {
   if (strip_big) {                                        // the same, twice as big, and half steps to the side
     for (int32_t i = 0; i < many; ++i) {
       const uint32_t h = hash((uint32_t)i, 91u), slow = 14u + (h & 7u); const int32_t y = (int32_t)((ms * 2u / slow + (h >> 5 & ~1u)) % 120u) - 12 - strip_top, x = (int32_t)(h >> 12 & 127u) * 2 + (sn(ms / 2u + h) >> 11);
-      if ((ms / 90u + h) & 3u) for (int32_t v = most(y, 0); v < least(y + 2, 24); ++v) for (int32_t u = most(x, 0); u < least(x + 4, 2 * W); ++u) px[v * 2 * W + u] = (DemoPixel)PIX_ADD(px[v * 2 * W + u], u < x + 2 ? 200 : 160);
+      if ((ms / 90u + h) & 3u) for (int32_t v = y < 0 ? 0 : strip_step == 2 ? (y + 1) >> 1 : y; v * strip_step < y + 2 && v < 24; ++v) for (int32_t u = most(x, 0); u < least(x + 4, 2 * W); ++u) px[v * 2 * W + u] = (DemoPixel)PIX_ADD(px[v * 2 * W + u], u < x + 2 ? 200 : 160);
     }
     return;
   }
@@ -1899,11 +1900,11 @@ int demo_can_double(const Sync *s) {
   if (SHOUTS || (words_ && words_->who != NOBODY) || q.now == SHOWS || !studio_can_double(q.now)) return 0;
   return q.kind == NONE || (q.kind != FALL && q.kind != RISE && q.before != SHOWS && studio_can_double(q.before));
 }
-void demo_double(DemoPixel *px, const Sync *s, uint32_t strip) {
-  const int32_t b = beat_now(s); const Showing q = showing(b); ahead = 0; strip_big = 1; strip_top = (int)strip * 24; LEND_OLD(1);
+void demo_double(DemoPixel *px, const Sync *s, uint32_t strip, uint32_t field) {
+  const int32_t b = beat_now(s); const Showing q = showing(b); ahead = 0; strip_big = 1; strip_step = field ? 2 : 1; strip_top = (int)strip * 24 * strip_step + (field == 2u); LEND_OLD(1);
   if (q.kind != NONE) {
     scene(px, s, b, q.before); movie_far_room(old + PICTURE_WORDS / 2u, PICTURE_WORDS / 2u);
-    for (uint32_t i = 0; i < PICTURE_WORDS; i += 2u) { const uint32_t x = i % (2u * W), y = i / (2u * W); old[i >> 1] = rgb888_bayer565(px[i], x, y) | rgb888_bayer565(px[i + 1u], x + 1u, y) << 16; if (!(i & 127u)) demo_poll(); }
+    for (uint32_t i = 0; i < PICTURE_WORDS; i += 2u) { const uint32_t x = i % (2u * W), y = i / (2u * W) * (uint32_t)strip_step + (uint32_t)strip_top; old[i >> 1] = rgb888_bayer565(px[i], x, y) | rgb888_bayer565(px[i + 1u], x + 1u, y) << 16; if (!(i & 127u)) demo_poll(); }
   }
   scene(px, s, b, q.now);
   if (q.kind != NONE) { old_half = 1; change(px, q.kind, q.in * 256 / q.long_, 0); old_half = 0; }

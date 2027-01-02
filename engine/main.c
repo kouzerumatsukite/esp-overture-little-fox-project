@@ -523,15 +523,16 @@ void main_loop(void) {
     }
 #else
 #if MOVIE_DOUBLE
-    const int big = demo_can_double(&s);
+    static uint32_t field;                                 // even rows, odd rows, even rows: twice as many pictures, each half of the rows
+    const int big = demo_can_double(&s); if (MOVIE_FIELDS) field = field == 1u ? 2u : 1u;
     if (big) {
       demo_scroller(rows, &s);
-      for (uint32_t k = 0; k < 4u; ++k) {
-        demo_double(px, &s, k);
+      for (uint32_t k = 0; k < (field ? 2u : 4u); ++k) {
+        demo_double(px, &s, k, field);
 #if defined(FRAME_PROFILE) || TFT_MONITOR
         const uint32_t t = cycles(), a = pa, d = pd;
 #endif
-        if (!k) tft_big_begin(rows);
+        if (!k) tft_big_begin(rows, field);
         tft_big_strip(px, k);
 #if defined(FRAME_PROFILE) || TFT_MONITOR
         pd += (cycles() - t) - (pa - a) - (pd - d);

@@ -176,11 +176,13 @@ Peek!: 1146 KB without squares, 727 KB with all pictures in squares, 806 KB with
 
 `DOUBLE=1 TFT=ili9341 ./movie.sh PROJECT` packs the pictures with two dots for each dot of the scene (`fine` = 2; `studio/own-art.py` takes what the project borrows from the Overture out of its big sheets). The ILI9341 player shows such a scene 256 x 96 dots big, one for each dot of the panel. Nothing else of the format changes.
 
-- There is no room for such a picture. It is drawn in four strips of 256 x 24, in the canvas that a small picture needs anyway, and a strip is sent while the next one is drawn. It is the idea of the Overture's own strips, but the studio's painter goes through the scene for each of them, so antialiasing, turned pictures and changes of scene work too.
+- There is no room for such a picture. It is drawn in strips of 256 x 24, in the canvas that a small picture needs anyway, and a strip is sent while the next one is drawn. It is the idea of the Overture's own strips, but the studio's painter goes through the scene for each of them, so antialiasing, turned pictures and changes of scene work too.
+- It is interlaced: two strips with the even rows, next time two with the odd rows. What stands still looks the same, what moves has teeth at its sides for a moment. `MOVIE_FIELDS=0 TFT=ili9341 ./movie.sh --player` makes the player that draws whole pictures, in four strips.
+- `movie.sh` fills the room that is left: the busiest pictures keep their squares as they are (`export-movie.mjs --plain`), so the chip only has to fetch them.
 - Pictures that are not turned go through `fox_soft_row_()` in `studio/code/fox_art.h`: rows become colors first, in three lines of 264 colors. They take the room of three squares, so 19 stay unpacked, or 7 during a change, where the old scene stays small.
 - A scene that runs code (hooks), or has pictures of the engine or layers other than confetti, is shown the small way, each dot doubled. So are the seconds with big words of the story over them.
 
-Peek! takes 1489 KB of 1788. In the emulator it runs at 9 to 20 pictures a second, 13 on average, where the small one has about 29. As the strips go out while the rest is drawn, a quick move can show a small step between two strips.
+Peek! takes 1763 KB of 1788, and 1489 KB with all squares packed. In the emulator it runs at 18 to 37 pictures a second interlaced, 22 on average, and at 11 to 21 in whole pictures, 14 on average; the small one has about 29. The first start, which copies the movie, takes 71 seconds, later ones 12. As the strips go out while the rest is drawn, a quick move can show a small step between two strips.
 
 ## R2 continuation: nested validation
 
