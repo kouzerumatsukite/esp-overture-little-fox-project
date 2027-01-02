@@ -1,0 +1,130 @@
+diff --git a/src/components/ssd1306.c b/src/components/ssd1306.c
+index 3ed76bb..94fbdea 100644
+--- a/src/components/ssd1306.c
++++ b/src/components/ssd1306.c
+@@ -1,3 +1,5 @@
++#include <stdlib.h>
++#include <stdio.h>
+ #include "soc_internal.h"
+ #include <math.h>
+ #include "components/ssd1306.h"
+@@ -168,6 +170,43 @@ static inline bool ssd1306_eval_pixel(int x, int y)
+     return on;
+ }
+ 
++// ---- The scan ----
++// A row pointer walks over the glass all the time: a row is lit from what is in the memory at that moment, as bright as the contrast says now.
++// SCAN=N: 64 rows take N microseconds (the real clock of a panel is its own secret). The light of each 1/240 s goes to panel.light as 16-bit sums.
++static double scan_row_us, scan_next; static int scan_j, scan_on = -1; static uint64_t scan_slice; static FILE *scan_file;
++static uint16_t scan_light[64][128];
++static uint32_t scan_release, scan_full[8], scan_shown[64], scan_stale, scan_lit, scan_hist[4], scan_torn, scan_planes; static bool scan_torn_now;
++static void scan_to_now(void)
++{
++    if (scan_on < 0) { const char *e = getenv("SCAN"); scan_on = e != NULL; if (e) { scan_row_us = atof(e) / 64; scan_file = fopen("panel.light", "wb"); } }
++    if (!scan_on) return;
++    const double now = (double)now_us();
++    while (scan_next + scan_row_us <= now) {
++        scan_next += scan_row_us;
++        while ((double)(scan_slice + 1) * 1e6 / 240 <= scan_next) { fwrite(scan_light, sizeof(scan_light), 1, scan_file); memset(scan_light, 0, sizeof(scan_light)); scan_slice++; }
++        if (scan_j >= (int)ssd_mux_ratio) scan_j = 0;
++        if (ssd_display_on) {
++            const int c = ssd_com_flip ? (scan_j + (int)ssd_disp_offset) & 63 : (scan_j - (int)ssd_disp_offset) & 63, y = 63 - c;
++            const int gy = ((ssd_com_flip ? ((int)ssd_mux_ratio - 1) - scan_j : scan_j) + (int)ssd_start_line) & 63;
++            for (int x = 0; x < 128; x++) { const int gx = ssd_seg_remap ? x : 127 - x; if (ssd_gddram[(gy >> 3) * SSD1306_MAX_W + gx] >> (gy & 7) & 1u) scan_light[y][x] = (uint16_t)(scan_light[y][x] + ssd_contrast); }
++            if (ssd_mux_ratio == 64 && y >= 16) { scan_shown[y]++; scan_lit++; if (scan_full[gy >> 3] + 1u < scan_release)   /* not since the last park */ { scan_stale++; scan_torn_now = true; } }
++        }
++        scan_j++;
++    }
++}
++static void scan_mux(int old, int new_)
++{
++    if (!scan_on) return;
++    if (old != 64 && new_ == 64) { scan_release++; memset(scan_shown, 0, sizeof(scan_shown)); scan_torn_now = false; }
++    if (old == 64 && new_ != 64) scan_release++;
++    if (old == 64 && new_ != 64 && now_us() > 8000000u) { for (int y = 16; y < 64; y++) scan_hist[scan_shown[y] > 3 ? 3 : scan_shown[y]]++; scan_torn += scan_torn_now; scan_planes++; }
++}
++void soc_ssd1306_scan_report(void)
++{
++    if (scan_on == 1 && scan_planes) fprintf(stderr, "scan: %u planes, %u with old rows in them (%.1f%%), rows of the picture lit 0/1/2/3 times: %.2f%% %.2f%% %.2f%% %.2f%%\n", scan_planes, scan_torn, 100.0 * scan_torn / scan_planes,
++        100.0 * scan_hist[0] / (48.0 * scan_planes), 100.0 * scan_hist[1] / (48.0 * scan_planes), 100.0 * scan_hist[2] / (48.0 * scan_planes), 100.0 * scan_hist[3] / (48.0 * scan_planes));
++}
++
+ static void ssd1306_capture_plane(void)
+ {
+     if (!ssd_display_on || ssd_mux_ratio < 32) return;
+@@ -187,6 +226,7 @@ static void ssd1306_capture_plane(void)
+ 
+ static void ssd1306_exec_cmd(uint8_t b)
+ {
++    scan_to_now();
+     if (ssd_cmd_args_left > 0) {
+         if (ssd_cmd_arg_idx < sizeof(ssd_cmd_args)) ssd_cmd_args[ssd_cmd_arg_idx++] = b;
+         ssd_cmd_args_left--;
+@@ -212,7 +252,7 @@ static void ssd1306_exec_cmd(uint8_t b)
+                 if (ssd_mux_ratio >= 32 && nm < 32 && ssd_dirty_since_cap) {
+                     ssd1306_capture_plane();
+                 }
+-                ssd_mux_ratio = nm;
++                scan_mux(ssd_mux_ratio, nm); ssd_mux_ratio = nm;
+             } else if (ssd_cmd_pending == 0xD3) {
+                 ssd_disp_offset = ssd_cmd_args[0] & 0x3Fu;
+             } else if (ssd_cmd_pending == 0xD6) {
+@@ -229,6 +269,8 @@ static void ssd1306_exec_cmd(uint8_t b)
+         ssd_start_line = b & 0x3Fu;
+     } else if (b >= 0xB0u && b <= 0xB7u) {
+         ssd_page = b & 7u;
++        if (getenv("PAGES")) { int lo = 99, hi = -1; for (int y = 0; y < 64; y++) { int c = 63 - y, j = (ssd_com_flip ? c - (int)ssd_disp_offset : c + (int)ssd_disp_offset) & 63, row = ssd_com_flip ? 63 - j : j; if (((row + ssd_start_line) & 63) >> 3 == (int)ssd_page) { if (y < lo) lo = y; if (y > hi) hi = y; if (y == lo || 1) {} } }
++            fprintf(stderr, "PAGE %llu us page %d = rows %d..%d on the glass\n", (unsigned long long)now_us(), (int)ssd_page, lo, hi); }
+     } else if (b == 0xA0u || b == 0xA1u) {
+         ssd_seg_remap = (b == 0xA1u);
+     } else if (b == 0xC0u || b == 0xC8u) {
+@@ -264,7 +306,8 @@ static void ssd1306_write_data(uint8_t b)
+     int col_off = (ssd_ctrl == SSD_CTRL_SH1106) ? 2 : 0;
+     int dc = (int)ssd_col - col_off;
+     if (ssd_page < SSD1306_PAGES && dc >= 0 && dc < SSD1306_MAX_W) {
+-        ssd_gddram[ssd_page * SSD1306_MAX_W + dc] = b;
++        scan_to_now();
++        ssd_gddram[ssd_page * SSD1306_MAX_W + dc] = b; if (dc == 127) scan_full[ssd_page] = scan_release;
+         ssd_dirty_since_cap = true;
+     }
+     ssd_data_bytes++;
+@@ -457,7 +500,9 @@ void soc_ssd1306_render_argb(uint32_t *dst, int *out_w, int *out_h)
+     if (out_w) *out_w = ow;
+     if (out_h) *out_h = oh;
+     if (!dst) return;
+-    if (ssd_display_on && ssd_mux_ratio >= 32 && ssd_dirty_since_cap) {
++    scan_to_now();
++    // the camera looks at any moment: only planes that are complete count (they are taken when the MUX parks)
++    if (!getenv("CAMERA") && ssd_display_on && ssd_mux_ratio >= 32 && ssd_dirty_since_cap) {
+         ssd1306_capture_plane();
+     }
+     // Collect most recent snapshot per distinct contrast within the recent window (matches desktop/device_host.h)
+diff --git a/src/main.c b/src/main.c
+index 17cf810..01b54eb 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -1251,9 +1251,23 @@ void host_service(void)
+         net_stats_t stats = net_get_stats();
+         if (stats.rx_pending || stats.tx_pending) rom_wake_scheduler();
+     }
++    // CI-only: capture the controller's actual glass at 30 Hz of guest time.
++    static uint64_t sample;
++    static FILE *video;
++    while (total_us() * 60 >= (sample + 1) * 1000000) {
++        static uint32_t argb[TFT_MAX_W * TFT_MAX_H];
++        int w, h;
++        if (!video && !(video = fopen("panel.bgra", "wb"))) abort();
++        const bool oled = soc_ssd1306_is_enabled();
++        if (oled) soc_ssd1306_render_argb(argb, &w, &h); else soc_st7735_render_argb(argb, &w, &h);
++        // Before MADCTL selects landscape the glass is still in reset.
++        if (!oled && w < h) memset(argb, 0, w * h * sizeof(*argb));
++        if (fwrite(argb, sizeof(*argb), w * h, video) != (size_t)(w * h)) abort();
++        sample++;
++    }
+     if (profile_path) prof_sample(C.waiting ? 1 : C.pc);
+     if (script_i < script_n) run_script();
+-    if (max_vsec > 0 && total_us() >= (uint64_t)(max_vsec * 1e6)) longjmp(E.reset_jmp, RJ_QUIT);
++    if (max_vsec > 0 && total_us() >= (uint64_t)(max_vsec * 1e6)) { extern void soc_ssd1306_scan_report(void); soc_ssd1306_scan_report(); longjmp(E.reset_jmp, RJ_QUIT); }
+     if (until_loops && E.loop_total >= until_loops) longjmp(E.reset_jmp, RJ_QUIT);
+ #ifdef __EMSCRIPTEN__
+     static uint64_t last_pins_ns = 0;

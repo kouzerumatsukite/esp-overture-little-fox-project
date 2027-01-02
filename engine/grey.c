@@ -1,13 +1,11 @@
 // The grey OLED of Minespclone (MIT, Copyright (c) 2026 Kouzerumatsukite), without interrupts: the SPI transmitter makes
 // the I2C signals on two lines, and whoever draws calls grey_poll() every few microseconds.
 //
-// The first 16 scanned rows are the scroller; their bits are shared by all
-// planes. Use those rows as a head start, rather than waiting for a complete
-// GRAM transfer. At each plane deadline release the MUX BEFORE artwork page 0,
-// then race ahead of the scan through pages 0..5. Update the scroller last
-// (minor artifacts there are acceptable). Park again near 4.5 ms, and release
-// at the next deadline. A late park may extend the period, never catch up by
-// shortening it. The panel's internal scan phase is not directly observable.
+// The first 16 scanned rows are the scroller; their bits are shared by all planes. Most of the time the MUX is parked there: the panel scans only
+// these rows, and the artwork is dark. That is when pages 0..5 of the next plane are written. At the deadline the MUX is released for 45% of a
+// plane, which is one scan of all 64 rows, so each row of the artwork is lit once, from a plane that is complete. A new scroller is written in the
+// middle of that, when the scan is in the artwork. A late park may extend the period, never catch up by shortening it. The panel's internal scan
+// phase is not directly observable.
 #include "grey.h"
 #include "board.h"
 #include "oled.h"
@@ -74,7 +72,7 @@ static void next_picture(void) {
   fresh_top = ready;
   if (ready) { showing ^= 1u; ready = 0; active_bits = ready_bits; }
 }
-enum { PARK = 8, WAIT }; // steps 0..7 are whole page transactions
+enum { TOP = 6, PARK = 8, WAIT }; // steps 0..5 write the artwork while parked, WAIT releases, 6 and 7 write the scroller, PARK
 static uint32_t next_units(uint32_t *list) {
   if (oled_kind == OLED_GPIO) {
     if (step == 8u) {
@@ -93,43 +91,39 @@ static uint32_t next_units(uint32_t *list) {
     if (!plane) {
       if (frame_marked) period_us = age_us(frame_at);
       frame_at = cycles(); frame_marked = 1;
-      next_picture();
     }
     active_us = grey_plane_us;
     released = cycles();
     have_release = 1;
-    step = 0;
-    // Release FIRST. Page 0 follows on the very next SPI transaction,
-    // while the panel is scanning the 16 scroller rows.
+    step = fresh_top && !plane ? TOP : PARK;
     list[0] = ADDRESS; list[1] = 0x00; list[2] = 0x81; list[3] = 0xFFu >> plane; list[4] = 0xA8; list[5] = STOP | 0x3Fu;
     return 6;
   }
-  if (step == 6u && !(fresh_top && plane == 0u)) step = PARK;
+  if (step == TOP && age_us(released) < active_us / 9u) return 0;   // the scan leaves the scroller first
   if (step == PARK) {
     if (age_us(released) < active_us * 9u / 20u) return 0;
     parked = cycles();
-    step = WAIT;
+    step = 0;
     ++grey_sent; // artwork and optional scroller transactions have completed
     if (++plane >= active_bits) {
       plane = 0;
       if (fresh_top) ++grey_shown; // count newly flushed full pictures, not submissions
+      next_picture();              // its first plane is written right now
     }
     list[0] = ADDRESS; list[1] = 0x00; list[2] = 0xA8; list[3] = STOP | 0x0Fu;
     return 4;
   }
-  return page_units(list, step++);
+  const uint32_t page = step++; if (step == TOP) step = WAIT;
+  return page_units(list, page);
 }
+static uint32_t until(uint32_t at, uint32_t us) { const uint32_t age = age_us(at); return age < us ? us - age : 0; }
 uint32_t grey_pause(void) {
   if (oled_kind != OLED_SPI) return 10000;
   if (left) return 0;
-  if (step == PARK) {
-    const uint32_t at = age_us(released), until = active_us * 9u / 20u;
-    return at < until ? until - at : 0;
-  }
+  if (step == TOP) return until(released, active_us / 9u);
+  if (step == PARK) return until(released, active_us * 9u / 20u);
   if (step == WAIT && have_release) {
-    const uint32_t at = age_us(released), p = age_us(parked);
-    const uint32_t a = at < active_us ? active_us - at : 0;
-    const uint32_t b = p < active_us / 4u ? active_us / 4u - p : 0;
+    const uint32_t a = until(released, active_us), b = until(parked, active_us / 4u);
     return a > b ? a : b;
   }
   return 0;
@@ -140,8 +134,8 @@ uint32_t grey_present_us(void) {
   if (oled_kind != OLED_SPI) return 19968u;
   if (!frame_marked) return 0;
   const uint32_t period = period_us ? period_us : active_bits * active_us;
-  const uint32_t age = age_us(frame_at);
-  return age < period ? period - age : 0;
+  const uint32_t age = age_us(frame_at), taken = !plane && (step < TOP || step == WAIT) ? period : 0;   // the next release has its picture already
+  return taken + (age < period ? period - age : 0);
 }
 void grey_poll(void) {
   static uint32_t list[8], at, count;
@@ -213,7 +207,7 @@ void grey_loading(const char *title, const char *name, uint32_t part) {
     for (uint32_t x = 0; x < 128u; ++x) loading_dots(p, x, LOADING_BAR_Y, loading_bar(x, part));
     loading_columns(columns, name, 1); for (uint32_t x = 0; x < 128u; ++x) loading_dots(p, x, LOADING_NAME_Y, columns[x]);
   }
-  grey_commit();
+  grey_commit(); ready_bits = 1;                          // no greys: one plane is the whole picture, so it is there sooner
   while (age_us(from) < 300000u) {
     if (grey_shown != before && !left && (oled_kind == OLED_GPIO ? step == 8u && !queued() : step == PARK && !(SPI_CMD & SPI_BUSY))) return;
     grey_poll(); if (oled_kind == OLED_GPIO) (void)oled_poll();

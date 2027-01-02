@@ -31,50 +31,64 @@ static void release(unsigned want) {
   }
   assert(next_units(list)==6 && list[2]==0x81 && list[3]==(0xFFu>>want));
   assert(list[4]==0xA8 && list[5]==(STOP|0x3F));
-  assert(plane==want && step==0 && left==0);
+  assert(plane==want && left==0);
 }
-static void pages_and_park(unsigned want, unsigned change, unsigned delay) {
-  unsigned bank=showing;
-  unsigned count=fresh_top && !want ? 8u : 6u;
-  // Page zero must be the very next transaction, no full-plane wait.
-  for (unsigned p=0;p<count;++p) {
-    assert(next_units(list)==8 && list[2]==(0xB0u|p));
-    assert(data==(p<6?&sets[bank].planes[want][p*32]:&sets[bank].top[(p-6)*32]));
-    assert(left==128 && showing==bank);
-    left=0; advance(520);
-    if(change && p==1){grey_set(2);submit();}
+// While the MUX is released only the scroller is written, and not before the scan has left it. The artwork of this plane is complete.
+static void scroller_and_park(unsigned want, unsigned change, unsigned delay) {
+  unsigned bank=showing, fresh=fresh_top && !want;
+  assert(step==(fresh?TOP:PARK));
+  if (fresh) {
+    uint32_t wait=grey_pause(); assert(wait==active_us/9u && next_units(list)==0); advance(wait);
+    for (unsigned p=6;p<8;++p) {
+      assert(next_units(list)==8 && list[2]==(0xB0u|p) && data==&sets[bank].top[(p-6)*32]);
+      assert(left==128 && showing==bank); left=0; advance(520);
+    }
   }
+  if(change){grey_set(2);submit();}
   uint32_t at=age_us(released), target=active_us*9u/20u;
-  if(at<target){assert(next_units(list)==0);advance(target-at);}
+  if(at<target){assert(grey_pause()==target-at && next_units(list)==0);advance(target-at);}
   advance(delay);
+  unsigned waits=ready, last=plane+1u>=active_bits;
   assert(next_units(list)==4 && list[2]==0xA8 && list[3]==(STOP|0x0F));
-  assert(step==WAIT && showing==bank);
+  assert(step==0 && showing==(last && waits ? bank^1u : bank));
+}
+// The next plane, in the dark: pages 0 to 5 at once, all of them before the release
+static void artwork(unsigned want) {
+  unsigned bank=showing;
+  for (unsigned p=0;p<6;++p) {
+    assert(step==p && grey_pause()==0);
+    assert(next_units(list)==8 && list[2]==(0xB0u|p) && data==&sets[bank].planes[want][p*32]);
+    assert(left==128 && showing==bank); left=0; advance(520);
+  }
+  assert(step==WAIT);
 }
 int main(void) {
   clock_cycles=0xFFFFFF00u;
   assert(grey_start()==OLED_SPI);
   submit();
-  release(0); pages_and_park(0,1,0);
+  for (unsigned k=0;k<3;++k) { release(k); scroller_and_park(k,0,0); artwork((k+1)%3); }   // black, until the picture can be written
+  assert(grey_shown==0 && grey_sent==3 && !ready);
+  assert(grey_present_us()>3u*GREY_PLANE_US);              // what is submitted now waits for the picture after this one
+  release(0); assert(grey_present_us()==period_us); scroller_and_park(0,1,0); artwork(1);
   assert(active_bits==3 && ready_bits==2 && ready && grey_shown==0);
-  release(1); pages_and_park(1,0,0);
-  release(2); pages_and_park(2,0,0);
-  assert(grey_shown==1 && grey_sent==3 && grey_late==0);
-  release(0);
-  assert(active_bits==2 && !ready && period_us==3u*GREY_PLANE_US);
-  assert(grey_present_us()==period_us);
-  pages_and_park(0,0,0);
-  release(1); pages_and_park(1,0,0);
+  release(1); scroller_and_park(1,0,0); artwork(2);
+  release(2); scroller_and_park(2,0,0);
+  assert(grey_shown==1 && grey_sent==6 && grey_late==0);
+  assert(active_bits==2 && !ready); artwork(0);
+  release(0); assert(period_us==3u*GREY_PLANE_US);
+  scroller_and_park(0,0,0); artwork(1);
+  release(1); scroller_and_park(1,0,0); artwork(0);
   assert(grey_shown==2);
   unsigned bank=showing;
   release(0); assert(period_us==2u*GREY_PLANE_US && showing==bank);
-  pages_and_park(0,0,0);
-  release(1); pages_and_park(1,0,9000); // park misses the usual release time
-  assert(grey_pause()>=active_us/4u);
-  release(0); assert(grey_late==1 && grey_shown==2 && showing==bank);
+  scroller_and_park(0,0,0); artwork(1);
+  release(1); scroller_and_park(1,0,9000);                 // the park misses the usual release time
+  artwork(0); release(0); assert(grey_late==1 && grey_shown==2 && showing==bank);
   // SPI backpressure cannot overwrite a page pointer or switch planes.
+  scroller_and_park(0,0,0);
   SPI_CMD=SPI_BUSY; unsigned before=step; advance(50000);
   grey_poll(); assert(step==before);
   SPI_CMD=0; grey_poll(); assert(step==1 && left==128);
-  puts("OLED release-before-page-zero, cadence, buffer ownership, late park, shade changes and wrap passed");
+  puts("OLED artwork while parked, scroller behind the scan, cadence, buffer ownership, late park, shade changes and wrap passed");
   return 0;
 }
