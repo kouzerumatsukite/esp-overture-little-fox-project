@@ -8,7 +8,7 @@
 #
 # In colour for the ST7735; TFT=ili9341 ./movie.sh --player makes the player for the bigger ILI9341, which takes the same folder.
 # DOUBLE=1 TFT=ili9341 ./movie.sh PROJECT makes PROJECT-double, with twice as many dots each way: 256 x 96 on the ILI9341, interlaced (MOVIE_FIELDS=0 ... --player: not).
-# TFT= ./movie.sh ... makes it in greys for the SSD1306. The movie has only the pictures that the show uses:
+# TFT= ./movie.sh ... makes it in greys for the SSD1306; its player shows 16 of them (GREY_BITS=3: 8, with more pictures a second). The movie has only the pictures that the show uses:
 # the PC plays all of it once, sees which ones that are, and then checks that the small movie looks and sounds the same as the whole one.
 # Needs what ./build.sh needs for PC=1. Only --player needs the compiler for the ESP8266. Your project file is only read.
 set -euo pipefail
@@ -16,7 +16,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; movies="${MOVIES_DIR:-$here/build/movies}
 # The players in colour smooth their pictures (AA=0 ./movie.sh --player: not). The show is packed the same way for all of them.
 squares=--squares; [ "${SQUARES:-1}" = 1 ] || squares=            # SQUARES=0: for a player that does not know them yet
 case "$screen" in st7735) look=(COLOR_ART=1 ST_PALETTE=3); chip=(AUDIO_BUFFERS=7 COLOR_ART=1 TFT=st7735 AA="${AA-2}"); sub=/palette-rgba;;
-  ili9341) look=(COLOR_ART=1 ST_PALETTE=3); chip=(AUDIO_BUFFERS=7 COLOR_ART=1 ST_PALETTE=3 TFT=ili9341 ILI_DOUBLE=0 AA="${AA-2}"); sub=/palette-rgba;; "") look=(COLOR_ART=0 ST_PALETTE=0); chip=(TFT=); sub=; squares=;;
+  ili9341) look=(COLOR_ART=1 ST_PALETTE=3); chip=(AUDIO_BUFFERS=7 COLOR_ART=1 ST_PALETTE=3 TFT=ili9341 ILI_DOUBLE=0 AA="${AA-2}"); sub=/palette-rgba;; "") look=(COLOR_ART=0 ST_PALETTE=0); chip=(TFT= GREY_BITS="${GREY_BITS:-4}"); sub=; squares=;;
   *) echo "movie.sh: TFT is st7735 or ili9341, or empty for the SSD1306" >&2; exit 2;; esac
 [ $# = 1 ] || { sed -n '2,9p' "$0" | cut -c3- >&2; exit 2; }
 work="$movies/.work${sub:-/grey}"; mkdir -p "$work"
