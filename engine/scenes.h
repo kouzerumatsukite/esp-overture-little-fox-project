@@ -3,6 +3,15 @@
 #pragma once
 #include <stdint.h>
 #include "player.h"
+// A movie whose pictures have two dots for each dot of the scene can be shown 256 x 96 big, in four strips of 24 rows (demo_double() in scenes.h)
+#if COLOR_ART && ((CACHE_MOVIE && TFT == 1) || defined(MOVIE_TRACK))
+#define MOVIE_DOUBLE 1
+#ifndef MOVIE_FIELDS
+#define MOVIE_FIELDS 1                                    // 0: whole pictures, half as many
+#endif
+#else
+#define MOVIE_DOUBLE 0
+#endif
 #ifdef __XTENSA__
 #define SPARE __attribute__((section(".spare")))        // the ESP8266's instruction RAM: whole words only
 #else

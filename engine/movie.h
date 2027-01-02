@@ -47,15 +47,6 @@ typedef const uint32_t *FoxWordsRef;
 #else
 #define MOVIE_SQUARES_TOO 0
 #endif
-// A movie whose pictures have two dots for each dot of the scene can be shown 256 x 96 big, in four strips of 24 rows (demo_double() in scenes.h)
-#if COLOR_ART && ((CACHE_MOVIE && TFT == 1) || defined(MOVIE_TRACK))
-#define MOVIE_DOUBLE 1
-#ifndef MOVIE_FIELDS
-#define MOVIE_FIELDS 1                                    // 0: whole pictures, half as many
-#endif
-#else
-#define MOVIE_DOUBLE 0
-#endif
 #define MOVIE_FEATURE_SQUARES 4u                          // bit 2: pictures in packed squares, which lie in DOTS as well
 #define MOVIE_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
 // What the player has room for. A movie that needs more is refused (and studio/export-movie.mjs refuses to make it).
