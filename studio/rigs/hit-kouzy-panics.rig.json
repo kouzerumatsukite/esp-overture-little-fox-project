@@ -556,7 +556,7 @@
    "tween": 0
   },
   {
-   "tween": false,
+   "tween": 0,
    "p": {
     "back": {
      "img": "own-hit-rays-leaf-1",
@@ -660,7 +660,7 @@
    }
   },
   {
-   "tween": false,
+   "tween": 0,
    "p": {
     "back": {
      "img": "own-hit-rays-leaf-2",
@@ -782,7 +782,7 @@
    }
   },
   {
-   "tween": false,
+   "tween": 0,
    "p": {
     "back": {
      "img": "own-hit-rays-leaf-1",
@@ -904,7 +904,7 @@
    }
   },
   {
-   "tween": false,
+   "tween": 0,
    "p": {
     "back": {
      "img": "own-hit-rays-leaf-2",
@@ -1026,7 +1026,7 @@
    }
   },
   {
-   "tween": false,
+   "tween": 0,
    "p": {
     "back": {
      "img": "own-hit-rays-leaf-1",

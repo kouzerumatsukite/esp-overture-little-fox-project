@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "player.h"
 // A movie whose pictures have two dots for each dot of the scene can be shown 256 x 96 big, in four strips of 24 rows (demo_double() in scenes.h)
-#if COLOR_ART && ((CACHE_MOVIE && TFT == 1) || defined(MOVIE_TRACK))
+#if MOVIE && COLOR_ART && ((CACHE_MOVIE && TFT == 1) || defined(MOVIE_TRACK))
 #define MOVIE_DOUBLE 1
 #ifndef MOVIE_FIELDS
 #define MOVIE_FIELDS 1                                    // 0: whole pictures, half as many
